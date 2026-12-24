@@ -275,7 +275,13 @@ impl World {
         let immune = self.creature(target).is_none_or(Creature::is_immune);
         if left > 0 && !immune {
             let parts = [(element, left), Default::default()];
-            self.wound(target, parts, Some(by), crate::Origin::Spell);
+            self.wound(
+                target,
+                parts,
+                Some(by),
+                crate::Origin::Spell,
+                crate::Mark::default(),
+            );
         }
     }
 

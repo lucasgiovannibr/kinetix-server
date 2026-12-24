@@ -149,6 +149,7 @@ impl Context {
                 by,
                 parts,
                 origin,
+                mark,
             } => {
                 let [one, two] = parts;
                 let told = (
@@ -164,12 +165,18 @@ impl Context {
                     (who, by, one.0, one.1, two.0, two.1, origin as u8),
                 );
                 let parts = answer.and_then(changed_hurt).unwrap_or(parts);
-                self.world().go_on_hurting(id, parts, by.map(|by| by.0));
+                self.world()
+                    .go_on_hurting(id, parts, by.map(|by| by.0), mark);
             }
-            Trigger::Dying { id, by, parts } => {
+            Trigger::Dying {
+                id,
+                by,
+                parts,
+                mark,
+            } => {
                 let stopped = self.fire(lua, "dying", (Who(id), by.map(Who))) == Some(Some(false));
                 if !stopped {
-                    self.world().finish_wound(id, parts, by);
+                    self.world().finish_wound(id, parts, by, mark);
                 }
             }
             Trigger::Heard {

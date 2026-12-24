@@ -242,9 +242,12 @@ fn scripts_add_to_loot(game: &mut Game) {
         let monster = game.monster(name, 1, 0);
         game.told();
         let blow = [(Element::Physical, 1_000_000), Default::default()];
-        game.world
-            .borrow_mut()
-            .go_on_hurting(monster, blow, Some(game.player));
+        game.world.borrow_mut().go_on_hurting(
+            monster,
+            blow,
+            Some(game.player),
+            kinetix_game::Mark::default(),
+        );
         game.engine.settle(game.now);
         let told = game.told();
         let loot = told.iter().find(|text| text.starts_with("Loot of"));
@@ -318,9 +321,12 @@ fn every_monster_of_canary_fights() {
         // They die by the hand of the player, with all that scripts add.
         for &id in &there {
             let blow = [(Element::Physical, 100_000_000), Default::default()];
-            game.world
-                .borrow_mut()
-                .go_on_hurting(id, blow, Some(game.player));
+            game.world.borrow_mut().go_on_hurting(
+                id,
+                blow,
+                Some(game.player),
+                kinetix_game::Mark::default(),
+            );
             game.engine.settle(game.now);
         }
         for id in there {

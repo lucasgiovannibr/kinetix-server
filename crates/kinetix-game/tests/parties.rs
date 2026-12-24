@@ -87,6 +87,7 @@ fn hunt(world: &mut World, by: CreatureId) {
         rat,
         [(Element::Physical, 10), (Element::Physical, 0)],
         Some(by),
+        kinetix_game::Mark::default(),
     );
 }
 
@@ -183,6 +184,7 @@ fn experience_is_shared_only_while_all_take_part() {
         ana,
         [(Element::Physical, 100), (Element::Physical, 0)],
         None,
+        kinetix_game::Mark::default(),
     );
     world.heal(ana, 50, Some(bia), kinetix_game::Origin::Spell);
     hunt(&mut world, ana);
@@ -204,6 +206,7 @@ fn a_wide_spread_of_levels_does_not_share() {
         ana,
         [(Element::Physical, 100), (Element::Physical, 0)],
         None,
+        kinetix_game::Mark::default(),
     );
     world.heal(ana, 50, Some(bia), kinetix_game::Origin::Spell);
     world.share_experience(ana, true);

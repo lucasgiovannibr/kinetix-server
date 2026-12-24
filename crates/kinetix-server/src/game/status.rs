@@ -5,8 +5,8 @@
 
 use kinetix_core::Element;
 use kinetix_game::{
-    Ailment, Creature, CreatureId, Dealt, Player, Skull, Tactics, Virtue, World, flat_bonus,
-    level_progress,
+    Ailment, Creature, CreatureId, Dealt, Player, Skull, Tactics, TierPower, Virtue, World,
+    flat_bonus, level_progress,
 };
 use kinetix_protocol::{self as protocol, Counted, IconView, Monk, Skills, Stats, Writer};
 
@@ -104,6 +104,8 @@ fn skills_of(world: &World, id: CreatureId, player: &Player) -> Skills {
     let (element, part) = facts.element.unwrap_or_default();
     let converted = u32::from(part) * 10_000 / u32::from(facts.attack.max(1));
     let edge = world.edge(id);
+    let tier = |power| small(world.tier_chance(id, power).1);
+    let powers = world.wheel(id).map(kinetix_game::Wheel::powers);
     Skills {
         magic,
         weapons,
@@ -122,6 +124,14 @@ fn skills_of(world: &World, id: CreatureId, player: &Player) -> Skills {
         ],
         defense: small(world.defense(id)),
         armor: small(world.armor(id)),
+        onslaught: tier(TierPower::Onslaught),
+        // Smaller than ten thousand.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        mitigation: (world.mitigation(id) * 100.0).round().max(0.0) as u16,
+        dodge: tier(TierPower::Ruse) + powers.map_or(0, |it| it.dodge),
+        momentum: tier(TierPower::Momentum) + powers.map_or(0, |it| it.momentum),
+        transcendence: tier(TierPower::Transcendence),
+        amplification: tier(TierPower::Amplification),
     }
 }
 
@@ -290,12 +300,20 @@ pub fn write_blow(session: &mut Session, viewer: CreatureId, dealt: &Dealt) {
     } else {
         units(amount, "hitpoint")
     };
+    let attack = match dealt.mark.critical {
+        true => "critical attack",
+        false => "attack",
+    };
+    let note = match dealt.mark.onslaught {
+        true => " (Onslaught)",
+        false => "",
+    };
     let victim = capital(&dealt.victim.described);
     let by = dealt.by.as_ref().map(|by| &by.described);
     let (kind, text) = match (side_of(viewer, dealt), by) {
         (Side::Doer, _) => (
             Counted::Dealt,
-            format!("{victim} loses {lost} due to your attack."),
+            format!("{victim} loses {lost} due to your {attack}.{note}"),
         ),
         (Side::Both, _) => (
             Counted::Received,

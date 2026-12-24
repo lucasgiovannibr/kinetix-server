@@ -6,7 +6,7 @@
 
 use kinetix_core::Element;
 
-use crate::{Creature, CreatureId, Trigger, World};
+use crate::{Creature, CreatureId, Mark, Trigger, World};
 
 /// Damage still to be done: up to two elements.
 pub type Hurt = [(Element, u32); 2];
@@ -103,6 +103,7 @@ impl World {
         parts: Hurt,
         by: Option<CreatureId>,
         origin: Origin,
+        mark: Mark,
     ) {
         let asks = self
             .creature(id)
@@ -121,14 +122,21 @@ impl World {
                 by,
                 parts,
                 origin,
+                mark,
             });
         } else {
-            self.go_on_hurting(id, parts, by);
+            self.go_on_hurting(id, parts, by, mark);
         }
     }
 
     /// Goes on with the damage, or the cure, of a [`Trigger::Hurt`].
-    pub fn go_on_hurting(&mut self, id: CreatureId, mut parts: Hurt, by: Option<CreatureId>) {
+    pub fn go_on_hurting(
+        &mut self,
+        id: CreatureId,
+        mut parts: Hurt,
+        by: Option<CreatureId>,
+        mark: Mark,
+    ) {
         let mut healed = 0_u32;
         for part in &mut parts {
             if part.0 == Element::Healing {
@@ -149,9 +157,14 @@ impl World {
             .is_some_and(|it| it.heeds.has(Heeds::DYING) && it.health() > 0)
             && self.creature(id).map_or(0, Creature::health) <= total;
         if asks {
-            self.triggers.push_back(Trigger::Dying { id, by, parts });
+            self.triggers.push_back(Trigger::Dying {
+                id,
+                by,
+                parts,
+                mark,
+            });
         } else {
-            self.finish_wound(id, parts, by);
+            self.finish_wound(id, parts, by, mark);
         }
     }
 }

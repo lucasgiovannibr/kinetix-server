@@ -960,6 +960,7 @@ impl World {
             Place::Body(id, slot) => {
                 let item = self.body_mut(id, slot)?.take()?;
                 self.emit(GameEvent::WornChanged { id, slot });
+                self.tell_once(GameEvent::SkillsChanged { id });
                 Some(item)
             }
             Place::Inside(id) => {
@@ -1023,6 +1024,7 @@ impl World {
                     *worn = Some(item);
                 }
                 self.emit(GameEvent::WornChanged { id, slot });
+                self.tell_once(GameEvent::SkillsChanged { id });
             }
             Place::Inside(id) => {
                 let look = ItemRef::Own(&item).look();

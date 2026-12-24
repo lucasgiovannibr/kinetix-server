@@ -190,7 +190,12 @@ fn add_hurting(natives: &Natives<'_>) -> mlua::Result<()> {
         "hurt",
         |world, (who, kind, amount, by): (Who, u8, u32, Option<Who>)| {
             let parts: Hurt = [(element(kind)?, amount), Default::default()];
-            world.go_on_hurting(who.0, parts, by.map(|by| by.0));
+            world.go_on_hurting(
+                who.0,
+                parts,
+                by.map(|by| by.0),
+                kinetix_game::Mark::default(),
+            );
             mlua::Result::Ok(())
         },
     )

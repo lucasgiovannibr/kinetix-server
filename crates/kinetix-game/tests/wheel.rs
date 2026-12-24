@@ -516,6 +516,7 @@ fn the_gift_of_life_saves_once() {
             id,
             [(Element::Death, health + more), Default::default()],
             None,
+            kinetix_game::Mark::default(),
         );
         world.creature(id).map_or(0, Creature::health)
     };
@@ -536,6 +537,7 @@ fn no_gift_is_enough_for_the_largest_blows() {
         id,
         [(Element::Death, health + most / 5 + 1), Default::default()],
         None,
+        kinetix_game::Mark::default(),
     );
     assert_eq!(world.creature(id).map_or(0, Creature::health), 0);
 }

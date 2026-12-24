@@ -39,7 +39,7 @@ const LOSS_WITH_CORE: u32 = 50;
 
 /// The class whose items can converge.
 const BEST_CLASS: u8 = 4;
-const BEST_TIER: u8 = 10;
+pub(crate) const BEST_TIER: u8 = 10;
 /// What the history keeps.
 const MOST_KEPT: usize = 90;
 /// Tiles a player can be away from where it opened the window.
@@ -378,7 +378,7 @@ impl World {
             })
     }
 
-    fn tier_of(item: &Item) -> u8 {
+    pub(crate) fn tier_of(item: &Item) -> u8 {
         let tier = item.attributes.as_ref();
         let tier = tier.and_then(|own| own.number(Attributes::TIER));
         tier.and_then(|tier| u8::try_from(tier).ok()).unwrap_or(0)

@@ -65,6 +65,7 @@ impl World {
             self.review_target(id);
             self.review_party(id);
             self.review_wheel(id);
+            self.review_tiers(id);
             if self
                 .creature(id)
                 .is_some_and(|it| it.heeds.has(Heeds::THINKS))

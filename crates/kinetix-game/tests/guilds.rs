@@ -106,7 +106,7 @@ fn war(kill_limit: u32) -> GuildWar {
 
 fn kill(world: &mut World, killer: CreatureId, victim: CreatureId) {
     let hurt = [(Element::Pure, 100_000), (Element::Pure, 0)];
-    world.finish_wound(victim, hurt, Some(killer));
+    world.finish_wound(victim, hurt, Some(killer), kinetix_game::Mark::default());
     world.take_fallen();
 }
 

@@ -66,6 +66,7 @@ mod stash;
 mod store;
 mod swing;
 mod think;
+mod tier;
 mod tuning;
 mod using;
 mod vocation;
@@ -91,7 +92,7 @@ pub use creature::{Creature, CreatureId, CreatureKind};
 pub use daylight::Period;
 pub use depot::locker;
 pub use describe::{RuneNeeds, Sheet};
-pub use event::{Change, Dealt, GameEvent, MessageKind, Named};
+pub use event::{Change, Dealt, GameEvent, Mark, MessageKind, Named};
 pub use forge::{
     Forge, ForgeOrder, ForgeStock, Forging, Luck, TierCost, Work as ForgeWork, forge_costs,
 };
@@ -133,6 +134,7 @@ pub use spell::SpellRules;
 pub use stash::Stow;
 pub use store::{Changes, Store};
 pub use swing::{WeaponFacts, most_melee_damage};
+pub use tier::TierPower;
 pub use using::{Marks, Pointed, Trigger, UseOn, UseOrder};
 pub use vocation::Vocation;
 pub use walk::{MAX_PATH, step_duration};

@@ -899,7 +899,9 @@ fn blow(game: &mut Game, id: CreatureId, by: CreatureId, amount: u32) {
         (kinetix_core::Element::Physical, amount),
         Default::default(),
     ];
-    game.world.borrow_mut().finish_wound(id, parts, Some(by));
+    game.world
+        .borrow_mut()
+        .finish_wound(id, parts, Some(by), kinetix_game::Mark::default());
     game.scripts.settle(game.now());
     game.let_go();
     game.flush();

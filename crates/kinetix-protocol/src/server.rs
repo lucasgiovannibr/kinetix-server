@@ -192,6 +192,13 @@ pub struct Skills {
     pub edge: [u16; 4],
     pub defense: u16,
     pub armor: u16,
+    /// These too are in hundredths of a percent.
+    pub onslaught: u16,
+    pub mitigation: u16,
+    pub dodge: u16,
+    pub momentum: u16,
+    pub transcendence: u16,
+    pub amplification: u16,
 }
 
 pub fn skills(writer: &mut Writer, skills: &Skills) {
@@ -214,16 +221,15 @@ pub fn skills(writer: &mut Writer, skills: &Skills) {
     for part in skills.edge {
         writer.decimal(part.into(), 4);
     }
-    // Onslaught.
-    writer.decimal(0, 4);
+    writer.decimal(skills.onslaught.into(), 4);
     // Mantra, mitigation, dodge and reflection come after these.
     writer.u16(skills.defense).u16(skills.armor).u16(0);
-    writer.decimal(0, 4).decimal(0, 4).u16(0);
+    writer.decimal(skills.mitigation.into(), 4);
+    writer.decimal(skills.dodge.into(), 4).u16(0);
     // Resistances.
     writer.u8(0);
-    // Momentum, transcendence and amplification.
-    for _ in 0..3 {
-        writer.decimal(0, 4);
+    for part in [skills.momentum, skills.transcendence, skills.amplification] {
+        writer.decimal(part.into(), 4);
     }
 }
 

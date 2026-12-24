@@ -30,7 +30,6 @@ pub(super) struct Moment {
     field: Option<(Position, u64)>,
     /// Whether the wait for the gift of life is passing.
     gift_runs: bool,
-    looked_at: u64,
 }
 
 const TWIN_BURSTS: [u16; 2] = [262, 263];
@@ -47,8 +46,6 @@ const FOCUS_GROUP: u8 = 7;
 const FOCUS_MS: u64 = 12_000;
 
 mod shown {
-    pub const DODGE: u16 = 231;
-    pub const HOURGLASS: u16 = 232;
     pub const WATER_DROP: u16 = 243;
 }
 
@@ -101,11 +98,13 @@ impl World {
 
     /// The stage of the avatar a player is now, or zero.
     fn avatar(&self, id: CreatureId) -> u8 {
+        let forged = self.transcends(id);
         if self.moment(id).avatar_until <= self.now {
-            return 0;
+            return forged;
         }
         let powers = self.powers(id);
-        powers.map_or(0, |powers| powers.stage(Domain::Purple))
+        let own = powers.map_or(0, |powers| powers.stage(Domain::Purple));
+        own.max(forged)
     }
 
     pub fn become_avatar(&mut self, id: CreatureId, lasts_ms: u32) {
@@ -132,17 +131,16 @@ impl World {
         }
     }
 
-    /// Edge that comes from the wheel.
+    /// Edge that comes from the wheel, or from being an avatar.
     pub(crate) fn wheel_edge(&self, id: CreatureId) -> kinetix_data::gear::Edge {
         let mut edge = kinetix_data::gear::Edge::default();
-        let Some(powers) = self.powers(id) else {
-            return edge;
-        };
-        edge.life_leech = powers.life_leech;
-        edge.mana_leech = powers.mana_leech;
-        edge.critical_damage = powers.critical_damage;
-        if powers.second_as(Path::Paladin) && self.shoots(id) == Some(true) {
-            edge.critical_damage += 1_000;
+        if let Some(powers) = self.powers(id) {
+            edge.life_leech = powers.life_leech;
+            edge.mana_leech = powers.mana_leech;
+            edge.critical_damage = powers.critical_damage;
+            if powers.second_as(Path::Paladin) && self.shoots(id) == Some(true) {
+                edge.critical_damage += 1_000;
+            }
         }
         let avatar = self.avatar(id);
         if avatar > 0 {
@@ -396,18 +394,6 @@ impl World {
         }
     }
 
-    /// Whether a blow misses because of the wheel of its target.
-    pub(crate) fn dodges(&mut self, id: CreatureId) -> bool {
-        let chance = self.powers(id).map_or(0, |powers| powers.dodge);
-        if chance == 0 || !self.chance.one_in(chance.into(), WHOLE) {
-            return false;
-        }
-        if let Some(here) = self.creature(id).map(Creature::position) {
-            self.show_effect(here, shown::DODGE);
-        }
-        true
-    }
-
     /// Resistance an attacker ignores, in whole hundredths.
     pub(crate) fn pierce(&self, by: CreatureId, element: Element) -> i32 {
         let pierces = matches!(element, Element::Physical | Element::Holy)
@@ -418,10 +404,8 @@ impl World {
 
     /// What the gems and the avatar of a target let through.
     pub(crate) fn wheel_guard(&self, id: CreatureId, element: Element, amount: u32) -> u32 {
-        let Some(powers) = self.powers(id) else {
-            return amount;
-        };
-        let through = 10_000 - i32::from(powers.resistance(element));
+        let resistance = self.powers(id).map_or(0, |it| it.resistance(element));
+        let through = 10_000 - i32::from(resistance);
         let through = u32::try_from(through).unwrap_or(0);
         let avatar = WHOLE - u32::from(self.avatar(id)) * 500;
         part(part(amount, through), avatar)
@@ -677,7 +661,7 @@ impl World {
     }
 
     /// Makes some waits end sooner.
-    fn hasten(&mut self, id: CreatureId, by: u32, chosen: impl Fn(Wait) -> bool) {
+    pub(crate) fn hasten(&mut self, id: CreatureId, by: u32, chosen: impl Fn(Wait) -> bool) {
         let now = self.now;
         let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) else {
             return;
@@ -714,7 +698,6 @@ impl World {
         let Some(wheel) = self.wheel_mut(id) else {
             return;
         };
-        let momentum = wheel.powers.momentum;
         let moment = &mut wheel.moment;
         let mut moved = std::mem::replace(&mut moment.crowd, crowd) != crowd;
         if moment.avatar_until > 0 && moment.avatar_until <= now {
@@ -724,10 +707,6 @@ impl World {
         let waits = gift && wheel.gift_left > 0;
         let runs = waits && fights;
         let turned = std::mem::replace(&mut moment.gift_runs, runs) != runs;
-        let looks = fights && now >= moment.looked_at + 2_000;
-        if looks {
-            moment.looked_at = now;
-        }
         if runs {
             wheel.gift_left -= 1;
         }
@@ -737,17 +716,6 @@ impl World {
         }
         if turned || ended {
             self.tell_once(GameEvent::GiftChanged { id });
-        }
-        if looks && momentum > 0 && self.chance.one_in(momentum.into(), WHOLE) {
-            const SUPPORT: u8 = 3;
-            self.hasten(id, 2_000, |wait| match wait {
-                Wait::Spell(_) => true,
-                Wait::Group(group) => group > SUPPORT,
-            });
-            if let Some(here) = self.creature(id).map(Creature::position) {
-                self.show_effect(here, shown::HOURGLASS);
-            }
-            self.tell(id, MessageKind::Attention, "Momentum was triggered.");
         }
     }
 

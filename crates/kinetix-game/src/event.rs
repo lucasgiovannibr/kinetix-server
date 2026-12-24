@@ -65,6 +65,14 @@ pub struct Dealt {
     pub amounts: [(u32, u8); 2],
     /// Mana instead of health.
     pub mana: bool,
+    pub mark: Mark,
+}
+
+/// What was special in a hit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Mark {
+    pub critical: bool,
+    pub onslaught: bool,
 }
 
 /// Something that happened and that players nearby may need to know.

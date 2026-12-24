@@ -885,25 +885,9 @@ fn describe_wielders(text: &mut String, gear: &Gear, notes: &Notes) {
 }
 
 /// "2 (1.05% Onslaught)".
-/// ASSUMED(15.40): the curves are from Canary.
 fn tier_effect(types: &ItemTypes, type_id: u16, tier: u8) -> String {
-    use kinetix_data::items::Wear;
-    let is_weapon = types
-        .gear(type_id)
-        .is_some_and(|gear| !matches!(gear.arm, Arm::None));
-    let (curve, name) = match types.get(type_id).and_then(|kind| kind.wear) {
-        _ if is_weapon => ([0.05, 0.4, 0.05], "Onslaught"),
-        Some(Wear::Slot(1)) => ([0.05, 1.9, 0.05], "Momentum"),
-        Some(Wear::Slot(4)) => ([0.030_757_6, 0.440_697, 0.026], "Ruse"),
-        Some(Wear::Slot(7)) => ([0.0127, 0.107, 0.0073], "Transcendence"),
-        Some(Wear::Slot(8)) => ([0.4, 1.7, 0.4], "Amplification"),
-        _ => return tier.to_string(),
-    };
-    if tier == 0 {
-        return tier.to_string();
+    match crate::TierPower::of(types, type_id).filter(|_| tier > 0) {
+        Some(power) => format!("{tier} ({:.2}% {})", power.percent(tier), power.name()),
+        None => tier.to_string(),
     }
-    let [square, line, start] = curve;
-    let level = f64::from(tier);
-    let chance = square * level * level + line * level + start;
-    format!("{tier} ({chance:.2}% {name})")
 }

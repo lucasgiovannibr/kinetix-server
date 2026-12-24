@@ -14,10 +14,11 @@ use crate::{
     area::Area,
     charm::Charms,
     condition::{Affliction, Ailment},
-    event::{Dealt, Named},
+    event::{Dealt, Mark, Named},
     heed::{Heeds, Hurt, Origin},
     monster::Race,
     pvp::PROTECTION_LEVEL,
+    tier::ONSLAUGHT,
     wheel::Fervor,
 };
 
@@ -113,6 +114,8 @@ struct Force {
     fury: u32,
     /// Hundredths added by a critical hit; zero without one.
     critical: u32,
+    /// The weapon made it much stronger.
+    onslaught: bool,
     /// How many it hits.
     targets: u32,
     /// Hundredths of a percent of the damage given back.
@@ -146,6 +149,7 @@ pub(crate) mod effect {
     pub const TELEPORT: u16 = 11;
     pub const MAGIC_BLUE: u16 = 13;
     pub const CRITICAL: u16 = 173;
+    pub const FATAL: u16 = 230;
 }
 
 /// Blocks a creature can save up, and how long one takes to come back.
@@ -514,7 +518,10 @@ impl World {
             force.mana += charms.strength(Charm::VoidsCall);
         }
         let percent = by.map_or(100, |by| self.strength_dealt(by));
-        let percent = share(percent, 100 + force.critical);
+        // ASSUMED(15.40): an onslaught adds to what a critical hit does, as
+        // players tell. Canary multiplies them.
+        let fatal = if force.onslaught { ONSLAUGHT } else { 0 };
+        let percent = share(percent, 100 + force.critical + fatal);
         let percent = by.map_or(percent, |by| share(percent, self.prey_damage(by, target)));
         let mut parts = [(blow.element, amount), second.unwrap_or_default()];
         for (_, amount) in &mut parts {
@@ -579,13 +586,24 @@ impl World {
             }
             self.reflect(by, target, parts);
         }
-        if force.critical > 0
+        let mark = match force {
+            Force {
+                onslaught: true, ..
+            } => effect::FATAL,
+            Force { critical: 1.., .. } => effect::CRITICAL,
+            _ => 0,
+        };
+        if mark != 0
             && let Some(at) = self.creature(target).map(Creature::position)
         {
-            self.show_effect(at, effect::CRITICAL);
+            self.show_effect(at, mark);
         }
         let taken = total.min(self.creature(target).map_or(0, Creature::health));
-        self.wound(target, parts, by, blow.origin);
+        let mark = Mark {
+            critical: force.critical > 0,
+            onslaught: force.onslaught,
+        };
+        self.wound(target, parts, by, blow.origin, mark);
         if let Some(by) = by {
             self.leech(by, taken, force);
             self.work_charms(by, target, charms);
@@ -649,9 +667,11 @@ impl World {
         let chance = u32::from(edge.critical_chance) + fervor.critical_chance;
         let fury = (u32::from(edge.critical_damage) + fervor.critical_damage) / 100;
         let critical = self.chance.between(1, 10_000) <= chance;
+        let onslaught = self.onslaught(by);
         Force {
             fury,
             critical: if critical { fury } else { 0 },
+            onslaught,
             targets: targets.max(1),
             life: u32::from(edge.life_leech) + fervor.life_leech,
             mana: edge.mana_leech.into(),
@@ -745,14 +765,20 @@ impl World {
         let left = self.wheel_guard(id, element, left);
         if left > 0 {
             let parts = [(element, left), Default::default()];
-            self.wound(id, parts, by, Origin::Condition);
+            self.wound(id, parts, by, Origin::Condition, Mark::default());
         }
     }
 
     /// Takes health, or mana when it drains that or a magic shield is up.
     /// Whoever takes [`Trigger::Dying`](crate::Trigger::Dying) calls this if
     /// nothing stops it.
-    pub fn finish_wound(&mut self, id: CreatureId, parts: Hurt, by: Option<CreatureId>) {
+    pub fn finish_wound(
+        &mut self,
+        id: CreatureId,
+        parts: Hurt,
+        by: Option<CreatureId>,
+        mark: Mark,
+    ) {
         let mut shield = match self.has_condition(id, Ailment::ManaShield) {
             true => self.magic_shield(id).map_or(u32::MAX, |(left, _)| left),
             false => 0,
@@ -807,6 +833,7 @@ impl World {
                 by: source.clone(),
                 amounts: [(drained, looks(Element::ManaDrain, race).0), (0, 0)],
                 mana: true,
+                mark,
             })));
         }
         let kept = self.save_by_gift(id, &left);
@@ -853,6 +880,7 @@ impl World {
             by: source,
             amounts,
             mana: false,
+            mark,
         })));
         if fell {
             self.fall(id, by);
@@ -911,6 +939,7 @@ impl World {
                 by,
                 parts,
                 origin,
+                mark: Mark::default(),
             });
         } else {
             self.finish_healing(id, amount, by);
@@ -958,6 +987,7 @@ impl World {
                 by,
                 amounts: [(amount, color), (0, 0)],
                 mana,
+                mark: Mark::default(),
             })));
         }
     }

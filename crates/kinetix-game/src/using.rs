@@ -10,7 +10,7 @@ use kinetix_core::{Attributes, Position, Spot};
 use kinetix_data::items::Layer;
 
 use crate::{
-    CreatureId, Deal, GameEvent, ItemHandle, PartyId, Refusal, World,
+    CreatureId, Deal, GameEvent, ItemHandle, Mark, PartyId, Refusal, World,
     depot::locker,
     heed::{Hurt, Origin},
     item::{ItemRef, Place},
@@ -70,6 +70,7 @@ pub enum Trigger {
         by: Option<CreatureId>,
         parts: Hurt,
         origin: Origin,
+        mark: Mark,
     },
     /// Something was put on a tile, or taken from there, as a player wanted.
     /// It may be anywhere by now.
@@ -94,6 +95,7 @@ pub enum Trigger {
         id: CreatureId,
         by: Option<CreatureId>,
         parts: Hurt,
+        mark: Mark,
     },
     /// A creature got into a region, or out of it.
     Region {
