@@ -15,6 +15,7 @@ mod frame;
 mod friends;
 mod handling;
 mod house;
+mod hunt;
 mod imbuing;
 mod inspect;
 mod items;
@@ -26,6 +27,7 @@ mod proficiency;
 mod profile;
 mod rsa;
 mod server;
+mod team;
 mod thing;
 mod trade;
 mod wardrobe;
@@ -70,6 +72,10 @@ pub use house::{
     BestBid, HouseAction, HouseLimits, HouseResult, HouseStatus, HouseView, Plans, house_limits,
     house_result, houses, list_editor,
 };
+pub use hunt::{
+    HuntRequest, HunterLine, damage_done, damage_taken, healing_done, monster_slain, party_hunt,
+    supply_used,
+};
 pub use imbuing::{
     ImbuementView, ImbuingRequest, ImbuingView, Outcome, WornImbuement, imbuing, imbuing_closed,
     outcome, worn_imbuements,
@@ -106,6 +112,9 @@ pub use server::{
     Basics, Skill, Skills, Stats, basic_data, creature_light, creature_moved, creature_turned,
     enter_world, full_map, map_after_step, ping, ping_back, player_states, session_ended, skills,
     snap_back, stats, tactics, thing_added, thing_removed, tibia_time, world_light,
+};
+pub use team::{
+    Goal, LeaderRequest, MemberRequest, TeamMemberView, TeamTerms, TeamView, own_team, teams,
 };
 pub use thing::{CreatureKind, CreatureView, IconView, ItemExtra, ItemView, Knowledge};
 pub use trade::{

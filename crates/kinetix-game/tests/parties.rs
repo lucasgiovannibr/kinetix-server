@@ -227,3 +227,107 @@ fn companions_hear_of_each_other() {
         assert!(events.contains(&GameEvent::Companion { id, of, is: false }));
     }
 }
+
+#[test]
+fn a_party_adds_up_its_hunt() {
+    let (mut world, ana, bia) = pair();
+    let party = world.party_of(ana).unwrap();
+    world.define_npc(kinetix_game::NpcKind {
+        name: "Sam".into(),
+        currency: 3031,
+        goods: vec![kinetix_game::Good {
+            type_id: 1,
+            amount: 0,
+            name: "".into(),
+            price: 7,
+            offer: 3,
+            needs: None,
+        }]
+        .into(),
+        ..kinetix_game::NpcKind::default()
+    });
+    world.take_events();
+    hunt(&mut world, ana);
+    world.note_supply(bia, 1);
+    world.note_supply(bia, 1);
+    world.note_supply(bia, 999);
+    let hurt = [(Element::Fire, 100), (Element::Physical, 50)];
+    world.finish_wound(ana, hurt, None, kinetix_game::Mark::default());
+    world.heal(ana, 120, Some(bia), kinetix_game::Origin::Script);
+    world.set_time(1_003_500);
+    let view = world.hunt(party).unwrap();
+    assert_eq!((view.seconds, view.by_leader), (3, false));
+    assert_eq!(view.leader, world.creature(ana).unwrap().number());
+    let told = |view: &kinetix_game::HuntView, n: usize| {
+        let it = view.hunters.get(n).unwrap();
+        (it.in_party, it.supplies, it.damage, it.healing)
+    };
+    assert_eq!(told(&view, 0), (true, 0, 10, 0));
+    assert_eq!(told(&view, 1), (true, 14, 0, 120));
+
+    let events = world.take_events();
+    let of = |id| {
+        let events = events.iter().filter_map(move |event| match event {
+            GameEvent::Impact { id: of, impact } if *of == id => Some(impact.clone()),
+            _ => None,
+        });
+        events.collect::<Vec<_>>()
+    };
+    let received = |amount, element| kinetix_game::Impact::Received {
+        amount,
+        element,
+        by: None,
+    };
+    let dealt = kinetix_game::Impact::Dealt {
+        physical: 10,
+        other: 0,
+        element: Element::Physical,
+    };
+    assert_eq!(
+        of(ana),
+        [
+            dealt,
+            received(100, Element::Fire),
+            received(50, Element::Physical)
+        ]
+    );
+    assert_eq!(of(bia), [kinetix_game::Impact::Healed(120)]);
+
+    // Who leaves is still told, and comes back to the same place.
+    let eva = player(&mut world, "Eva", (50, 2), at(6, 6));
+    world.invite(ana, eva);
+    world.join_party(eva, ana);
+    world.part_from_party(bia);
+    let view = world.hunt(party).unwrap();
+    assert_eq!(told(&view, 2), (false, 14, 0, 120));
+    assert_eq!(view.hunters.len(), 3);
+    world.reset_hunt(eva);
+    assert_eq!(world.hunt(party).unwrap().hunters.len(), 3);
+    world.reset_hunt(ana);
+    let view = world.hunt(party).unwrap();
+    assert_eq!((view.seconds, view.hunters.len()), (0, 2));
+    assert_eq!(told(&view, 0), (true, 0, 0, 0));
+}
+
+#[test]
+fn a_hunt_is_shown_once_a_second_and_only_if_it_changed() {
+    let (mut world, ana, _) = pair();
+    let mut now = 1_000_000;
+    let mut shown = |world: &mut World| {
+        world.take_events();
+        now += 1_000;
+        world.set_time(now);
+        while world.take_due(now) {}
+        let events = world.take_events().into_iter();
+        let shown = events.filter(|it| matches!(it, GameEvent::HuntChanged { .. }));
+        shown.count()
+    };
+    shown(&mut world);
+    shown(&mut world);
+    assert_eq!(shown(&mut world), 0);
+    for _ in 0..20 {
+        world.note_supply(ana, 1);
+    }
+    assert_eq!(shown(&mut world), 1);
+    assert_eq!(shown(&mut world), 0);
+}

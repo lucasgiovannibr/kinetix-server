@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use kinetix_core::{Direction, Element, Position, Resistances, StoredItem};
+use kinetix_core::{Direction, Element, Position, Resistances, Spot, StoredItem};
 use kinetix_data::{
     items::{Extra, ItemType, ItemTypes, Layer, Role},
     map::BaseMap,
@@ -87,7 +87,13 @@ fn types() -> ItemTypes {
         ),
         (SWORD, plain),
         (CORPSE, holder),
-        (MALE_CORPSE, holder),
+        (
+            MALE_CORPSE,
+            ItemType {
+                role: Role::Corpse,
+                ..holder
+            },
+        ),
         (BACKPACK, holder),
         (REWARDS, holder),
         (COIN, pile),
@@ -383,6 +389,51 @@ fn monsters_wake_chase_around_walls_and_kill() {
     live(&mut world, 15);
     assert_eq!(world.next_due_at(), None, "alone, the rat sleeps");
     assert!(world.creature(rat).is_some());
+}
+
+#[test]
+fn what_a_dead_player_left_is_no_loot() {
+    let (mut world, one, other) = duel();
+    for (id, number) in [(one, 1), (other, 2)] {
+        let own = StoredItem {
+            id: number,
+            ..item(BACKPACK, 3, 1)
+        };
+        world.equip(id, vec![own]);
+    }
+    let whole = world.creature(other).unwrap().health();
+    let hurt = [(Element::Physical, whole), (Element::Physical, 0)];
+    world.finish_wound(other, hurt, None, kinetix_game::Mark::default());
+    live(&mut world, 1);
+    let place = at(6, 5);
+    let stack = type_ids(&world, place)
+        .iter()
+        .position(|&it| it == MALE_CORPSE);
+    let order = kinetix_game::UseOrder {
+        spot: Spot::Tile(place),
+        stack: u8::try_from(stack.unwrap()).unwrap(),
+        type_id: MALE_CORPSE,
+        on: kinetix_game::UseOn::Itself { window: 0 },
+    };
+    world.use_by_default(one, order);
+    let order = kinetix_game::MoveOrder {
+        from: Spot::Window {
+            window: 0,
+            index: 0,
+        },
+        stack: 0,
+        type_id: BACKPACK,
+        to: Spot::Body(3),
+        count: 1,
+    };
+    let before = world.belongings(one).len();
+    world.take_events();
+    world.move_item(one, order, 60_000);
+    let events = world.take_events();
+    let after = world.belongings(one).len();
+    assert_eq!(after, before + 1, "{events:?}");
+    let gathered = |it: &GameEvent| matches!(it, GameEvent::Gathered { .. });
+    assert!(!events.iter().any(gathered));
 }
 
 #[test]

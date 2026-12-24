@@ -434,6 +434,7 @@ local function use_rune(spell, player, item, target, x, y, z)
 	local kind = native.item(item, "type")
 	if kind then
 		local left = native.item(item, "count")
+		native.note_supply(player, kind)
 		if native.type(kind, "stackable") or left <= 1 then
 			native.remove(item, 1)
 		else

@@ -16,8 +16,8 @@ use kinetix_protocol::{
 };
 
 use super::{
-    forge, friends, handling, houses, imbuing, inspect, proficiency, profile, session::Session,
-    status, trade, view, wheel,
+    forge, friends, handling, houses, hunt, imbuing, inspect, proficiency, profile,
+    session::Session, status, team, trade, view, wheel,
 };
 
 /// Farthest a tile can be from a player who sees it: 9 tiles, plus one for
@@ -447,6 +447,9 @@ impl Sessions {
                 GameEvent::Chanted { id, position, text } => {
                     self.hear(world, id, position, Heard::Spell(position), &text, None);
                 }
+                GameEvent::Drank { id, position, text } => {
+                    self.hear(world, id, position, Heard::Potion(position), &text, None);
+                }
                 GameEvent::Growled {
                     id,
                     position,
@@ -586,6 +589,30 @@ impl Sessions {
                 GameEvent::Gathered { id, type_id, count } => {
                     self.tell_self(world, id, |session, world, _| {
                         handling::write_looted(session, world, type_id, count);
+                    });
+                }
+                GameEvent::Wasted { id, type_id } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        session.write(|writer| protocol::supply_used(writer, type_id));
+                    });
+                }
+                GameEvent::Impact { id, impact } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        hunt::write_impact(session, &impact);
+                    });
+                }
+                GameEvent::Slain { hunters, slain } => {
+                    for id in hunters {
+                        self.tell_self(world, id, |session, world, _| {
+                            hunt::write_slain(session, world, &slain);
+                        });
+                    }
+                }
+                GameEvent::HuntChanged { party } => self.show_hunt(world, party),
+                GameEvent::TeamShown { id } => self.tell_self(world, id, team::write_own_team),
+                GameEvent::TeamsShown { id, exceeded } => {
+                    self.tell_self(world, id, |session, world, id| {
+                        team::write_teams(session, world, id, exceeded);
                     });
                 }
                 GameEvent::DepotListed { id } => {

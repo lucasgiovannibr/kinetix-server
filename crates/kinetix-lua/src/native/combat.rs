@@ -121,6 +121,9 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
         world.weapon_damage(who.0)
     })?;
     natives.change("wear_charge", |world, who: Who| world.wear_charge(who.0))?;
+    natives.change("note_supply", |world, (who, type_id): (Who, u16)| {
+        world.note_supply(who.0, type_id);
+    })?;
     add_conditions(natives)?;
     add_hurting(natives)
 }

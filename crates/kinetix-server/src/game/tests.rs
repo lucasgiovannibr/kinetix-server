@@ -1501,3 +1501,94 @@ async fn weapons_are_learned_shown_and_kept() {
     say(&mut game, 1, ClientMessage::AskProfile(offence));
     assert!(!drain(&mut ana).is_empty());
 }
+
+#[tokio::test]
+async fn teams_and_hunts_reach_the_clients() {
+    use kinetix_protocol::{Goal, HuntRequest, LeaderRequest, MemberRequest, TeamTerms};
+    const TEAM: u8 = 0x2C;
+    const TEAMS: u8 = 0x2D;
+    const HUNT: u8 = 0x2B;
+    let (mut game, mut requests) = game();
+    let mut ana = enter((&mut game, &mut requests), 1, character(1, 1020)).await;
+    let mut bia = enter((&mut game, &mut requests), 2, character(2, 1021)).await;
+    let (leader, friend) = (player(&game, 1), player(&game, 2));
+    for id in [leader, friend] {
+        let mut world = game.world.borrow_mut();
+        let creature = world.creature_mut(id).unwrap();
+        creature.player_mut().unwrap().premium_until = u32::MAX;
+    }
+    drain(&mut ana);
+    drain(&mut bia);
+    say(&mut game, 1, ClientMessage::OwnTeam(LeaderRequest::Show));
+    assert_eq!(drain(&mut ana), [TEAM, 1]);
+    let terms = TeamTerms {
+        levels: (1, 0),
+        vocations: 0,
+        size: 4,
+        places: 3,
+        starts: 0,
+        goal: Goal::Quest(9),
+    };
+    let list = LeaderRequest::List(terms, false);
+    say(&mut game, 1, ClientMessage::OwnTeam(list));
+    let shown = drain(&mut ana);
+    let has = |shown: &[u8], part: &[u8]| shown.windows(part.len()).any(|it| it == part);
+    let start = [
+        TEAM, 0, 1, 0, 0, 0, 0, 4, 0, 3, 0, 0, 0, 0, 0, 3, 9, 0, 1, 0,
+    ];
+    assert!(has(&shown, &start));
+    assert!(tells(&shown, "'s Team"));
+
+    say(&mut game, 2, ClientMessage::Teams(MemberRequest::Show));
+    let shown = drain(&mut bia);
+    assert_eq!(shown[..8], [TEAMS, 0, 1, 0, 1, 0, 0, 0]);
+    // One place is taken, and this player is not in it.
+    assert!(shown.ends_with(&[1, 0, 0, 0, 0, 0, 3, 9, 0, 0]));
+    say(&mut game, 2, ClientMessage::Teams(MemberRequest::Join(1)));
+    assert!(drain(&mut bia).ends_with(&[3, 9, 0, 1]));
+    assert!(tells(&drain(&mut ana), "There is a new request"));
+    let judge = LeaderRequest::Judge(2, 3);
+    say(&mut game, 1, ClientMessage::OwnTeam(judge));
+    assert!(tells(&drain(&mut bia), "was accepted"));
+    drain(&mut ana);
+    say(&mut game, 2, talk(Speech::Channel(20_000), "ready"));
+    assert!(tells(&received(&mut ana), "ready"));
+
+    // What the party does is told to both, from the next second on.
+    let number = |id| game.world.borrow().creature(id).unwrap().number();
+    let (first, second) = (number(leader), number(friend));
+    say(&mut game, 1, ClientMessage::InviteToParty(second));
+    say(&mut game, 2, ClientMessage::JoinParty(first));
+    say(
+        &mut game,
+        2,
+        ClientMessage::Hunt(HuntRequest::PriceByLeader(true)),
+    );
+    say(
+        &mut game,
+        1,
+        ClientMessage::Hunt(HuntRequest::PriceByLeader(true)),
+    );
+    let party = game.world.borrow().party_of(leader).unwrap();
+    assert!(game.world.borrow().hunt(party).unwrap().by_leader);
+    drain(&mut ana);
+    drain(&mut bia);
+    let rat = rat(&game, 50);
+    blow(&mut game, rat, friend, 20);
+    // The physical part of the blow, and nothing else.
+    let done = [0xCC, 1, 20, 0, 0, 0, 0, 0, 0, 0, 0];
+    assert!(has(&drain(&mut bia), &done));
+    assert!(!has(&drain(&mut ana), &done));
+    game.clients.get().show_hunt(&game.world.borrow(), party);
+    game.flush();
+    for inbox in [&mut ana, &mut bia] {
+        let shown = drain(inbox);
+        assert_eq!(shown.first(), Some(&HUNT));
+        assert_eq!(shown[5..11], [&first.to_le_bytes()[..], &[1, 2]].concat());
+    }
+    // The team ends with its leader, and with it the channel.
+    drain(&mut bia);
+    say(&mut game, 1, ClientMessage::OwnTeam(LeaderRequest::Unlist));
+    assert!(has(&drain(&mut bia), &[0xB3, 0x20, 0x4E]));
+    assert!(has(&drain(&mut ana), &[TEAM, 1]));
+}

@@ -830,9 +830,10 @@ impl World {
             _ => Race::Blood,
         };
         let mut left = parts;
+        let mut lost = parts.map(|(element, _)| (element, 0));
         let mut drained = 0;
         if let Some(player) = creature.player_mut() {
-            for (element, amount) in &mut left {
+            for ((element, amount), (_, lost)) in left.iter_mut().zip(&mut lost) {
                 let drains = *element == Element::ManaDrain;
                 if shield > 0 || drains {
                     let most = if drains { u32::MAX } else { shield };
@@ -842,6 +843,7 @@ impl World {
                     }
                     player.mana -= taken;
                     drained += taken;
+                    *lost += taken;
                     *amount -= taken;
                 }
             }
@@ -877,17 +879,21 @@ impl World {
             *amount = (*amount).min(room);
             room -= *amount;
         }
+        for (&(_, amount), (_, lost)) in left.iter().zip(&mut lost) {
+            *lost += amount;
+        }
         let total = left.iter().map(|&(_, amount)| amount).sum::<u32>();
         if let Some(by) = by
             && total + drained > 0
         {
             creature.remember_wound(by, total + drained, self.now);
         }
+        creature.lose_health(total);
+        let fell = creature.health() == 0;
+        self.note_blow(id, by, &lost);
         if total == 0 {
             return;
         }
-        creature.lose_health(total);
-        let fell = creature.health() == 0;
         let mut amounts = [(0, 0); 2];
         for ((element, amount), shown) in left.into_iter().zip(&mut amounts) {
             if amount > 0 {
@@ -988,6 +994,7 @@ impl World {
             }
             self.emit(GameEvent::HealthChanged { id });
             self.tell_given(id, given, false, by);
+            self.note_healing(id, given, by);
         }
     }
 

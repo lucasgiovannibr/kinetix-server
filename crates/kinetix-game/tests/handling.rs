@@ -342,3 +342,71 @@ fn what_lies_under_other_things_can_be_taken() {
     world.teleport(id, at(8, 8)).unwrap();
     assert_eq!(world.field(id, window), None);
 }
+
+#[test]
+fn a_party_counts_what_monsters_leave_only_once() {
+    let mut world = world();
+    let id = player(&mut world);
+    let mut friend = Creature::new("Bia", at(4, 5), 100);
+    let mut player = Player::default();
+    player.character = 8;
+    friend.kind = CreatureKind::Player(Box::new(player));
+    let friend = world.add_creature(friend);
+    world.invite(id, friend);
+    world.join_party(friend, id);
+    let party = world.party_of(id).unwrap();
+    let loot = |world: &World| world.hunt(party).unwrap().hunters[0].loot;
+    let opened = [
+        (Spot::Body(3), 0, BACKPACK, 0),
+        (Spot::Tile(at(5, 4)), 1, CORPSE, 1),
+    ];
+    for (spot, stack, type_id, window) in opened {
+        let order = kinetix_game::UseOrder {
+            spot,
+            stack,
+            type_id,
+            on: kinetix_game::UseOn::Itself { window },
+        };
+        world.use_by_default(id, order);
+    }
+    let [bag, corpse] = [0, 1].map(|window| Spot::Window { window, index: 0 });
+    let carry = |world: &mut World, from, to, count| {
+        let order = MoveOrder {
+            from,
+            stack: 0,
+            type_id: GOLD,
+            to,
+            count,
+        };
+        world.move_item(id, order, 10_000);
+        assert_eq!(refusals(world), []);
+    };
+    carry(&mut world, corpse, Spot::Body(3), 40);
+    assert_eq!(loot(&world), 40);
+    // Putting some back and taking it all again gives only what was left.
+    carry(&mut world, bag, corpse, 30);
+    assert_eq!(loot(&world), 40);
+    carry(&mut world, corpse, Spot::Body(3), 50);
+    assert_eq!(loot(&world), 60);
+    // From the ground it is nobody's loot.
+    carry(&mut world, bag, Spot::Tile(at(4, 5)), 10);
+    carry(&mut world, Spot::Tile(at(4, 5)), Spot::Body(3), 10);
+    assert_eq!(loot(&world), 60);
+    // With one click the rest comes, which the leader says what is worth.
+    world.set_hunt_prices(id, &[(SWORD, 500), (ROPE, u64::MAX), (9999, 1)]);
+    world.set_time(12_000);
+    let near = (Spot::Tile(at(5, 4)), 1, CORPSE);
+    world.set_gathering_fallback(id, true);
+    world.quick_loot(id, false, near, 12_000);
+    assert_eq!(loot(&world), 60);
+    world.price_hunt_by_leader(friend, true);
+    assert_eq!(loot(&world), 60, "only the leader chooses");
+    world.price_hunt_by_leader(id, true);
+    assert_eq!(
+        loot(&world),
+        u64::MAX,
+        "a sum that is too large stops there"
+    );
+    world.set_hunt_prices(id, &[(SWORD, 500)]);
+    assert_eq!(loot(&world), 560);
+}

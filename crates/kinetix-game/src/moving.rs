@@ -275,7 +275,18 @@ impl World {
             Destination::Void | Destination::Post => Place::Nowhere,
         };
         self.may_carry(id, (place, to), bound)?;
+        let corpses = (self.corpse_around(place), self.corpse_around(to));
+        let mut cargo = match corpses {
+            (None, None) => Vec::new(),
+            _ => self.cargo(place, number, count),
+        };
+        let units = |world: &Self| world.item(place, number).map_or(0, |it| world.units_of(it));
+        let before = units(self);
         self.carry_out(id, place, number, count, destination);
+        if let Some((_, own)) = cargo.first_mut() {
+            *own = (*own).min(before.saturating_sub(units(self)));
+            self.note_carried(id, corpses, self.owner(to) == Some(id), &cargo);
+        }
         Ok(())
     }
 
@@ -1053,6 +1064,7 @@ impl World {
             .unwrap_or_default()
         {
             self.close_for_all(id);
+            self.put_back.remove(&id);
             self.items.containers.remove(id);
         }
     }

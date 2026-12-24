@@ -150,6 +150,9 @@ pub enum ClientMessage {
     ApplyWheel(Box<crate::WheelSetup>),
     Gems(crate::GemRequest),
     Proficiency(crate::ProficiencyRequest),
+    Hunt(crate::HuntRequest),
+    OwnTeam(crate::LeaderRequest),
+    Teams(crate::MemberRequest),
     /// A page of what was done at the forge, the first being zero.
     AskForgeHistory(u16),
     /// Offers something to another player.
@@ -431,6 +434,9 @@ impl ClientMessage {
                 reader.u8()?;
                 Self::ShowTitle(reader.u8()?)
             }
+            0x2B => Self::Hunt(crate::HuntRequest::read(&mut reader)?),
+            0x2C => Self::OwnTeam(crate::LeaderRequest::read(&mut reader)?),
+            0x2D => Self::Teams(crate::MemberRequest::read(&mut reader)?),
             0xB3 => Self::Proficiency(crate::ProficiencyRequest::read(&mut reader)?),
             0xE7 => Self::Gems(crate::GemRequest::read(&mut reader)?),
             0xE5 => Self::AskProfile(crate::ProfileRequest::read(&mut reader)?),

@@ -25,6 +25,8 @@ pub enum Heard {
     Roar(Position),
     /// The words of a spell.
     Spell(Position),
+    /// Who drinks a potion.
+    Potion(Position),
     /// An NPC, in the window of the conversation.
     Npc(Position),
 }
@@ -54,6 +56,7 @@ pub fn talk(
         Heard::Roar(from) => writer.u8(37).position(from),
         Heard::Spell(from) => writer.u8(9).position(from),
         Heard::Npc(from) => writer.u8(10).position(from),
+        Heard::Potion(from) => writer.u8(52).position(from),
     };
     writer.text(text);
 }

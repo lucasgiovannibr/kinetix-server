@@ -107,6 +107,7 @@ end
 local manners = {
 	[TALKTYPE_MONSTER_SAY] = "scene", [TALKTYPE_MONSTER_YELL] = "roar",
 	[TALKTYPE_SAY] = "say", [TALKTYPE_YELL] = "yell",
+	[MESSAGE_POTION] = "drink",
 }
 
 function Creature:say(text, kind, _, target, position)

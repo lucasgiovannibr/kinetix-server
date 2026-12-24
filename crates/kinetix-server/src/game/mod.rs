@@ -12,6 +12,7 @@ mod forge;
 mod friends;
 mod handling;
 mod houses;
+mod hunt;
 mod imbuing;
 mod inspect;
 mod mail;
@@ -22,6 +23,7 @@ mod profile;
 mod rankings;
 mod session;
 mod status;
+mod team;
 mod trade;
 mod view;
 mod wheel;
@@ -536,6 +538,9 @@ impl Game {
             ClientMessage::ApplyWheel(setup) => self.apply_wheel(id, &setup),
             ClientMessage::Gems(request) => self.act_on_gems(id, request),
             ClientMessage::Proficiency(request) => self.act_on_proficiency(id, request),
+            ClientMessage::Hunt(request) => self.act_on_hunt(id, &request),
+            ClientMessage::OwnTeam(request) => self.act_on_own_team(id, request),
+            ClientMessage::Teams(request) => self.act_on_teams(id, request),
             ClientMessage::Forge(request) => self.act_on_forge(id, request),
             ClientMessage::AskForgeHistory(page) => self.show_forge_history(id, page),
             ClientMessage::Imbuing(request) => self.act_on_imbuing(id, request),

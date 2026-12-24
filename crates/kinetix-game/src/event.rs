@@ -225,7 +225,34 @@ pub enum GameEvent {
     GatheringChanged {
         id: CreatureId,
     },
-    /// Something taken from a corpse with one click.
+    /// A player used up one unit of something.
+    Wasted {
+        id: CreatureId,
+        type_id: u16,
+    },
+    Impact {
+        id: CreatureId,
+        impact: crate::Impact,
+    },
+    /// A monster died, for those who hunted it together.
+    Slain {
+        hunters: Vec<CreatureId>,
+        slain: Box<crate::Slain>,
+    },
+    /// The team a player lists, or that it lists none.
+    TeamShown {
+        id: CreatureId,
+    },
+    /// Every team that is listed, unless the player asked too often.
+    TeamsShown {
+        id: CreatureId,
+        exceeded: bool,
+    },
+    /// The hunt of a party is not as it was shown last.
+    HuntChanged {
+        party: crate::PartyId,
+    },
+    /// Something a player took out of what a monster left.
     Gathered {
         id: CreatureId,
         type_id: u16,
@@ -296,6 +323,12 @@ pub enum GameEvent {
         position: Position,
         text: Box<str>,
         only: Option<CreatureId>,
+    },
+    /// What someone says as it drinks a potion.
+    Drank {
+        id: CreatureId,
+        position: Position,
+        text: Box<str>,
     },
     /// An NPC says something for everyone around.
     Spoke {

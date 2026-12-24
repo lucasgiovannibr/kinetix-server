@@ -58,7 +58,7 @@ impl World {
     pub fn welcoming_channels(&self, id: CreatureId) -> impl Iterator<Item = Channel> + '_ {
         let numbers = self.own_channels.keys().copied();
         let numbers = numbers.filter(move |&number| self.is_welcome(id, number));
-        numbers.map(Channel::Own)
+        numbers.map(Channel::Own).chain(self.team_channels(id))
     }
 
     /// Opens the channel of a player, which only premium accounts have.

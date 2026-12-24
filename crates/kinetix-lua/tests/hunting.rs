@@ -128,6 +128,7 @@ fn spells_runes_and_monsters_of_canary_work() {
     let mut game = start();
     spells_of_a_sorcerer(&mut game);
     runes(&mut game);
+    potions(&mut game);
     spells_of_a_knight(&mut game);
     monsters_fight_back(&mut game);
     scripts_add_to_loot(&mut game);
@@ -184,7 +185,13 @@ fn runes(game: &mut Game) {
         UseOn::Creature(dragon),
     );
     let left = game.health(dragon).unwrap_or(0);
-    assert!(left < whole, "{:?}", game.told());
+    let events = game.events();
+    assert!(left < whole, "{events:?}");
+    let wasted = GameEvent::Wasted {
+        id: game.player,
+        type_id: SUDDEN_DEATH,
+    };
+    assert!(events.contains(&wasted), "the analyser counts the rune");
     let world = &game.world;
     assert_eq!(
         world
@@ -193,6 +200,36 @@ fn runes(game: &mut Game) {
         0
     );
     world.borrow_mut().remove_creature(dragon);
+}
+
+fn potions(game: &mut Game) {
+    const HEALTH_POTION: u16 = 266;
+    const FLASK: u16 = 285;
+    game.run(&format!(
+        "assert(world.players()[1]:give({HEALTH_POTION}, 2))"
+    ));
+    game.now += 10_000;
+    game.events();
+    game.use_from(
+        Spot::Window {
+            window: 0,
+            index: 0,
+        },
+        0,
+        HEALTH_POTION,
+        UseOn::Creature(game.player),
+    );
+    let events = game.events();
+    let drank = |it: &GameEvent| matches!(it, GameEvent::Drank { .. });
+    assert!(events.iter().any(drank), "{events:?}");
+    let wasted = GameEvent::Wasted {
+        id: game.player,
+        type_id: HEALTH_POTION,
+    };
+    assert!(events.contains(&wasted));
+    let world = game.world.borrow();
+    let count = |type_id| world.count_carried(game.player, type_id, None);
+    assert_eq!((count(HEALTH_POTION), count(FLASK)), (1, 1));
 }
 
 fn spells_of_a_knight(game: &mut Game) {

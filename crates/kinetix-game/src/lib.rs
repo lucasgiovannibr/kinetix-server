@@ -33,6 +33,7 @@ mod handling;
 mod heed;
 mod honors;
 mod house;
+mod hunt;
 mod imbuing;
 mod influence;
 mod inventory;
@@ -66,6 +67,7 @@ mod spell;
 mod stash;
 mod store;
 mod swing;
+mod team;
 mod think;
 mod tier;
 mod tuning;
@@ -110,6 +112,7 @@ pub use house::{
     AcceptAnswer, BidAnswer, House, HouseAccess, HouseList, MOST_GUILDHALLS, MOST_HOUSES, Payment,
     TransferAnswer,
 };
+pub use hunt::{HuntView, HunterView, Impact, MOST_HUNTERS, Slain};
 pub use imbuing::{BLANK_SCROLL, Imbuing};
 pub use inventory::slot;
 pub use item::{Container, ContainerId, Item, ItemRef, Look, Place};
@@ -138,6 +141,7 @@ pub use spell::SpellRules;
 pub use stash::Stow;
 pub use store::{Changes, Store};
 pub use swing::{WeaponFacts, most_melee_damage};
+pub use team::{Team, TeamGoal, TeamMember, TeamOrder, TeamStatus};
 pub use tier::TierPower;
 pub use using::{Marks, Pointed, Trigger, UseOn, UseOrder};
 pub use vocation::Vocation;

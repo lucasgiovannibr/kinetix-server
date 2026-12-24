@@ -82,6 +82,8 @@ pub enum Channel {
     Help,
     /// Opened by a player for its guests.
     Own(u16),
+    /// Of a team that was listed, for who is invited or accepted.
+    Team(u16),
 }
 
 impl Channel {
@@ -105,7 +107,7 @@ impl Channel {
             Self::Advertising => 5,
             Self::BeginnersAdvertising => 6,
             Self::Help => 7,
-            Self::Own(number) => number,
+            Self::Own(number) | Self::Team(number) => number,
         }
     }
 
@@ -115,6 +117,10 @@ impl Channel {
             .into_iter()
             .find(|channel| channel.number() == number)
             .or_else(|| (100..=9999).contains(&number).then_some(Self::Own(number)))
+            .or_else(|| {
+                let is_team = crate::team::CHANNELS.contains(&number);
+                is_team.then_some(Self::Team(number))
+            })
     }
 
     #[must_use]
@@ -128,6 +134,7 @@ impl Channel {
             Self::BeginnersAdvertising => "Advertising-Rookgaard",
             Self::Help => "Help",
             Self::Own(_) => "Private Chat Channel",
+            Self::Team(_) => "Team Chat",
         }
     }
 

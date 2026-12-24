@@ -143,7 +143,7 @@ impl World {
                 }
             }
         }
-        for hunter in hunters {
+        for &hunter in &hunters {
             self.count_kills(hunter, &kind, self.rates.bestiary);
             self.study_kill(hunter, id, &kind);
         }
@@ -179,6 +179,8 @@ impl World {
         let earned = owner.is_none_or(|(_, _, stamina)| stamina > TIRED);
         if kind.reward_boss {
             self.give_rewards(id, &kind);
+            hunters.retain(|&it| self.creature(it).is_some_and(|it| it.player().is_some()));
+            self.emit_slain(id, hunters, Vec::new());
             return self.lay_body(position, corpse);
         }
         if earned && let Some(container) = self.item_of(corpse).and_then(crate::Item::contents) {
@@ -234,11 +236,44 @@ impl World {
             (_, true) => "nothing".to_owned(),
             _ => names.join(", "),
         };
+        let loot = corpse.contents().filter(|_| harvest.earned);
+        let loot = loot.map_or_else(Vec::new, |id| self.units_inside(id));
+        self.tell_slain(id, harvest.player, loot);
         let text = format!("Loot of {name}: {contents}{suffix}.");
         for companion in self.companions(harvest.player).collect::<Vec<_>>() {
             self.tell(companion, MessageKind::Loot, &text);
         }
         self.tell(harvest.player, MessageKind::Loot, &text);
+    }
+
+    /// Tells who hunted a monster that it died and what it left.
+    /// ASSUMED(15.40): a party gets to know when it shares experience.
+    fn tell_slain(&mut self, id: CreatureId, player: CreatureId, loot: Vec<(u16, u16)>) {
+        let mut hunters = vec![player];
+        if self.sharing_party(player).is_some() {
+            hunters.extend(self.companions(player));
+        }
+        self.emit_slain(id, hunters, loot);
+    }
+
+    fn emit_slain(&mut self, id: CreatureId, hunters: Vec<CreatureId>, loot: Vec<(u16, u16)>) {
+        if let Some(monster) = self.creature(id) {
+            let slain = Box::new(crate::Slain {
+                name: Arc::clone(&monster.name),
+                outfit: monster.outfit,
+                loot,
+            });
+            self.emit(GameEvent::Slain { hunters, slain });
+        }
+    }
+
+    fn units_inside(&self, container: crate::ContainerId) -> Vec<(u16, u16)> {
+        let inside = self.items.tree(container).into_iter();
+        let inside = inside.filter_map(|id| self.container(id));
+        let inside = inside.flat_map(|it| &it.items);
+        inside
+            .map(|item| (item.type_id, self.units_of(item)))
+            .collect()
     }
 
     /// Everything in a container, by name.
@@ -525,6 +560,9 @@ impl World {
                 self.traders.insert(id);
             }
         }
+        // Things of a player are nobody's loot in the analysers.
+        let own = self.units_inside(container);
+        self.note_carried(id, (None, Some(container)), false, &own);
         self.tell_once(GameEvent::LoadChanged { id });
     }
 

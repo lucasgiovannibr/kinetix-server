@@ -148,6 +148,15 @@ impl Market {
     }
 }
 
+fn average(days: &[MarketDay]) -> Option<u64> {
+    let sums = days.iter().flat_map(|day| day.sides);
+    let (deals, total) = sums.fold((0_u64, 0_u64), |(deals, total), sum| {
+        let deals = deals + u64::from(sum.deals);
+        (deals, total.saturating_add(sum.total))
+    });
+    total.checked_div(deals)
+}
+
 impl World {
     /// Brings the market back as it was. The deals come in the order they
     /// were made.
@@ -282,16 +291,16 @@ impl World {
     /// What each type and tier is worth: the average of what was paid.
     /// ASSUMED(15.40): the client only names it; the sum is ours.
     pub fn market_prices(&self) -> impl Iterator<Item = ((u16, u8), u64)> {
-        self.market.days.iter().filter_map(|(&ware, days)| {
-            let sums = days.iter().flat_map(|day| day.sides);
-            let (deals, total) = sums.fold((0_u64, 0_u64), |(deals, total), sum| {
-                (
-                    deals + u64::from(sum.deals),
-                    total.saturating_add(sum.total),
-                )
-            });
-            Some((ware, total.checked_div(deals)?))
-        })
+        self.market
+            .days
+            .iter()
+            .filter_map(|(&ware, days)| Some((ware, average(days)?)))
+    }
+
+    /// The same for a single one, if anybody dealt with it.
+    #[must_use]
+    pub fn market_price(&self, type_id: u16, tier: u8) -> Option<u64> {
+        average(self.market.days.get(&(type_id, tier))?)
     }
 
     /// How many of each type and tier a player could sell: all there is in
@@ -319,7 +328,7 @@ impl World {
     }
 
     /// Units an item counts for: a pile is as many as there are in it.
-    fn units_of(&self, item: &Item) -> u16 {
+    pub(crate) fn units_of(&self, item: &Item) -> u16 {
         let kind = self.types.get(item.type_id);
         match kind.is_some_and(|kind| kind.stackable()) {
             true => item.count,

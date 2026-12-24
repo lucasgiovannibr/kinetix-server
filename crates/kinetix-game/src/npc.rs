@@ -157,6 +157,9 @@ impl World {
         };
         kind.key = named.to_lowercase().into();
         kind.goods = crate::shop::fair(kind.goods.to_vec());
+        if kind.currency == crate::money::GOLD {
+            self.learn_prices(&kind.goods);
+        }
         self.npc_kinds.insert(Arc::clone(&kind.key), Arc::new(kind));
     }
 

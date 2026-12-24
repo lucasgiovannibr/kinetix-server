@@ -374,6 +374,7 @@ impl World {
                 continue;
             }
             let worth = crate::money::worth(type_id);
+            let cargo = self.cargo(place, number, count);
             let result = match self.gathering(id).is_some_and(|it| it.wants(type_id)) {
                 true => self.stow_away(id, (place, number), Purpose::Loot),
                 false => Ok(0),
@@ -393,13 +394,7 @@ impl World {
                 taken.items += u32::from(moved > 0);
                 taken.missed_items |= moved < count;
             }
-            if moved > 0 {
-                self.emit(GameEvent::Gathered {
-                    id,
-                    type_id,
-                    count: moved,
-                });
-            }
+            self.note_taken(id, Some(container), cargo, moved);
         }
     }
 
@@ -515,12 +510,10 @@ impl World {
         if self.is_bound(item) || self.is_fastened(item) {
             return Err(Refusal::CannotTake);
         }
+        let corpse = self.corpse_around(place);
+        let cargo = self.cargo(place, number, item.count);
         let moved = self.stow_away(id, (place, number), Purpose::Loot)?;
-        self.emit(GameEvent::Gathered {
-            id,
-            type_id,
-            count: moved,
-        });
+        self.note_taken(id, corpse, cargo, moved);
         let text = match crate::money::worth(type_id) * u64::from(moved) {
             0 => "You looted 1 item.".to_owned(),
             gold => format!("You looted {gold} gold."),

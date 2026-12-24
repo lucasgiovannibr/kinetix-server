@@ -476,7 +476,11 @@ impl World {
         if thrown && !self.chance.percent(breaks.into()) {
             self.transfer(place, number, 1, Place::Ground(to));
         } else if let Some(item) = self.take(place, number, 1) {
+            let type_id = item.type_id;
             self.destroy(item);
+            if let Some(owner) = owner {
+                self.note_supply(owner, type_id);
+            }
         }
         if let Some(owner) = owner {
             self.traders.insert(owner);

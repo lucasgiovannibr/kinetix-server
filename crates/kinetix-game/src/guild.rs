@@ -121,6 +121,10 @@ impl World {
                 Channel::Own(number) => self
                     .own_channel(number)
                     .map_or(channel.name(), |own| &own.name),
+                Channel::Team(number) => {
+                    let name = self.team_channel_name(number);
+                    name.unwrap_or(channel.name())
+                }
                 _ => channel.name(),
             },
         }
@@ -133,6 +137,7 @@ impl World {
             Channel::Guild => self.guild_of(id).is_some(),
             Channel::Party => self.party_of(id).is_some(),
             Channel::Own(number) => self.is_welcome(id, number),
+            Channel::Team(number) => self.is_on_team(id, number),
             _ => true,
         }
     }

@@ -88,6 +88,7 @@ pub struct Party {
     shares: bool,
     /// What each of the people did to the sharing when last looked at.
     standing: Vec<Sharing>,
+    pub(crate) hunt: crate::hunt::Hunt,
 }
 
 impl Party {
@@ -216,6 +217,11 @@ impl World {
             None => {
                 self.last_party += 1;
                 let party = PartyId(self.last_party);
+                let mut hunt = crate::hunt::Hunt::new(self.now);
+                hunt.enter(
+                    self.creature(leader).map_or(0, Creature::number),
+                    name.clone(),
+                );
                 self.parties.insert(
                     party,
                     Party {
@@ -223,6 +229,7 @@ impl World {
                         invited: Vec::new(),
                         shares: false,
                         standing: vec![Sharing::Alone],
+                        hunt,
                     },
                 );
                 self.set_party(leader, Some(party));
@@ -273,11 +280,13 @@ impl World {
             return;
         };
         self.tell_party(party, &format!("{name} has joined the party."));
+        let number = self.creature(id).map_or(0, Creature::number);
         let Some(it) = self.parties.get_mut(&party) else {
             return;
         };
         it.people.push(id);
         it.standing.push(Sharing::Idle);
+        it.hunt.enter(number, name);
         self.set_party(id, Some(party));
         self.withdraw_invitations(id);
         let owner = if host.ends_with('s') { "'" } else { "'s" };
@@ -482,8 +491,10 @@ impl World {
                 self.emit(GameEvent::Companion { id, of, is: false });
             }
         }
+        let number = self.creature(id).map_or(0, Creature::number);
         if let Some(it) = self.parties.get_mut(&party) {
             it.people.retain(|&one| one != id);
+            it.hunt.leave(number);
         }
         self.set_party(id, None);
         self.triggers.push_back(Trigger::Party {
@@ -627,6 +638,7 @@ impl World {
         if shares && self.refresh_standing(party) {
             self.show_shields(&self.people_of(party));
         }
+        self.review_hunt(party);
     }
 
     /// Notes that a player fought or healed.

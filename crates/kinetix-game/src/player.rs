@@ -94,6 +94,7 @@ pub struct Player {
     pub data: Store,
     pub(crate) may_use_at: u64,
     pub(crate) may_deal_at: u64,
+    pub(crate) curiosity: crate::team::Curiosity,
     /// NPCs it talks to, the latest last.
     pub(crate) talks: Vec<CreatureId>,
     pub(crate) shop: Option<Shop>,

@@ -67,6 +67,7 @@ pub struct World {
     /// The first of each ranking, by character.
     pub(crate) champions: Vec<(crate::Ranking, u32)>,
     pub(crate) own_channels: crate::own_channel::OwnChannels,
+    pub(crate) teams: crate::team::Teams,
     /// Who looks into each tile.
     pub(crate) browsers: std::collections::HashMap<Position, Vec<CreatureId>>,
     /// Players whose items crossed the ground since the last save.
@@ -103,6 +104,8 @@ pub struct World {
     pub(crate) bosses: std::collections::BTreeMap<u16, Arc<str>>,
     pub(crate) boosted: crate::Boosted,
     pub(crate) npc_kinds: FxHashMap<Arc<str>, Arc<NpcKind>>,
+    pub(crate) npc_prices: FxHashMap<u16, crate::hunt::NpcPrice>,
+    pub(crate) put_back: crate::hunt::PutBack,
     pub(crate) cradles: Vec<Cradle>,
     /// When each item on the ground that changes with time does so.
     pub(crate) fading: FxHashMap<u64, u64>,
@@ -273,6 +276,7 @@ impl World {
         self.cancel_trade(id);
         self.part_from_party(id);
         self.close_own_channel(id);
+        self.unlist_team(id);
         // Not if another player already came for the same character.
         let number = self.creature(id).map(Creature::number);
         if number.and_then(|number| self.numbered(number)) == Some(id) {

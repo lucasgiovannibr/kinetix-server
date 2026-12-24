@@ -209,10 +209,18 @@ function Player:sendTutorial(number)
 	return send(self, 0xDC, char(number))
 end
 
--- Only counts towards the client's own statistics of the hunt.
+-- Counts for the hunt of the player and of its party.
 function Player:updateSupplyTracker(item)
-	return send(self, 0xCE, little(native.item(item, "type"), 2))
+	local kind = native.item(item, "type")
+	if not kind then
+		return false
+	end
+	native.note_supply(self, kind)
+	return true
 end
+
+-- The engine itself tells everyone who hunted a monster what it left.
+function Player:updateKillTracker() end
 
 -- Food still in effect; only the character page of the Cyclopedia, which this
 -- server does not have yet, would tell it.

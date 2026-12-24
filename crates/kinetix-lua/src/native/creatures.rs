@@ -92,6 +92,7 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
                     text,
                     yells: manner == "yell",
                 },
+                "drink" => GameEvent::Drank { id, position, text },
                 "roar" => GameEvent::Growled {
                     id,
                     position,
