@@ -222,6 +222,9 @@ impl Game {
             Err(problem) => return tracing::error!("a report was lost: {problem}"),
         };
         self.reporting.remove(&id);
+        if matches!(answer, Ok(Answer::Filed)) {
+            self.call_staff();
+        }
         let server = self.world.borrow().name.clone();
         let text = match (answer, outcome) {
             (Ok(Answer::Filed), Outcome::Flaw) => {

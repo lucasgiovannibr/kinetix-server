@@ -780,6 +780,7 @@ async fn reports_and_exiva_rules_are_kept(fixture: &Fixture) {
         comment: "It's a bad name; DROP TABLE reports".into(),
         ..Report::default()
     };
+    let report_comment = report.comment.clone();
     let file = |report: &Report| storage.report(report.clone());
     assert_eq!(file(&report).await.unwrap(), Answer::Filed);
     assert_eq!(file(&report).await.unwrap(), Answer::Known);
@@ -799,6 +800,21 @@ async fn reports_and_exiva_rules_are_kept(fixture: &Fixture) {
         assert_eq!(file(&flaw).await.unwrap(), Answer::Filed);
     }
     assert_eq!(file(&flaw).await.unwrap(), Answer::TooMany);
+
+    let (first, total) = storage.reports(0, 10).await.unwrap();
+    assert_eq!((first.len(), total), (10, 20));
+    let oldest = &first[0];
+    assert_eq!((oldest.against, oldest.report.accused), (1, Some(2)));
+    assert_eq!(oldest.report.comment, report_comment);
+    assert_eq!((first[1].against, first[1].report.accused), (0, None));
+    let (rest, _) = storage.reports(first[9].number, 50).await.unwrap();
+    assert_eq!(rest.len(), 10);
+    let done = |by: &str| storage.settle_report(oldest.number, (1, by.into()));
+    assert!(done("Ana").await.unwrap());
+    assert!(!done("Beto").await.unwrap(), "only the first counts");
+    assert_eq!(storage.reports(0, 0).await.unwrap(), (Vec::new(), 19));
+    let read = "SELECT COUNT(*) FROM reports WHERE handled_by_name = 'Ana'";
+    assert_eq!(fixture.count(read).await, 1);
     drop(storage);
     task.await.unwrap().unwrap();
 }

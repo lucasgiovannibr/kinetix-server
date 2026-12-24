@@ -9,6 +9,7 @@ mod bosstiary;
 mod chat;
 mod client;
 mod combat;
+mod dialog;
 mod effects;
 mod exiva;
 mod forge;
@@ -57,6 +58,7 @@ pub use combat::{
     creature_outfit, creature_shield, creature_skull, creature_speed, dead, group_waits, monk,
     resting, spell_waits, target_lost, unjustified,
 };
+pub use dialog::{Dialog, DialogAnswer, dialog};
 pub use effects::{effect, missile, sound};
 pub use exiva::{ExivaView, exiva_options, exiva_suppressed};
 pub use forge::{

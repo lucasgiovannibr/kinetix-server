@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// Ranks from which nobody can attack a player.
-pub(crate) const STAFF: u8 = 4;
+pub const STAFF: u8 = 4;
 
 /// A skill level and the effort already spent towards the next one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -252,7 +252,9 @@ fn saves(requests: &mut Requests) -> Vec<Vec<CharacterSave>> {
             Request::Load { .. }
             | Request::Find { .. }
             | Request::Rank { .. }
-            | Request::Report { .. } => None,
+            | Request::Report { .. }
+            | Request::Reports { .. }
+            | Request::SettleReport { .. } => None,
         })
         .collect()
 }
@@ -1638,6 +1640,107 @@ async fn a_report_quotes_what_was_really_said() {
     game.flush();
     assert!(tells(&drain(&mut ana), "Thank you for reporting Tester 2."));
     assert!(game.reporting.is_empty());
+}
+
+#[tokio::test]
+async fn the_staff_reads_and_handles_reports() {
+    const DIALOG: u8 = 0xFA;
+    const LIST: u32 = 0xFFFF_FF01;
+    const DETAILS: u32 = 0xFFFF_FF02;
+    let (mut game, mut requests) = game();
+    let mut staff = enter((&mut game, &mut requests), 1, character(1, 1010)).await;
+    let mut other = enter((&mut game, &mut requests), 2, character(2, 1012)).await;
+    let id = player(&game, 1);
+    {
+        let mut world = game.world.borrow_mut();
+        let creature = world.creature_mut(id).unwrap();
+        creature.player_mut().unwrap().rank = kinetix_game::STAFF;
+    }
+    let press = |number, button, choice| {
+        ClientMessage::Dialog(kinetix_protocol::DialogAnswer {
+            number,
+            button,
+            choice,
+        })
+    };
+    let asks = |requests: &mut Requests| {
+        let asked = std::iter::from_fn(|| requests.try_recv().ok());
+        asked
+            .filter(|asked| {
+                matches!(
+                    asked,
+                    Request::Reports { .. } | Request::SettleReport { .. }
+                )
+            })
+            .last()
+    };
+    drain(&mut staff);
+    drain(&mut other);
+
+    // For a player it is something said like any other, and its windows
+    // answer nothing.
+    say(&mut game, 2, talk(Speech::Say, "/reports"));
+    say(&mut game, 2, press(LIST, 1, 0));
+    assert!(asks(&mut requests).is_none());
+    assert!(tells(&drain(&mut other), "/reports"));
+    drain(&mut staff);
+
+    // Asking twice is asking once.
+    say(&mut game, 1, talk(Speech::Say, "/Reports"));
+    say(&mut game, 1, talk(Speech::Say, "/reports"));
+    assert_eq!(game.desks.errands.len(), 1);
+    assert!(drain(&mut other).is_empty(), "nobody else hears it");
+    let Some(Request::Reports {
+        after: 0, reply, ..
+    }) = asks(&mut requests)
+    else {
+        panic!("the reports were not asked for");
+    };
+    let waiting = |number| kinetix_db::Waiting {
+        number,
+        age: 60,
+        against: 1,
+        report: kinetix_db::Report {
+            kind: 6,
+            accused_name: format!("Accused {number}"),
+            position: Position::new(1005, 1005, 7),
+            ..kinetix_db::Report::default()
+        },
+    };
+    reply.send(Ok((vec![waiting(8), waiting(9)], 2))).unwrap();
+    let done = game.desks.errands.join_next().await.unwrap();
+    game.finish_errand(done);
+    game.flush();
+    let shown = drain(&mut staff);
+    assert_eq!(shown[0], DIALOG);
+    assert!(tells(&shown, "Statement: Accused 8") && tells(&shown, "Statement: Accused 9"));
+
+    // One that is not in the list shows the list again.
+    say(&mut game, 1, press(LIST, 1, 255));
+    assert!(tells(&drain(&mut staff), "Waiting: 2."));
+    say(&mut game, 1, press(LIST, 1, 1));
+    assert!(tells(&drain(&mut staff), "Against: Accused 9"));
+    say(&mut game, 1, press(DETAILS, 1, 255));
+    say(&mut game, 1, press(DETAILS, 1, 255));
+    let Some(Request::SettleReport { number, by, reply }) = asks(&mut requests) else {
+        panic!("it was not handled");
+    };
+    assert_eq!((number, by), (9, (1, "Tester 1".into())));
+    reply.send(Ok(false)).unwrap();
+    let done = game.desks.errands.join_next().await.unwrap();
+    game.finish_errand(done);
+    game.flush();
+    assert!(tells(&drain(&mut staff), "Someone else was already done"));
+    let Some(Request::Reports { reply, .. }) = asks(&mut requests) else {
+        panic!("the list was not read again");
+    };
+    reply.send(Ok((vec![waiting(8)], 1))).unwrap();
+    let done = game.desks.errands.join_next().await.unwrap();
+    game.finish_errand(done);
+    say(&mut game, 1, press(LIST, 1, 0));
+    say(&mut game, 1, press(DETAILS, 2, 255));
+    let here = game.world.borrow().creature(id).unwrap().position();
+    assert_eq!(here, Position::new(1005, 1005, 7));
 }
 
 #[tokio::test]

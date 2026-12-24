@@ -4,9 +4,9 @@
 //! What players tell the staff about.
 
 use kinetix_core::Position;
-use sqlx::MySqlPool;
+use sqlx::{MySqlPool, Row, ValueRef};
 
-use crate::legacy;
+use crate::{character::number, legacy};
 
 /// Most reports of one character in an hour.
 const MOST_AN_HOUR: i64 = 20;
@@ -28,6 +28,17 @@ pub struct Report {
     pub comment: String,
     pub translation: String,
     pub position: Position,
+}
+
+/// A report nobody of the staff was done with yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Waiting {
+    pub number: u32,
+    /// Seconds since it was made.
+    pub age: u64,
+    /// How many wait against the same character, this one included.
+    pub against: u32,
+    pub report: Report,
 }
 
 /// What became of a report.
@@ -104,4 +115,73 @@ pub(crate) async fn file(
     .execute(game)
     .await?;
     Ok(Answer::Filed)
+}
+
+/// The oldest reports waiting after the one with this number, and how many
+/// wait in all.
+pub(crate) async fn waiting(
+    game: &MySqlPool,
+    after: u32,
+    most: u8,
+) -> Result<(Vec<Waiting>, u32), sqlx::Error> {
+    let total = sqlx::query("SELECT COUNT(*) AS total FROM reports WHERE handled_at IS NULL")
+        .fetch_one(game)
+        .await?;
+    let total = number(&total, "total")?;
+    if most == 0 {
+        return Ok((Vec::new(), total));
+    }
+    let rows = sqlx::query(
+        "SELECT id, kind, reason, reporter_id, reporter_name, accused_id, accused_name, words, \
+         comment, translation, x, y, z, \
+         GREATEST(TIMESTAMPDIFF(SECOND, created_at, UTC_TIMESTAMP()), 0) AS age, \
+         (SELECT COUNT(*) FROM reports AS other WHERE other.handled_at IS NULL \
+         AND other.accused_id = reports.accused_id) AS against \
+         FROM reports WHERE handled_at IS NULL AND id > ? ORDER BY id LIMIT ?",
+    )
+    .bind(after)
+    .bind(most)
+    .fetch_all(game)
+    .await?;
+    let reports = rows.iter().map(|row| {
+        let accused = match row.try_get_raw("accused_id")?.is_null() {
+            true => None,
+            false => Some(number(row, "accused_id")?),
+        };
+        Ok(Waiting {
+            number: number(row, "id")?,
+            age: number(row, "age")?,
+            against: number(row, "against")?,
+            report: Report {
+                kind: number(row, "kind")?,
+                reason: number(row, "reason")?,
+                reporter: (number(row, "reporter_id")?, row.try_get("reporter_name")?),
+                accused,
+                accused_name: row.try_get("accused_name")?,
+                words: row.try_get("words")?,
+                comment: row.try_get("comment")?,
+                translation: row.try_get("translation")?,
+                position: Position::new(number(row, "x")?, number(row, "y")?, number(row, "z")?),
+            },
+        })
+    });
+    Ok((reports.collect::<Result<_, sqlx::Error>>()?, total))
+}
+
+/// Notes who was done with a report. False if someone had been before.
+pub(crate) async fn settle(
+    game: &MySqlPool,
+    number: u32,
+    by: (u32, String),
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query(
+        "UPDATE reports SET handled_at = UTC_TIMESTAMP(), handled_by_id = ?, \
+         handled_by_name = ? WHERE id = ? AND handled_at IS NULL",
+    )
+    .bind(by.0)
+    .bind(by.1)
+    .bind(number)
+    .execute(game)
+    .await?;
+    Ok(done.rows_affected() > 0)
 }

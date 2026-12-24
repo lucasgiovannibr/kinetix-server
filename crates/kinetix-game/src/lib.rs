@@ -135,7 +135,9 @@ pub use npc::{Good, Npc, NpcKind, Profession, TALK_RANGE};
 pub use own_channel::{ChannelNews, OwnChannel};
 pub use paper::Page;
 pub use party::{Party, PartyId, Sharing, Shield};
-pub use player::{Player, Skill, experience_for_level, level_for_experience, level_progress};
+pub use player::{
+    Player, STAFF, Skill, experience_for_level, level_for_experience, level_progress,
+};
 pub use podium::{Display, PodiumKind, Shown, podium_name, podium_outfit};
 pub use prey::{ANY_CARDS, BONUS_CARDS, PREYS, Prey, PreyBonus, PreyOrder, PreyRenewal, Preys};
 pub use proficiency::{

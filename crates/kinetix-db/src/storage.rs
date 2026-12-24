@@ -34,7 +34,7 @@ use crate::{
     legacy,
     market::{self, MarketState},
     progress::{self, Progress},
-    report::{self, Answer, Report},
+    report::{self, Answer, Report, Waiting},
 };
 
 /// Saves written in one go when many are waiting.
@@ -139,6 +139,18 @@ pub enum Request {
     Report {
         report: Box<Report>,
         reply: oneshot::Sender<Result<Answer, sqlx::Error>>,
+    },
+    /// Reports nobody was done with, after the one with this number.
+    Reports {
+        after: u32,
+        most: u8,
+        reply: oneshot::Sender<Result<(Vec<Waiting>, u32), sqlx::Error>>,
+    },
+    /// Someone of the staff is done with a report.
+    SettleReport {
+        number: u32,
+        by: (u32, String),
+        reply: oneshot::Sender<Result<bool, sqlx::Error>>,
     },
 }
 
@@ -274,6 +286,32 @@ impl Storage {
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
+    /// The oldest reports waiting after the one with this number, and how many
+    /// wait in all.
+    pub fn reports(
+        &self,
+        after: u32,
+        most: u8,
+    ) -> impl Future<Output = Result<(Vec<Waiting>, u32), LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.requests.send(Request::Reports { after, most, reply });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
+    /// Notes who of the staff was done with a report. False if someone had
+    /// been before.
+    pub fn settle_report(
+        &self,
+        number: u32,
+        by: (u32, String),
+    ) -> impl Future<Output = Result<bool, LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let _ = self
+            .requests
+            .send(Request::SettleReport { number, by, reply });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
     pub fn save(&self, save: Save) {
         if self.requests.send(Request::Save(save)).is_err() {
             error!("a save was lost: the storage is closed");
@@ -363,6 +401,18 @@ impl Worker {
                     tokio::spawn(async move {
                         let answer = report::file(&game, &website, *report).await;
                         let _ = reply.send(answer);
+                    });
+                }
+                Request::Reports { after, most, reply } => {
+                    let pool = self.database.game.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(report::waiting(&pool, after, most).await);
+                    });
+                }
+                Request::SettleReport { number, by, reply } => {
+                    let pool = self.database.game.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(report::settle(&pool, number, by).await);
                     });
                 }
                 Request::Save(first) => {

@@ -8,6 +8,7 @@ mod bosstiary;
 mod character;
 mod chat;
 mod clients;
+mod desk;
 mod exiva;
 mod forge;
 mod friends;
@@ -167,6 +168,7 @@ struct Game {
     /// to hear that it got there.
     reports: JoinSet<report::Reported>,
     reporting: HashSet<CreatureId>,
+    desks: desk::Desks,
     /// Mail for characters who were read and are about to arrive.
     held_mail: Vec<(Posted, u32)>,
     /// When to save each player next, in order.
@@ -204,6 +206,7 @@ impl Game {
             rankings_at: 0,
             reports: JoinSet::new(),
             reporting: HashSet::new(),
+            desks: desk::Desks::default(),
             held_mail: Vec::new(),
             saves: VecDeque::new(),
             world_saved_at: 0,
@@ -311,6 +314,7 @@ impl Game {
                 Some(found) = self.finds.join_next() => self.finish_find(found),
                 Some(found) = self.seeks.join_next() => self.finish_find(found),
                 Some(reported) = self.reports.join_next() => self.finish_report(reported),
+                Some(done) = self.desks.errands.join_next() => self.finish_errand(done),
                 Some(made) = self.ranks.join_next() => {
                     match made {
                         Ok(made) => self.finish_ranking(made),
@@ -348,6 +352,7 @@ impl Game {
         }
         self.save_world();
         while self.reports.join_next().await.is_some() {}
+        while self.desks.errands.join_next().await.is_some() {}
         info!("the world is closed");
     }
 
@@ -798,6 +803,13 @@ impl Game {
                     world.refuse(id, reason);
                 }
             }
+            ClientMessage::Dialog(answer) => {
+                if !self.act_at_desk(id, answer)
+                    && !self.scripts.receive(id, 0xF9, &answer.bytes(), now)
+                {
+                    debug!("nobody waits for the answer to window {}", answer.number);
+                }
+            }
             ClientMessage::Other { opcode, rest } => {
                 if !self.scripts.receive(id, opcode, &rest, now) {
                     debug!("message {opcode:#04x} is not handled yet");
@@ -872,6 +884,7 @@ impl Game {
         self.world.borrow_mut().remove_creature(id);
         self.stranded.remove(&id);
         self.seeking.remove(&id);
+        self.desks.forget(id);
         let session = self.clients.get().by_player.remove(&id)?;
         self.players.remove(&session.id);
         Some(session)
@@ -1089,8 +1102,9 @@ impl Game {
         if !self.scripts.login(id, self.now())
             && let Some(session) = self.remove(id)
         {
-            session.end();
+            return session.end();
         }
+        self.count_reports(id);
     }
 
     /// Gives a client control of a player.

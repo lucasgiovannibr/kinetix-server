@@ -23,7 +23,7 @@ impl Game {
         if text.is_empty() || text.chars().count() > LONGEST {
             return;
         }
-        if self.scripts.say(id, text, self.now()) {
+        if self.call_for_reports(id, text) || self.scripts.say(id, text, self.now()) {
             return;
         }
         if let Err(reason) = self.try_to_talk(id, speech, text) {

@@ -248,6 +248,8 @@ pub enum ClientMessage {
     TrainAway(u8),
     /// Fights whoever attacked this ally.
     JoinFight(u32),
+    /// The answer to a window that asked something.
+    Dialog(crate::DialogAnswer),
     /// What the client tells about itself, which nothing here depends on.
     About,
     /// Something the server does not handle yet.
@@ -509,6 +511,7 @@ impl ClientMessage {
             0xD2 => Self::OpenWardrobe,
             0xD3 => Self::Dress(Chosen::read(&mut reader)?),
             0xD4 => Self::Ride(reader.u8()? != 0),
+            0xF9 => Self::Dialog(crate::DialogAnswer::read(&mut reader)?),
             opcode => Self::Other {
                 opcode,
                 rest: reader.rest().into(),
