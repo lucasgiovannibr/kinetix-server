@@ -10,6 +10,7 @@ pub mod items;
 pub mod map;
 pub mod notes;
 pub mod otbm;
+pub mod proficiency;
 mod protobuf;
 pub mod raids;
 pub mod spawns;

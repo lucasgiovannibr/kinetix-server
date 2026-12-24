@@ -124,6 +124,15 @@ struct Force {
     fervor: Fervor,
 }
 
+/// Defenses of a target that do not help it.
+#[derive(Clone, Copy, Debug, Default)]
+struct Pierce {
+    /// In hundredths.
+    resistance: i32,
+    /// In hundredths of a percent of the armor.
+    armor: u32,
+}
+
 /// Damage a creature took from one source.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Wound {
@@ -475,8 +484,10 @@ impl World {
                 match blow.element {
                     Element::ManaDrain => self.give_mana(target, first, by),
                     _ => {
-                        let amount =
-                            by.map_or(first, |by| self.wheel_healing(by, target, blow, first));
+                        let amount = by.map_or(first, |by| {
+                            let amount = self.perk_healing(by, blow, first);
+                            self.wheel_healing(by, target, blow, amount)
+                        });
                         self.heal(target, amount, by, blow.origin);
                     }
                 }
@@ -530,6 +541,12 @@ impl World {
                 *amount /= 2;
             }
         }
+        // What comes from skills is added once, to what the blow is made of.
+        if let Some(by) = by
+            && let Some((_, amount)) = parts.iter_mut().find(|it| it.1 > 0)
+        {
+            *amount = amount.saturating_add(self.perk_parts(by, blow));
+        }
         if let Some(kind) = self.creature(target).and_then(Creature::monster) {
             let kind = &kind.kind;
             let healed = parts.iter().map(|&(element, amount)| {
@@ -547,7 +564,10 @@ impl World {
             }
             // A shield stops only the first part.
             let defended = blow.defended && order == 0;
-            let pierce = by.map_or(0, |by| self.pierce(by, *element));
+            let pierce = by.map_or_else(Pierce::default, |by| Pierce {
+                resistance: self.pierce(by, *element) + self.perk_pierce(by, *element),
+                armor: self.perk_penetration(by),
+            });
             match self.guard(target, *element, *amount, (defended, blow.armored), pierce) {
                 Ok(left) => *amount = left,
                 Err(reason) => {
@@ -555,6 +575,9 @@ impl World {
                     block = block.or(Some(reason));
                 }
             }
+        }
+        if let Some(by) = by {
+            self.perk_damage(by, target, blow, &mut parts);
         }
         self.temper(by, target, blow, force.fervor, &mut parts);
         let total = parts.iter().map(|&(_, amount)| amount).sum::<u32>();
@@ -606,6 +629,9 @@ impl World {
         self.wound(target, parts, by, blow.origin, mark);
         if let Some(by) = by {
             self.leech(by, taken, force);
+            if by != target {
+                self.savor_hit(by, blow);
+            }
             self.work_charms(by, target, charms);
         }
     }
@@ -654,7 +680,8 @@ impl World {
             return Force::default();
         };
         let targets = u32::try_from(targets).unwrap_or(u32::MAX);
-        let fervor = self.fervor(by, blow, targets);
+        let mut fervor = self.fervor(by, blow, targets);
+        self.perk_fervor(by, blow, &mut fervor);
         let mut edge = self.edge(by);
         let stance = self.creature(by).and_then(|it| it.player()?.stance);
         if blow.natural && stance == Some(blow.element) {
@@ -674,7 +701,7 @@ impl World {
             onslaught,
             targets: targets.max(1),
             life: u32::from(edge.life_leech) + fervor.life_leech,
-            mana: edge.mana_leech.into(),
+            mana: u32::from(edge.mana_leech) + fervor.mana_leech,
             fervor,
         }
     }
@@ -702,7 +729,7 @@ impl World {
         element: Element,
         amount: u32,
         (defended, armored): (bool, bool),
-        pierce: i32,
+        pierce: Pierce,
     ) -> Result<u32, Block> {
         let resistance = self.resistance(target, element);
         let immune = self.creature(target).is_some_and(Creature::is_immune);
@@ -724,6 +751,7 @@ impl World {
         }
         if armored {
             let armor = self.armor(target);
+            let armor = armor - (armor * pierce.armor).div_ceil(10_000).min(armor);
             left = left.saturating_sub(match armor {
                 0 => 0,
                 1..=3 => 1,
@@ -740,7 +768,10 @@ impl World {
             let mitigated = mitigated.round().max(0.0) as u32;
             left = mitigated;
         }
-        left = share(left, u32::try_from(100 - resistance + pierce).unwrap_or(0));
+        left = share(
+            left,
+            u32::try_from(100 - resistance + pierce.resistance).unwrap_or(0),
+        );
         left = self.wheel_guard(target, element, left);
         left = share(left, self.strength_received(target));
         if left == 0 {

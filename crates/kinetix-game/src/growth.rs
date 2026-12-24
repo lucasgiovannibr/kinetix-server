@@ -5,7 +5,10 @@
 //! grow.
 
 use kinetix_core::Element;
-use kinetix_data::gear::{Arm, Edge, FightSkill, Gear};
+use kinetix_data::{
+    gear::{Arm, Edge, FightSkill, Gear},
+    proficiency::Gain,
+};
 
 use crate::{
     Creature, CreatureId, GameEvent, MessageKind, Player, Skill, Vocation, World,
@@ -25,6 +28,8 @@ pub struct Rates {
     pub loot: f64,
     /// What each monster killed counts for in the bestiary.
     pub bestiary: u32,
+    /// Of what kills teach about the weapon held.
+    pub proficiency: f64,
 }
 
 impl Default for Rates {
@@ -35,6 +40,7 @@ impl Default for Rates {
             magic: 1.0,
             loot: 1.0,
             bestiary: 1,
+            proficiency: 1.0,
         }
     }
 }
@@ -208,7 +214,7 @@ impl World {
             let extra = strength.skills.get(skill).copied().unwrap_or(0);
             level += i64::from(extra) + i64::from(base) * (i64::from(percent) - 100) / 100;
         }
-        level += self.wheel_skill(id, skill);
+        level += self.wheel_skill(id, skill) + self.perk_skill(id, skill);
         u16::try_from(level.max(0)).unwrap_or(u16::MAX)
     }
 
@@ -225,7 +231,7 @@ impl World {
             level += i64::from(strength.magic)
                 + i64::from(base) * (i64::from(strength.magic_percent) - 100) / 100;
         }
-        level += self.wheel_magic(id);
+        level += self.wheel_magic(id) + i64::from(self.perk(id, Gain::Magic));
         u16::try_from(level.max(0)).unwrap_or(u16::MAX)
     }
 
@@ -236,7 +242,9 @@ impl World {
         let extra: i32 = worn
             .map(|gear| i32::from(gear.element_magic.get(element)))
             .sum();
-        let whole = i32::from(self.magic_level(id)) + extra + self.wheel_magic_of(id, element);
+        let perks = self.perk(id, Gain::ElementMagic(element));
+        let extra = extra + i32::try_from(perks).unwrap_or(0) + self.wheel_magic_of(id, element);
+        let whole = i32::from(self.magic_level(id)) + extra;
         u16::try_from(whole.max(0)).unwrap_or(u16::MAX)
     }
 
@@ -247,9 +255,9 @@ impl World {
     }
 
     /// Where the edge of a player comes from: itself, what it wears, the
-    /// imbuements it has and its wheel.
+    /// imbuements it has, its wheel and the perks of its weapon.
     #[must_use]
-    pub fn edge_sources(&self, id: CreatureId) -> [Edge; 4] {
+    pub fn edge_sources(&self, id: CreatureId) -> [Edge; 5] {
         let gear = self.bare_gear(id).map(|gear| gear.edge);
         let mut worn = Edge::default();
         for more in gear {
@@ -259,7 +267,13 @@ impl World {
         for more in self.worn_imbuements(id) {
             imbued.add(more.gear.edge);
         }
-        [Self::OWN_EDGE, worn, imbued, self.wheel_edge(id)]
+        [
+            Self::OWN_EDGE,
+            worn,
+            imbued,
+            self.wheel_edge(id),
+            self.perk_edge(id),
+        ]
     }
 
     /// ASSUMED(15.40): every character has 5% for 10% more.
@@ -288,6 +302,7 @@ impl World {
             edge.add(more);
         }
         edge.add(self.wheel_edge(id));
+        edge.add(self.perk_edge(id));
         edge
     }
 
@@ -355,6 +370,7 @@ impl World {
         };
         let weapon = self.weapon(id).map(|(_, _, gear)| gear);
         let extra = weapon.map_or(0.0, |gear| f64::from(gear.extra_defense));
+        let extra = extra + self.perk_defense(id);
         let (value, skill, scale) = if let Some(shield) = self.shield(id) {
             (
                 f64::from(shield.defense) + extra,
@@ -415,6 +431,7 @@ impl World {
             ),
             (None, None) => (rules.shield, 0.0),
         };
+        let defense = defense + self.perk_defense(id);
         let skill =
             f64::from(self.skill_level(id, FightSkill::Shielding as usize)) * rules.skill / 100.0;
         let distance = if ranged { rules.weapon } else { 1.0 };

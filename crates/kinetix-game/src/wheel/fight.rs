@@ -72,6 +72,7 @@ pub(crate) struct Fervor {
     pub critical_chance: u32,
     pub critical_damage: u32,
     pub life_leech: u32,
+    pub mana_leech: u32,
 }
 
 impl World {
@@ -301,6 +302,7 @@ impl World {
             critical_chance: boost.critical_chance,
             critical_damage: boost.critical_damage,
             life_leech: boost.life_leech,
+            mana_leech: 0,
         };
         let moment = self.moment(by);
         let beams = self.stage(by, Path::Sorcerer, Domain::Red);

@@ -52,6 +52,7 @@ mod path;
 mod player;
 mod presence;
 mod prey;
+mod proficiency;
 mod pvp;
 mod quirk;
 mod raid;
@@ -123,6 +124,9 @@ pub use paper::Page;
 pub use party::{Party, PartyId, Sharing, Shield};
 pub use player::{Player, Skill, experience_for_level, level_for_experience, level_progress};
 pub use prey::{ANY_CARDS, BONUS_CARDS, PREYS, Prey, PreyBonus, PreyOrder, PreyRenewal, Preys};
+pub use proficiency::{
+    MOST_SHAPED, Masteries, Mastery, Offer as PerkOffer, Shape, ShapeAct, ShapeOrder,
+};
 pub use pvp::{Skull, Tactics};
 pub use quirk::Icon;
 pub use raid::{RaidNews, RaidRefusal};

@@ -197,6 +197,9 @@ impl World {
             self.keep_fighting(id, crate::pvp::FIGHT_MS);
         }
         self.follow_cast(id, rules.groups);
+        if rules.aggressive {
+            self.launch_missiles(id);
+        }
     }
 
     pub(crate) fn make_wait(&mut self, id: CreatureId, wait: Wait, time: u32, now: u64) {

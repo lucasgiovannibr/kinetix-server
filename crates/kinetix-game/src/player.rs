@@ -76,6 +76,7 @@ pub struct Player {
     pub chronicle: crate::Chronicle,
     pub forge: crate::Forge,
     pub wheel: crate::Wheel,
+    pub masteries: crate::Masteries,
     pub(crate) tiers: crate::tier::Moment,
     /// Tiles it looks into.
     pub(crate) fields: crate::browse::Fields,

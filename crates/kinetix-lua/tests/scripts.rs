@@ -578,6 +578,82 @@ fn the_forge_and_titles_answer_scripts_of_canary() {
     assert_eq!(game.told(), ["done"]);
 }
 
+#[test]
+fn scripts_teach_about_weapons_only_what_is_left_to_learn() {
+    use kinetix_data::{
+        gear::{Arm, FightSkill, Gear},
+        proficiency::{Gain, Perk, Proficiencies},
+    };
+    const BLADE: u16 = 3_264;
+    let mut types = ItemTypes::default();
+    let ground = ItemType {
+        layer: Layer::Ground,
+        ground_speed: 150,
+        ..ItemType::default()
+    };
+    types.insert(GRASS, ground);
+    let lever = ItemType {
+        fixed: true,
+        ..ItemType::default()
+    };
+    types.insert(LEVER, lever);
+    types.insert(BLADE, ItemType::default());
+    let sharp = Gear {
+        arm: Arm::Melee(FightSkill::Sword),
+        ..Gear::default()
+    };
+    types.set_gear(BLADE, sharp);
+    types.set_proficiency(BLADE, 1);
+    let raw = |type_id, action| RawItem {
+        type_id,
+        details: action,
+    };
+    let details = RawDetails {
+        action_id: 500,
+        ..RawDetails::default()
+    };
+    let tiles: Vec<_> = (0..9)
+        .map(|n| RawTile {
+            position: at(n % 3, n / 3),
+            items: match n {
+                4 => vec![raw(GRASS, None), raw(LEVER, Some(details.clone().into()))],
+                _ => vec![raw(GRASS, None)],
+            },
+            ..RawTile::default()
+        })
+        .collect();
+    let mut world = World::new(BaseMap::from_tiles(&tiles, &types).unwrap(), types);
+    let mut proficiencies = Proficiencies::default();
+    let perk = Perk {
+        gain: Gain::Attack,
+        amount: 1,
+    };
+    proficiencies.insert(1, vec![Box::from([perk])]);
+    world.proficiencies = proficiencies;
+    let mut game = Game::new(world, at(0, 0));
+    game.load(&canary(
+        "proficiency",
+        "local lever = Action()
+         function lever.onUse(player, item)
+            assert(ItemType(3264):isWeapon())
+            assert(player:addWeaponExperience(500, 3264))
+            assert(not player:addWeaponExperience(500, 0), 'nothing held')
+            assert(not player:addWeaponExperience(500, 100), 'not a weapon')
+            assert(not player:addWeaponExperience(-5, 3264))
+            assert(player:addWeaponExperience(1e12, 3264))
+            assert(not player:addWeaponExperience(1, 3264), 'mastered')
+            player:sendTextMessage(MESSAGE_LOOK, 'done')
+            return true
+         end
+         lever:aid(500)
+         lever:register()",
+    ));
+    game.use_at(at(1, 1), LEVER, ITSELF);
+    assert_eq!(game.told(), ["done"]);
+    let world = game.world.borrow();
+    assert!(world.has_mastered(game.player, BLADE));
+}
+
 /// The player puts one of something on a tile.
 fn throw(game: &mut Game, from: Spot, type_id: u16, to: Position) {
     game.now += 2_000;

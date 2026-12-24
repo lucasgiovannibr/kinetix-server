@@ -5,13 +5,14 @@
 
 use kinetix_db::{
     Character, CharacterSave, Progress, StoredChronicle, StoredFall, StoredForging, StoredFriend,
-    StoredFriends, StoredGem, StoredPrey, StoredVictim, StoredWheel,
+    StoredFriends, StoredGem, StoredPerk, StoredPrey, StoredVictim, StoredWeapon, StoredWeapons,
+    StoredWheel,
 };
 use kinetix_game::{
     Affliction, BossPlaces, Charm, Chronicle, Closet, Creature, CreatureId, CreatureKind, Fall,
-    Forge, ForgeWork, Forging, Friend, Friends, Gem, Luck, OwnCharm, Player, Prey, PreyBonus,
-    PreyRenewal, Purpose, Quality, Ranking, Skill, Skull, Store, Tally, Victim, Virtue, Vocation,
-    Wheel, World, level_for_experience,
+    Forge, ForgeWork, Forging, Friend, Friends, Gem, Luck, MOST_SHAPED, Masteries, Mastery,
+    OwnCharm, Player, Prey, PreyBonus, PreyRenewal, Purpose, Quality, Ranking, Shape, Skill, Skull,
+    Store, Tally, Victim, Virtue, Vocation, Wheel, World, level_for_experience,
 };
 use tracing::{error, warn};
 
@@ -92,6 +93,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     player.chronicle = chronicle_from(&stored.chronicle);
     player.forge = forge_from(stored);
     player.wheel = wheel_from(&stored.wheel);
+    player.masteries = masteries_from(&stored.weapons);
     player.preys.cards = stored.prey_cards;
     player.preys.all_open = stored.all_preys;
     for (prey, stored) in player.preys.slots.iter_mut().zip(&stored.preys) {
@@ -237,6 +239,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             dust_limit: player.forge.limit,
             forgings: player.forge.history.iter().map(stored_forging).collect(),
             wheel: stored_wheel(&player.wheel),
+            weapons: stored_weapons(&player.masteries),
             is_staff: profile::is_staff(player.rank),
             scores: [(Ranking::BossPoints as u8, score.into())]
                 .into_iter()
@@ -299,6 +302,52 @@ fn wheel_from(stored: &StoredWheel) -> Wheel {
     }
     wheel.check_loaded();
     wheel
+}
+
+fn masteries_from(stored: &StoredWeapons) -> Masteries {
+    let weapons = stored.iter().map(|(&weapon, stored)| {
+        let mut mastery = Mastery {
+            experience: stored.experience,
+            ..Mastery::default()
+        };
+        for perk in &stored.perks {
+            if let Some(pick) = mastery.picks.get_mut(usize::from(perk.level)) {
+                *pick = Some(perk.place);
+                let shape = Shape {
+                    level: perk.level,
+                    place: perk.place,
+                    option: perk.shape,
+                    rank: perk.rank,
+                };
+                if shape.is_valid() && mastery.shaped.len() < MOST_SHAPED {
+                    mastery.shaped.push(shape);
+                }
+            }
+        }
+        (weapon, mastery)
+    });
+    Masteries::loaded(weapons.collect())
+}
+
+fn stored_weapons(masteries: &Masteries) -> StoredWeapons {
+    let weapons = masteries.weapons.iter().map(|(&weapon, mastery)| {
+        let perks = mastery.picked().map(|(level, place)| {
+            let mut shaped = mastery.shaped.iter();
+            let shape = shaped.find(|it| (it.level, it.place) == (level, place));
+            StoredPerk {
+                level,
+                place,
+                shape: shape.map_or(0, |it| it.option),
+                rank: shape.map_or(0, |it| it.rank),
+            }
+        });
+        let stored = StoredWeapon {
+            experience: mastery.experience,
+            perks: perks.collect(),
+        };
+        (weapon, stored)
+    });
+    weapons.collect()
 }
 
 fn stored_wheel(wheel: &Wheel) -> StoredWheel {

@@ -15,6 +15,7 @@ use kinetix_data::{
     houses, imbuements,
     items::ItemTypes,
     map::BaseMap,
+    proficiency::Proficiencies,
     raids::{self, Raid},
     spawns::{self, Spawn},
 };
@@ -189,6 +190,16 @@ fn load_world(files: &config::Data) -> Result<World> {
         let text = fs::read_to_string(path)
             .with_context(|| format!("could not read {}", path.display()))?;
         world.imbuements = imbuements::read(&text).with_context(|| invalid(path))?;
+    }
+    if let Some(path) = &files.proficiencies {
+        let text = fs::read(path).with_context(|| format!("could not read {}", path.display()))?;
+        let all = Proficiencies::read(&text).with_context(|| invalid(path))?;
+        let (count, unknown) = (all.count(), all.unknown());
+        info!("{count} kinds of weapon to learn about");
+        if unknown > 0 {
+            warn!("{unknown} perks of weapons do nothing: this server does not know them");
+        }
+        world.proficiencies = all;
     }
     for path in &files.looks {
         let text = fs::read_to_string(path)

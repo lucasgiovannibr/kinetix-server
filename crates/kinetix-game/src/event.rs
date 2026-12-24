@@ -170,6 +170,25 @@ pub enum GameEvent {
     GiftChanged {
         id: CreatureId,
     },
+    /// What a player knows about a weapon, or the weapon it holds, changed.
+    /// Zero for no weapon.
+    ProficiencyChanged {
+        id: CreatureId,
+        weapon: u16,
+    },
+    /// A level of a weapon opened.
+    ProficiencyRisen {
+        id: CreatureId,
+        weapon: u16,
+    },
+    ProficiencyShown {
+        id: CreatureId,
+        weapon: u16,
+    },
+    /// A perk may be changed for others.
+    PerksOffered {
+        id: CreatureId,
+    },
     /// What spells cost a player is not as before.
     SpellsAltered {
         id: CreatureId,

@@ -17,7 +17,7 @@ use kinetix_protocol::{
 };
 
 use super::{
-    bestiary, friends, handling, houses, inspect, is_kept, market, prey,
+    bestiary, forge, friends, handling, houses, inspect, is_kept, market, prey, proficiency,
     session::{Known, Session},
     status, trade, wheel,
 };
@@ -123,6 +123,8 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     bestiary::write_funds(session, world, id);
     bestiary::write_tracked(session, world, id);
     prey::write_preys(session, world, id);
+    forge::write_parts(session, world, id);
+    forge::write_prices(session, world, id);
     status::write_states(session, world, id);
     status::write_tactics(session, world, id);
     status::write_unjustified(session, world, id);
@@ -131,8 +133,12 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     }
     if world.wheel_path(id).is_some() {
         wheel::write_gift(session, world, id);
+    }
+    if world.wheel_path(id).is_some() || !world.perks(id).is_empty() {
         wheel::write_altered(session, world, id);
     }
+    let weapon = world.weapon_studied(id).unwrap_or(0);
+    proficiency::write_bar(session, world, id, weapon);
 }
 
 /// What a player is and the spells it knows.

@@ -4,14 +4,15 @@
 //! Pages about a character in the Cyclopedia.
 
 use kinetix_core::Element;
+use kinetix_data::proficiency::{Augment, Gain, Use};
 use kinetix_game::{
     Amounts, Belongings, Creature, CreatureId, Offer, TITLES, TierPower, Vocation, World,
     flat_bonus, level_progress, slot,
 };
 use kinetix_protocol::{
     self as protocol, AchievementView, CLIENT_MAGIC, CLIENT_SKILLS, DefencePage, GeneralPage,
-    LookView, MiscPage, NoProfile, OffencePage, ProfilePage, ProfileRequest, StorePage, TitleView,
-    WornView,
+    LookView, MasteryPage, MiscPage, NoProfile, OffencePage, ProfilePage, ProfileRequest,
+    StorePage, TitleView, WornView,
 };
 
 use super::{Game, inspect, session::Session, status, view};
@@ -385,7 +386,8 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
     let Some(player) = world.creature(id).and_then(Creature::player) else {
         return;
     };
-    let [base, gear, imbued, wheel] = world.edge_sources(id);
+    // The client has no place of its own for what weapons teach.
+    let [base, gear, imbued, wheel, _] = world.edge_sources(id);
     let whole = world.edge(id);
     let facts = world.weapon_facts(id);
     let (element, part) = facts.element.unwrap_or_default();
@@ -421,9 +423,93 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
         element: status::client_element(Element::Physical),
         converted: (converted, status::client_element(element)),
         onslaught: [onslaught.0 + onslaught.1, onslaught.0, onslaught.1, 0, 0],
+        perfect_shot: std::array::from_fn(|far| {
+            small(world.perfect_shot_at(id, u8::try_from(far + 1).unwrap_or(0)))
+        }),
+        mastery: mastery_page(world, id),
         ..OffencePage::default()
     };
     session.write(|writer| protocol::profile_offence(writer, &page));
+}
+
+/// What the perks of the weapon held give.
+fn mastery_page(world: &World, id: CreatureId) -> MasteryPage {
+    let signed = |amount: u32| i32::try_from(amount).unwrap_or(i32::MAX);
+    let of = |gain| signed(world.perk(id, gain));
+    let mut page = MasteryPage {
+        powerful_foes: of(Gain::PowerfulFoes),
+        critical_chance: (of(Gain::RuneCriticalChance), of(Gain::AttackCriticalChance)),
+        critical_damage: (of(Gain::RuneCriticalDamage), of(Gain::AttackCriticalDamage)),
+        gains: [
+            Gain::LifeOnHit,
+            Gain::ManaOnHit,
+            Gain::LifeOnKill,
+            Gain::ManaOnKill,
+        ]
+        .map(|gain| small(world.perk(id, gain))),
+        skill_parts: [Use::Attack, Use::Spell, Use::Healing].map(|of| {
+            let parts = world.skill_parts(id, of).map(|(skill, part, more)| {
+                let skill = skill.and_then(|skill| CLIENT_SKILLS.get(skill));
+                // How much it is has no fraction.
+                let more = signed(more).saturating_mul(10_000);
+                (*skill.unwrap_or(&CLIENT_MAGIC), signed(part), more)
+            });
+            parts.collect()
+        }),
+        strikes: [Gain::AlphaStrike, Gain::OmegaStrike, Gain::ArmorPenetration].map(of),
+        ..MasteryPage::default()
+    };
+    // The same thing may come from more than one perk.
+    let mut told = Vec::new();
+    for perk in world.perks(id) {
+        if told.contains(&perk.gain) {
+            continue;
+        }
+        told.push(perk.gain);
+        let of_element = |element| (status::client_element(element), of(perk.gain));
+        match perk.gain {
+            Gain::Beasts(group) => {
+                let mut beasts = world.beasts();
+                if let Some((beast, _)) = beasts.find(|(beast, _)| beast.group == group) {
+                    page.beasts.push((beast.class.to_string(), of(perk.gain)));
+                }
+            }
+            Gain::ElementCriticalChance(element) => {
+                page.element_critical_chance.push(of_element(element));
+            }
+            Gain::ElementCriticalDamage(element) => {
+                page.element_critical_damage.push(of_element(element));
+            }
+            Gain::Pierce(element) => page.pierced.push(of_element(element)),
+            _ => {}
+        }
+    }
+    page
+}
+
+/// Spells that the perks of the weapon held make better.
+fn mastery_augments(world: &World, id: CreatureId) -> Vec<(u16, u8, i32)> {
+    let mut all = Vec::new();
+    for perk in world.perks(id) {
+        let Gain::Spell(spell, augment) = perk.gain else {
+            continue;
+        };
+        let number = augment.number();
+        if all
+            .iter()
+            .any(|&(known, kind, _)| (known, kind) == (spell, number))
+        {
+            continue;
+        }
+        let amount = i32::try_from(world.perk(id, perk.gain)).unwrap_or(i32::MAX);
+        // Those are seconds, and less of them.
+        let amount = match augment {
+            Augment::Cooldown => amount.saturating_mul(-10),
+            _ => amount,
+        };
+        all.push((spell, number, amount));
+    }
+    all
 }
 
 fn write_defence(session: &mut Session, world: &World, id: CreatureId) {
@@ -475,8 +561,8 @@ fn write_misc(session: &mut Session, world: &World, id: CreatureId) {
         ],
         transcendence: [forged.0 + forged.1, forged.0, forged.1, 0, 0],
         amplification: [boots, boots, 0, 0],
+        augments: [mastery_augments(world, id), Vec::new(), Vec::new()],
         blessings: (player.map_or(0, |player| player.protections()), BLESSINGS),
-        ..MiscPage::default()
     };
     session.write(|writer| protocol::profile_misc(writer, &page));
 }

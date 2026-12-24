@@ -116,6 +116,15 @@ fn view_of(stock: &[ForgeStock], level: u8) -> ForgeView {
 pub fn write_window(session: &mut Session, world: &World, id: CreatureId) {
     let level = world.forge(id).map_or(0, kinetix_game::Forge::level);
     let view = view_of(&world.forge_stock(id), level);
+    trade::write_money(session, world, id);
+    write_parts(session, world, id);
+    session.write(|writer| protocol::forge(writer, &view));
+    write_prices(session, world, id);
+}
+
+/// What the forge charges and how much dust fits, which other windows show too.
+pub fn write_prices(session: &mut Session, world: &World, id: CreatureId) {
+    let level = world.forge(id).map_or(0, kinetix_game::Forge::level);
     let classes = forge_costs().map(|(class, costs)| {
         let prices = costs.iter().map(|cost| TierPrice {
             gold: cost.gold,
@@ -126,12 +135,7 @@ pub fn write_window(session: &mut Session, world: &World, id: CreatureId) {
         (class, prices.collect())
     });
     let classes: Vec<_> = classes.collect();
-    trade::write_money(session, world, id);
-    write_parts(session, world, id);
-    session.write(|writer| {
-        protocol::forge(writer, &view);
-        protocol::forge_prices(writer, &classes, level);
-    });
+    session.write(|writer| protocol::forge_prices(writer, &classes, level));
 }
 
 /// Dust, slivers and cores.

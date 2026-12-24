@@ -16,7 +16,7 @@ function Game.registerAchievement(id, name, description, secret, grade, points)
 		secret = secret, grade = grade, points = points,
 	}
 	by_id[id], by_name[name] = achievement, achievement
-	native.note_achievement(id, name, description, secret == true, grade or 0)
+	native.note_achievement(id, name, description, secret == true, grade or 0, points or 0)
 	return true
 end
 

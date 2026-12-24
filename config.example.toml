@@ -42,6 +42,9 @@ items = "data/items/items.xml"
 # raids = "data/raids/raids.xml"
 # The imbuements there are.
 # imbuements = "data/imbuements.xml"
+# What there is to learn about weapons: the proficiencies file of the 15.40
+# client.
+# proficiencies = "data/items/proficiencies.json"
 # Outfits, mounts and familiars, in as many files as wanted.
 # looks = ["data/outfits.xml", "data/mounts.xml", "data/familiars.xml"]
 
@@ -58,5 +61,7 @@ magic = 1.0
 loot = 1.0
 # What each monster killed counts for in the bestiary.
 bestiary = 1
+# Experience with weapons.
+proficiency = 1.0
 # From each level on.
 experience = [{ level = 1, rate = 1.0 }]

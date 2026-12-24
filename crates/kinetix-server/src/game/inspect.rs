@@ -29,8 +29,10 @@ impl Game {
                 });
                 (known, in_cyclopedia)
             }
-            // Comes with the mastery of weapons.
-            Inspected::Mastery(_) => return,
+            Inspected::Mastery(weapon) => {
+                drop(world);
+                return self.world.borrow_mut().show_proficiency(id, weapon);
+            }
         };
         let Some(look) = look else {
             drop(world);

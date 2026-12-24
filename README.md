@@ -6,7 +6,7 @@ O motor tem projeto próprio. O [Canary](https://github.com/opentibiabr/canary) 
 
 ## Situação
 
-Em desenvolvimento. Já funcionam mapa, itens, monstros, combate, magias, NPCs, grupos, guildas, casas, market, bestiário, prey, forja e Roda do Destino, com os personagens salvos em banco próprio. Boa parte dos scripts Lua do Canary já roda. Ainda não está pronto para um servidor aberto ao público.
+Em desenvolvimento. Já funcionam mapa, itens, monstros, combate, magias, NPCs, grupos, guildas, casas, market, bestiário, prey, forja, Roda do Destino e proficiência de armas, com os personagens salvos em banco próprio. Boa parte dos scripts Lua do Canary já roda. Ainda não está pronto para um servidor aberto ao público.
 
 Para compilar é preciso o [Rust](https://rustup.rs) e um compilador C. Copie `config.example.toml` para `config.toml`, informe a chave RSA, o mundo, os bancos, o mapa, os arquivos de itens e os scripts, e execute `cargo run --release`.
 

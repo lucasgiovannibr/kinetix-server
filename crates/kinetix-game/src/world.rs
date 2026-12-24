@@ -46,6 +46,8 @@ pub struct World {
     pub imbuements: Vec<kinetix_data::imbuements::Imbuement>,
     /// Whether the strongest are only for who did the quests about them.
     pub imbuements_need_quests: bool,
+    /// What can be learned about each kind of weapon.
+    pub proficiencies: kinetix_data::proficiency::Proficiencies,
     /// How players know it.
     pub name: Box<str>,
     pub(crate) map: BaseMap,
@@ -186,6 +188,7 @@ impl World {
         let id = self.place(creature);
         if is_player {
             self.refresh_wheel(id);
+            self.refresh_perks(id);
             self.refresh_speed(id);
             self.wake(id);
             self.stir(id);

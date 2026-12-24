@@ -4,7 +4,10 @@
 //! Players attacking with what they hold.
 
 use kinetix_core::Element;
-use kinetix_data::gear::{Ammunition, Arm, FightSkill, Gear};
+use kinetix_data::{
+    gear::{Ammunition, Arm, FightSkill, Gear},
+    proficiency::Gain,
+};
 
 use crate::{
     Creature, CreatureId, GameEvent, Refusal, Trigger, World,
@@ -239,6 +242,15 @@ impl World {
             });
         };
         let strength = self.strength_with(id, gear)?;
+        let more = self.perk_attack(id);
+        let reach = u8::try_from(self.perk(id, Gain::Range)).unwrap_or(0);
+        let range = gear.range.max(1).saturating_add(reach);
+        let sharp = self.perfect_shot(id, target) > 0;
+        let aim = |chance: u32| {
+            let chance = chance.saturating_add_signed(gear.hit_chance.into());
+            let chance = chance.saturating_add(self.perk(id, Gain::HitChance) / 100);
+            Some(if sharp { 100 } else { chance })
+        };
         let against_player = self.is_pvp(id, target);
         let number = self.worn_handle(id, worn)?.number;
         let place = Place::Body(id, worn);
@@ -249,14 +261,14 @@ impl World {
                     0 => (0, 0),
                     attack => (level, most_damage(0.085, attack, known, level)),
                 };
-                let first = halve(part(gear.attack), strength);
+                let first = halve(part(gear.attack.saturating_add(more)), strength);
                 let second = gear
                     .element
                     .map(|(element, attack)| (element, halve(part(attack), strength)));
                 Some(Attack {
                     strike: blow(Element::Physical, first, second, 0),
                     skill,
-                    range: gear.range.max(1),
+                    range,
                     hit_chance: None,
                     mana: gear.mana.into(),
                     spends: None,
@@ -268,18 +280,17 @@ impl World {
             Arm::Launcher(kind) => {
                 let (place, number, ammunition, shot) = self.ammunition(id, kind)?;
                 let strength = strength.min(self.strength_with(id, shot)?);
-                let attack = shot.attack.saturating_add(gear.attack);
+                let attack = shot.attack.saturating_add(gear.attack).saturating_add(more);
                 let skill = self.skill_level(id, FightSkill::Distance as usize);
                 let chance =
-                    hit_chance(Shot::of(shot.missile), shot.max_hit_chance, skill, distance)
-                        .saturating_add_signed(gear.hit_chance.into());
+                    hit_chance(Shot::of(shot.missile), shot.max_hit_chance, skill, distance);
                 let element = shot.element.or(gear.element);
                 Some(Attack {
                     strike: shoot(attack, element, skill, level, strength, against_player)
                         .flying(shot.missile),
                     skill: FightSkill::Distance,
-                    range: gear.range.max(1),
-                    hit_chance: Some(chance),
+                    range,
+                    hit_chance: aim(chance),
                     mana: 0,
                     spends: Some((place, number)),
                     breaks: 100,
@@ -289,11 +300,10 @@ impl World {
             }
             Arm::Thrown => {
                 let skill = self.skill_level(id, FightSkill::Distance as usize);
-                let chance = hit_chance(Shot::Thrown, 0, skill, distance)
-                    .saturating_add_signed(gear.hit_chance.into());
+                let chance = hit_chance(Shot::Thrown, 0, skill, distance);
                 Some(Attack {
                     strike: shoot(
-                        gear.attack,
+                        gear.attack.saturating_add(more),
                         gear.element,
                         skill,
                         level,
@@ -302,8 +312,8 @@ impl World {
                     )
                     .flying(gear.missile),
                     skill: FightSkill::Distance,
-                    range: gear.range.max(1),
-                    hit_chance: Some(chance),
+                    range,
+                    hit_chance: aim(chance),
                     mana: 0,
                     spends: Some((place, number)),
                     breaks: gear.break_chance,
@@ -320,7 +330,7 @@ impl World {
                 Some(Attack {
                     strike: strike.flying(gear.missile),
                     skill: FightSkill::Fist,
-                    range: gear.range.max(1),
+                    range,
                     hit_chance: None,
                     mana: gear.mana.into(),
                     spends: None,
@@ -359,6 +369,7 @@ impl World {
             Arm::Thrown => (FightSkill::Distance, gear.attack, gear.element),
             _ => return bare,
         };
+        let attack = attack.saturating_add(self.perk_attack(id));
         let extra = element.map_or(0, |(_, attack)| attack);
         if let (0, Some((element, percent))) = (extra, self.weapon_turns(id)) {
             let part = u32::from(attack) * u32::from(percent) / 100;

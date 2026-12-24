@@ -81,6 +81,9 @@ pub struct Data {
     pub raids: Option<PathBuf>,
     /// The list of imbuements. Without it there are none.
     pub imbuements: Option<PathBuf>,
+    /// What can be learned about weapons, from the client files. Without it
+    /// there is nothing to learn.
+    pub proficiencies: Option<PathBuf>,
     /// Lists of outfits, mounts and familiars.
     #[serde(default)]
     pub looks: Vec<PathBuf>,
@@ -97,6 +100,8 @@ pub struct Rates {
     pub loot: f64,
     /// What each monster killed counts for in the bestiary.
     pub bestiary: u32,
+    /// Experience with weapons.
+    pub proficiency: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -114,6 +119,7 @@ impl Default for Rates {
             magic: 1.0,
             loot: 1.0,
             bestiary: 1,
+            proficiency: 1.0,
         }
     }
 }
@@ -125,7 +131,7 @@ impl Rates {
         let mut experience: Vec<_> = stages.map(|stage| (stage.level, stage.rate)).collect();
         experience.sort_by_key(|&(level, _)| level);
         let all = experience.iter().map(|&(_, rate)| rate);
-        for rate in all.chain([self.skill, self.magic, self.loot]) {
+        for rate in all.chain([self.skill, self.magic, self.loot, self.proficiency]) {
             anyhow::ensure!(
                 rate.is_finite() && rate >= 0.0,
                 "a rate cannot be {rate} in the configuration"
@@ -137,6 +143,7 @@ impl Rates {
             magic: self.magic,
             loot: self.loot,
             bestiary: self.bestiary,
+            proficiency: self.proficiency,
         })
     }
 }
@@ -177,6 +184,7 @@ impl Config {
             &mut self.data.houses,
             &mut self.data.raids,
             &mut self.data.imbuements,
+            &mut self.data.proficiencies,
         ];
         for path in paths
             .into_iter()

@@ -193,15 +193,16 @@ fn add_players(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.ask("may_leave", |world, who: Who| {
         world.may_leave(who.0).is_ok()
     })?;
-    type About = (u16, String, String, bool, u8);
+    type About = (u16, String, String, bool, u8, u8);
     natives.change("note_achievement", |world, about: About| {
-        let (id, name, description, secret, grade) = about;
+        let (id, name, description, secret, grade, points) = about;
         world.add_achievement(kinetix_game::Achievement {
             id,
             name: name.into(),
             description: description.into(),
             secret,
             grade,
+            points,
         });
     })?;
     natives.change("give_title", |world, (who, number): (Who, u8)| {

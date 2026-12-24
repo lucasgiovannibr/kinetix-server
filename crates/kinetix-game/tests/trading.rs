@@ -439,7 +439,7 @@ fn an_empty_vial_and_every_charge_change_hands() {
     world.offer_trade(two, first(TOKEN), one, now);
     world.accept_trade(one);
     world.accept_trade(two);
-    assert_eq!(counts(&world, one, VIAL), []);
+    assert_eq!(counts(&world, one, VIAL), [0_u16; 0]);
     assert_eq!(counts(&world, two, VIAL), [0]);
 
     world.give(two, AMULET, 1).unwrap();
@@ -450,7 +450,7 @@ fn an_empty_vial_and_every_charge_change_hands() {
     world.offer_trade(one, first(TOKEN), two, now);
     world.accept_trade(one);
     world.accept_trade(two);
-    assert_eq!(counts(&world, two, AMULET), []);
+    assert_eq!(counts(&world, two, AMULET), [0_u16; 0]);
     assert_eq!(counts(&world, one, AMULET), [200]);
 }
 

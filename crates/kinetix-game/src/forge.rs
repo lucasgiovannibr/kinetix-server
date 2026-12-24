@@ -346,6 +346,15 @@ impl World {
         given
     }
 
+    /// Takes dust, all of it or nothing.
+    pub(crate) fn charge_dust(&mut self, id: CreatureId, amount: u16) -> Result<(), Refusal> {
+        let forge = self.forge_mut(id).ok_or(Refusal::NotPossible)?;
+        let left = forge.dust.checked_sub(amount);
+        forge.dust = left.ok_or(Refusal::NotEnoughDust)?;
+        self.emit(GameEvent::DustChanged { id });
+        Ok(())
+    }
+
     /// Changes the dust to an amount, which staff may set above the limit.
     pub fn set_dust(&mut self, id: CreatureId, amount: u16) {
         if let Some(forge) = self.forge_mut(id) {

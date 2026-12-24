@@ -319,6 +319,13 @@ function Player:wheelUnlockScroll(name)
 	return native.read_scroll(self, type(name) == "string" and name or "")
 end
 
+-- Nothing or zero for the weapon held. False if it teaches nothing more, so
+-- that what gives experience is not spent for nothing.
+function Player:addWeaponExperience(experience, weapon)
+	local amount = math.floor(tonumber(experience) or 0)
+	return amount > 0 and native.study_weapon(self, math.min(amount, 0xFFFFFFFF), weapon or 0) or false
+end
+
 -- Monks that saw the eleven shrines get more points.
 native.set_shrines("storage.49102", 11)
 

@@ -651,19 +651,26 @@ impl World {
         )
     }
 
-    /// What a spell costs a player, with what the wheel changes.
+    /// What a spell costs a player, with what the wheel and its weapon change.
     #[must_use]
     pub fn altered(&self, id: CreatureId, rules: &SpellRules) -> SpellRules {
         let mut rules = base_rules(*rules);
-        let Some(powers) = self.powers(id).filter(|_| rules.number != 0) else {
+        if rules.number == 0 {
             return rules;
-        };
-        let boost = powers.boost(rules.number);
-        rules.mana = rules.mana.saturating_sub(boost.mana);
-        let focus = powers.second_as(Path::Sorcerer) && fight::FOCUS_SPELLS.contains(&rules.number);
-        let sooner = boost.cooldown
-            + powers.stage_cooldown(rules.number)
-            + if focus { fight::FOCUS_SOONER } else { 0 };
+        }
+        let mut sooner = self.perk_cooldown(id, rules.number);
+        if let Some(powers) = self.powers(id) {
+            let boost = powers.boost(rules.number);
+            rules.mana = rules.mana.saturating_sub(boost.mana);
+            sooner += boost.cooldown + powers.stage_cooldown(rules.number);
+            let focuses = fight::FOCUS_SPELLS.contains(&rules.number);
+            if focuses && powers.second_as(Path::Sorcerer) {
+                sooner += fight::FOCUS_SOONER;
+            }
+        }
+        if sooner == 0 {
+            return rules;
+        }
         let before = rules.cooldown;
         // Never less than half, whatever is added up.
         rules.cooldown = before.saturating_sub(sooner).max(before / 2);
@@ -678,10 +685,10 @@ impl World {
         rules
     }
 
-    /// Every spell the wheel makes cost less or come back sooner.
+    /// Every spell the wheel or a weapon makes cost less or come back sooner.
     #[must_use]
     pub fn altered_spells(&self, id: CreatureId) -> Vec<SpellChange> {
-        if self.powers(id).is_none() {
+        if self.powers(id).is_none() && self.perks(id).is_empty() {
             return Vec::new();
         }
         let mut changes = Vec::new();

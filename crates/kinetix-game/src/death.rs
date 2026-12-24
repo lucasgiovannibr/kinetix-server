@@ -64,6 +64,10 @@ impl World {
         let corpse = if is_player {
             self.lose_player(id, killer, worst)
         } else {
+            if let Some(by) = by {
+                let hunter = self.leader(by);
+                self.savor_kill(hunter);
+            }
             self.reward(id, worst)
         };
         self.triggers.push_back(Trigger::Death {
@@ -141,6 +145,7 @@ impl World {
         }
         for hunter in hunters {
             self.count_kills(hunter, &kind, self.rates.bestiary);
+            self.study_kill(hunter, id, &kind);
         }
         let race = kind.beast.as_deref().map_or(0, |beast| beast.race);
         let experience = kind.experience * self.forge_experience(id);

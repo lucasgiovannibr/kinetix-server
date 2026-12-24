@@ -14,8 +14,8 @@ use kinetix_core::{
 };
 use kinetix_db::{
     Character, CharacterSave, Database, Delivery, LoadError, LoginError, Measure, OpenError,
-    Opened, Pass, Save, Skill, Storage, StorageError, StoredFall, StoredGem, StoredPrey,
-    StoredWheel,
+    Opened, Pass, Save, Skill, Storage, StorageError, StoredFall, StoredGem, StoredPerk,
+    StoredPrey, StoredWeapon, StoredWheel,
 };
 use sqlx::{AssertSqlSafe, MySqlPool, mysql::MySqlConnectOptions};
 
@@ -126,6 +126,8 @@ INSERT INTO kv_store VALUES ('player.1.wheel-of-destiny.scrolls.basic', 0, X'300
   ('player.1.wheel-of-destiny.gems.initialGems', 0, X'3001'), ('player.1.wheel-of-destiny.gems.Lesser.31.grade', 0, X'1002'),
   ('player.1.wheel-of-destiny.gems.active.vessel1', 0, X'0A026232'),
   ('player.1.wheel-of-destiny.gems.revealed.b2', 0, X'2A7E0A0C0A047575696412040A0262320A0C0A066C6F636B6564120230010A0E0A08616666696E697479120210020A0D0A077175616C697479120210010A140A0E62617369634D6F64696669657231120210050A140A0E62617369634D6F64696669657232120210070A150A0F73757072656D654D6F64696669657212021009');
+INSERT INTO kv_store VALUES ('player.1.weapon-proficiency.3264', 0, X'2A84020A120A0A657870657269656E636512041090BF050A0E0A086D61737465726564120230000A5F0A057065726B73125622540A282A260A0B0A05696E646578120210030A0A0A0474797065120210040A0B0A056C6576656C120210010A282A260A0B0A05696E646578120210010A0A0A0474797065120210040A0B0A056C6576656C120210000A7D0A06736861706564127322710A372A350A0B0A056C6576656C120210010A0B0A05696E646578120210030A0D0A066F7074696F6E1203109D020A0A0A0472616E6B120210040A362A340A0B0A056C6576656C120210020A0B0A05696E646578120210000A0C0A066F7074696F6E120210090A0A0A0472616E6B12021001'),
+  ('player.1.weapon-proficiency.none', 0, X'1001');
 CREATE TABLE player_spells (player_id INT, name VARCHAR(255));
 INSERT INTO player_spells VALUES (1, 'Light Healing'), (1, 'light healing');
 INSERT INTO accounts (id, lastday) VALUES (1, 1800086400), (2, 0);
@@ -294,6 +296,23 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     };
     assert_eq!(ana.progress.wheel, wheel);
     assert!(!ana.data.iter().any(|it| it.0.contains("wheel")));
+    let picked = StoredPerk {
+        level: 0,
+        place: 1,
+        ..StoredPerk::default()
+    };
+    let shaped = StoredPerk {
+        level: 1,
+        place: 3,
+        shape: 285,
+        rank: 4,
+    };
+    let known = StoredWeapon {
+        experience: 90_000,
+        perks: vec![picked, shaped],
+    };
+    assert_eq!(ana.progress.weapons, [(3264, known)].into());
+    assert!(!ana.data.iter().any(|it| it.0.contains("proficiency")));
     assert_eq!((ana.progress.prey_cards, ana.progress.all_preys), (7, true));
     assert_eq!(
         (ana.progress.bosses, ana.progress.boss_removals),
@@ -393,6 +412,15 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
             ..StoredGem::default()
         })
         .to_vec();
+    // One weapon learned, another with a perk changed and one left alone.
+    let mut other = progress.weapons.get(&3264).unwrap().clone();
+    other.perks[1].rank = 5;
+    other.perks.remove(0);
+    let fresh = StoredWeapon {
+        experience: 7,
+        perks: Vec::new(),
+    };
+    progress.weapons = [(3264, other), (3300, fresh)].into();
     progress.dust = 120;
     progress.dust_limit = 140;
     progress.forgings = [3_u16, 5]

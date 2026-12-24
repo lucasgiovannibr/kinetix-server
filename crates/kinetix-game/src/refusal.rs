@@ -93,6 +93,16 @@ pub enum Refusal {
     ProtectionZone,
     #[error("You can only do this in a protection zone.")]
     OnlyInProtectionZone,
+    #[error("You can only adjust your perks while in a protection zone.")]
+    PerksOnlyInProtectionZone,
+    #[error("Level 3 has not been unlocked yet.")]
+    ThirdLevelLocked,
+    #[error("Mastery has not been achieved.")]
+    WeaponNotMastered,
+    #[error("Maximum rank has been reached.")]
+    BestRank,
+    #[error("Not enough dust available.")]
+    NotEnoughDust,
     #[error("This action is not permitted in a non pvp zone.")]
     NoPvpZone,
     #[error("Turn secure mode off if you really want to attack unmarked players.")]

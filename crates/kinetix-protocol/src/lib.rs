@@ -22,6 +22,7 @@ mod login;
 mod map;
 mod market;
 mod prey;
+mod proficiency;
 mod profile;
 mod rsa;
 mod server;
@@ -87,6 +88,10 @@ pub use market::{
 };
 pub use prey::{
     BonusView, PreyAction, PreyRequest, PreyState, Quarry, prey, prey_cards, prey_prices, prey_time,
+};
+pub use proficiency::{
+    PerkAct, ProficiencyRequest, ShapeView, perk_offers, weapon_experience, weapon_level_opened,
+    weapon_proficiency,
 };
 pub use profile::{
     AchievementView, AmountView, CLIENT_MAGIC, CLIENT_SKILLS, DefencePage, GeneralPage, LookView,

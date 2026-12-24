@@ -249,6 +249,8 @@ pub struct ItemTypes {
     gear: HashMap<u16, Box<Gear>, FxBuildHasher>,
     notes: HashMap<u16, Box<Notes>, FxBuildHasher>,
     papers: HashMap<u16, Paper, FxBuildHasher>,
+    /// What mastering a weapon teaches, by its number in the list of those.
+    proficiencies: HashMap<u16, u16, FxBuildHasher>,
 }
 
 impl ItemTypes {
@@ -276,6 +278,9 @@ impl ItemTypes {
             if let Some(flags) = flags {
                 if flags.clone().any(|flag| matches!(flag, Ok((10 | 11, _)))) {
                     items.papers.insert(id, Paper::default());
+                }
+                if let Some(number) = read_proficiency(id, flags.clone())? {
+                    items.proficiencies.insert(id, number);
                 }
                 items.insert(id, read_flags(id, flags)?);
                 if !name.is_empty() {
@@ -381,6 +386,16 @@ impl ItemTypes {
         self.papers.insert(id, paper);
     }
 
+    /// The number of what mastering a weapon teaches.
+    #[must_use]
+    pub fn proficiency(&self, id: u16) -> Option<u16> {
+        self.proficiencies.get(&id).copied()
+    }
+
+    pub fn set_proficiency(&mut self, id: u16, number: u16) {
+        self.proficiencies.insert(id, number);
+    }
+
     /// Takes one line of `items.xml` about writing.
     fn read_paper(&mut self, id: u16, key: &str, value: &str) -> Result<(), String> {
         let is_set = !matches!(value.trim(), "" | "0" | "false");
@@ -478,6 +493,11 @@ impl ItemTypes {
                 if key.eq_ignore_ascii_case("charges") {
                     let charges = parse(&value)?;
                     self.charges.extend(ids.clone().map(|id| (id, charges)));
+                }
+                if key.eq_ignore_ascii_case("proficiency") {
+                    let number = parse(&value)?;
+                    let ids = ids.clone().map(|id| (id, number));
+                    self.proficiencies.extend(ids);
                 }
                 if let Some(change) = DecayRule::parse(&key, &value)? {
                     for id in ids.clone() {
@@ -671,6 +691,24 @@ pub(crate) fn parse<T: FromStr>(text: &str) -> Result<T, String> {
     text.trim()
         .parse()
         .map_err(|_| format!("invalid number {text:?}"))
+}
+
+fn read_proficiency(id: u16, flags: Fields<'_>) -> Result<Option<u16>, ItemsError> {
+    const PROFICIENCY: u64 = 61;
+    for field in flags {
+        let (PROFICIENCY, value) = field? else {
+            continue;
+        };
+        for field in value.message()? {
+            if let (1, number) = field? {
+                let number = number.number()?;
+                let number = u16::try_from(number)
+                    .map_err(|_| ItemsError::ValueOutOfRange { id, value: number })?;
+                return Ok(Some(number).filter(|&number| number > 0));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// Flags as numbered by `AppearanceFlags` of the 15.40 client.

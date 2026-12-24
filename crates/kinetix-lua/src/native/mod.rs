@@ -17,6 +17,7 @@ mod npcs;
 mod parties;
 mod places;
 mod powers;
+mod proficiency;
 mod regions;
 mod values;
 mod wardrobe;
@@ -109,6 +110,7 @@ pub fn table(lua: &Lua) -> mlua::Result<Table> {
     powers::add(&natives)?;
     wardrobe::add(&natives)?;
     wheel::add(&natives)?;
+    proficiency::add(&natives)?;
     forge::add(&natives)?;
     regions::add(&natives)?;
     items::add(&natives)?;

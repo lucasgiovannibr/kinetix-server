@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use kinetix_core::{Data, ItemPlace};
 
 use crate::{
-    BossRank, ContainerId, Creature, CreatureId, GameEvent, Player, Refusal, World, player::STAFF,
-    slot,
+    BossRank, ContainerId, Creature, CreatureId, GameEvent, MessageKind, Player, Refusal, World,
+    player::STAFF, slot,
 };
 
 const DAY: u64 = 24 * 60 * 60;
@@ -78,6 +78,7 @@ pub struct Achievement {
     /// The client does not know the secret ones, so they are told whole.
     pub secret: bool,
     pub grade: u8,
+    pub points: u8,
 }
 
 /// What everyone can be compared by, as the client numbers it.
@@ -921,6 +922,30 @@ impl World {
             Some((achievement, at))
         });
         owned.collect()
+    }
+
+    /// Gives an achievement to a player who does not have it yet.
+    pub(crate) fn achieve(&mut self, id: CreatureId, achievement: u16) {
+        let Some(achievement) = self.achievements.get(&achievement) else {
+            return;
+        };
+        let name = format!("achievements.unlocked.{}", achievement.name);
+        let text = format!(
+            "Congratulations! You earned the achievement \"{}\".",
+            achievement.name
+        );
+        let points = i64::from(self.achievement_points(id)) + i64::from(achievement.points);
+        let at = i64::try_from(self.unix_time()).unwrap_or(i64::MAX);
+        let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) else {
+            return;
+        };
+        if player.data.get(&name).is_some() || !player.data.set(&name, Some(Data::Whole(at))) {
+            return;
+        }
+        player
+            .data
+            .set("achievements.points", Some(Data::Whole(points)));
+        self.tell(id, MessageKind::Event, &text);
     }
 
     #[must_use]

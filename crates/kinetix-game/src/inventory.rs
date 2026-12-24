@@ -187,6 +187,7 @@ impl World {
         if let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) {
             player.withheld = withheld;
         }
+        self.refresh_perks(id);
         self.mind_depot(id);
         count
     }

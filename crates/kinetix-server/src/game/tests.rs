@@ -8,12 +8,16 @@ use kinetix_core::{
     ItemPlace, Position, StoredItem, Tenant,
 };
 use kinetix_data::{
+    gear::{Arm, FightSkill, Gear},
     houses::HousePlan,
     items::{Extra, ItemType, ItemTypes, Layer, Role, Wear},
     map::BaseMap,
     otbm::{RawItem, RawTile},
 };
-use kinetix_db::{Character, CharacterSave, Membership, Progress, Ranked, Request, StoredFall};
+use kinetix_db::{
+    Character, CharacterSave, Membership, Progress, Ranked, Request, StoredFall, StoredPerk,
+    StoredWeapon,
+};
 use kinetix_protocol::{
     Assigned, ForgeRequest, FriendRequest, Handling, HouseAction, Inspected, MarketAction, OfferId,
     ProfilePage, ProfileRequest, RankingRequest, Speech, Ware,
@@ -25,6 +29,7 @@ use super::*;
 const GRASS: u16 = 100;
 const COIN: u16 = 101;
 const BAG: u16 = 102;
+const BLADE: u16 = 109;
 const BACK: u8 = 3;
 const MAILBOX: u16 = 3501;
 const LETTER: u16 = 3505;
@@ -95,6 +100,13 @@ fn game() -> (Game, Requests) {
         ..mailbox
     };
     types.insert(LOCKER, locker);
+    types.insert(BLADE, light);
+    let sharp = Gear {
+        arm: Arm::Melee(FightSkill::Sword),
+        ..Gear::default()
+    };
+    types.set_gear(BLADE, sharp);
+    types.set_proficiency(BLADE, 1);
     types.insert(LETTER, light);
     types.insert(LETTER + 1, light);
     let inbox = ItemType {
@@ -1394,7 +1406,9 @@ async fn the_forge_shows_works_and_remembers() {
     stored.progress.dust = 100;
     stored.progress.dust_limit = 140;
     let mut ana = enter((&mut game, &mut requests), 1, stored).await;
-    drain(&mut ana);
+    // Other windows show the dust and how much fits, before any forge.
+    let entrance = drain(&mut ana);
+    assert!(entrance.windows(2).any(|part| part == [0x86, 4]));
     let me = player(&game, 1);
     // Without the window there is no forge.
     say(&mut game, 1, ClientMessage::Forge(ForgeRequest::RaiseLimit));
@@ -1413,4 +1427,77 @@ async fn the_forge_shows_works_and_remembers() {
     let kept = &saved.progress;
     assert_eq!((kept.dust_limit, kept.forgings.len()), (160, 1));
     assert!(kept.dust < 100);
+}
+
+#[tokio::test]
+async fn weapons_are_learned_shown_and_kept() {
+    use kinetix_data::proficiency::{Gain, Perk};
+    use kinetix_protocol::ProficiencyRequest;
+    const HAND: u8 = 6;
+    const BAR: u8 = 0x5C;
+    const WEAPON: u8 = 0xC4;
+    let (mut game, mut requests) = game();
+    {
+        let mut world = game.world.borrow_mut();
+        let perk = |amount| Perk {
+            gain: Gain::Attack,
+            amount,
+        };
+        let level = || Box::from([perk(1), perk(2)]);
+        world.proficiencies.insert(1, vec![level(), level()]);
+    }
+    let mut stored = character(1, 1020);
+    stored
+        .items
+        .push(item(1, 3, ItemPlace::Body(HAND), BLADE, 1));
+    let shaped = StoredPerk {
+        level: 0,
+        place: 1,
+        shape: 285,
+        rank: 4,
+    };
+    let known = StoredWeapon {
+        experience: 30_000,
+        perks: vec![shaped],
+    };
+    // Something about a weapon that is not in the game any more stays.
+    let gone = StoredWeapon {
+        experience: 5,
+        perks: Vec::new(),
+    };
+    stored.progress.weapons = [(BLADE, known), (60_000, gone)].into();
+    let before = stored.progress.weapons.clone();
+    let mut ana = enter((&mut game, &mut requests), 1, stored).await;
+    let shown = drain(&mut ana);
+    let has = |shown: &[u8], part: &[u8]| shown.windows(part.len()).any(|it| it == part);
+    // 30000, and the second level still has no perk.
+    assert!(has(&shown, &[BAR, 109, 0, 0x30, 0x75, 0, 0, 1]));
+    let me = player(&game, 1);
+    assert_eq!(game.world.borrow().perk(me, Gain::LifeOnHit), 6);
+    game.save(me, false);
+    let saved = saves(&mut requests).pop().unwrap().pop().unwrap();
+    assert_eq!(saved.progress.weapons, before);
+
+    let ask = |request| ClientMessage::Proficiency(request);
+    say(&mut game, 1, ask(ProficiencyRequest::Show(BLADE)));
+    let whole = [
+        WEAPON, 109, 0, 0x30, 0x75, 0, 0, 1, 0, 1, 1, 0, 1, 0x1D, 1, 4,
+    ];
+    assert_eq!(drain(&mut ana), whole);
+    let pick = ProficiencyRequest::Pick {
+        weapon: BLADE,
+        perks: vec![(0, 1), (1, 0)],
+    };
+    say(&mut game, 1, ask(pick));
+    assert!(has(&drain(&mut ana), &[BAR, 109, 0, 0x30, 0x75, 0, 0, 0]));
+    game.save(me, false);
+    let saved = saves(&mut requests).pop().unwrap().pop().unwrap();
+    assert_eq!(saved.progress.weapons[&BLADE].perks.len(), 2);
+    let offence = ProfileRequest {
+        character: 0,
+        page: ProfilePage::Offence,
+        part: (0, 0),
+    };
+    say(&mut game, 1, ClientMessage::AskProfile(offence));
+    assert!(!drain(&mut ana).is_empty());
 }

@@ -85,6 +85,7 @@ pub struct Progress {
     /// The latest last.
     pub forgings: Vec<StoredForging>,
     pub wheel: crate::StoredWheel,
+    pub weapons: crate::StoredWeapons,
     pub chronicle: crate::StoredChronicle,
     /// What only the game can work out for rankings, by the number of each.
     pub scores: Vec<(u8, u64)>,
@@ -354,6 +355,7 @@ impl Progress {
         .await?;
         self.friends = crate::friends::read(&mut *connection, id).await?;
         crate::wheel::read(&mut self.wheel, &mut *connection, id).await?;
+        self.weapons = crate::proficiency::read(&mut *connection, id).await?;
         self.chronicle = crate::chronicle::read(&mut *connection, id).await?;
         self.forgings = sqlx::query_as(
             "SELECT forged_at, work, first_type, second_type, tier, worked, luck, cores, dust, \
@@ -472,6 +474,8 @@ impl Progress {
         }
         let wheel = before.map(|old| &old.wheel);
         crate::wheel::write(&self.wheel, wheel, &mut *connection, id).await?;
+        let weapons = before.map(|old| &old.weapons);
+        crate::proficiency::write(&self.weapons, weapons, &mut *connection, id).await?;
         let chronicle = before.map(|old| &old.chronicle);
         crate::chronicle::write(&mut *connection, id, &self.chronicle, chronicle).await?;
         if before.map_or(!self.forgings.is_empty(), |old| {

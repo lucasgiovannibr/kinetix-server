@@ -16,8 +16,8 @@ use kinetix_protocol::{
 };
 
 use super::{
-    forge, friends, handling, houses, imbuing, inspect, profile, session::Session, status, trade,
-    view, wheel,
+    forge, friends, handling, houses, imbuing, inspect, proficiency, profile, session::Session,
+    status, trade, view, wheel,
 };
 
 /// Farthest a tile can be from a player who sees it: 9 tiles, plus one for
@@ -286,6 +286,27 @@ impl Sessions {
                     if let Some(session) = self.by_player.get_mut(&id) {
                         view::write_basics(session, world, id);
                         wheel::write_altered(session, world, id);
+                    }
+                }
+                GameEvent::ProficiencyChanged { id, weapon } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        proficiency::write_bar(session, world, id, weapon);
+                    }
+                }
+                GameEvent::ProficiencyShown { id, weapon } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        proficiency::write_weapon(session, world, id, weapon);
+                    }
+                }
+                GameEvent::ProficiencyRisen { id, weapon } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        let name = world.item_types().name(weapon);
+                        session.write(|writer| protocol::weapon_level_opened(writer, weapon, name));
+                    }
+                }
+                GameEvent::PerksOffered { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        proficiency::write_offers(session, world, id);
                     }
                 }
                 GameEvent::ForgeShown { id } => {

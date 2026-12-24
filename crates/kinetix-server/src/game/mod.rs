@@ -17,6 +17,7 @@ mod inspect;
 mod mail;
 mod market;
 mod prey;
+mod proficiency;
 mod profile;
 mod rankings;
 mod session;
@@ -534,6 +535,7 @@ impl Game {
             ClientMessage::OpenWheel(player) => self.open_wheel(id, player),
             ClientMessage::ApplyWheel(setup) => self.apply_wheel(id, &setup),
             ClientMessage::Gems(request) => self.act_on_gems(id, request),
+            ClientMessage::Proficiency(request) => self.act_on_proficiency(id, request),
             ClientMessage::Forge(request) => self.act_on_forge(id, request),
             ClientMessage::AskForgeHistory(page) => self.show_forge_history(id, page),
             ClientMessage::Imbuing(request) => self.act_on_imbuing(id, request),

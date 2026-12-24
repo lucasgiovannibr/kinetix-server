@@ -449,7 +449,12 @@ pub struct MasteryPage {
     pub gains: [u16; 4],
     /// A part of a skill added to common attacks, to spells and to healing:
     /// the skill, the part and how much it is.
-    pub skill_parts: [Option<(u8, i32, i32)>; 3],
+    pub skill_parts: [Vec<(u8, i32, i32)>; 3],
+    /// More damage to who is almost unhurt or almost dead, and the armor it
+    /// goes through.
+    pub strikes: [i32; 3],
+    /// Resistances to elements that it ignores.
+    pub pierced: Vec<(u8, i32)>,
 }
 
 pub fn profile_offence(writer: &mut Writer, page: &OffencePage) {
@@ -496,15 +501,13 @@ pub fn profile_offence(writer: &mut Writer, page: &OffencePage) {
     for gain in mastery.gains {
         writer.u16(gain);
     }
-    for one in mastery.skill_parts {
-        list(writer, one.as_slice(), |writer, &(skill, part, more)| {
+    for one in &mastery.skill_parts {
+        list(writer, one, |writer, &(skill, part, more)| {
             writer.u8(skill).decimal(part, PLACES).decimal(more, PLACES);
         });
     }
-    // More damage to who is unhurt or almost dead, and through the armor.
-    fractions(writer, &[0, 0, 0]);
-    // Resistances of others it ignores.
-    writer.u8(0);
+    fractions(writer, &mastery.strikes);
+    list(writer, &mastery.pierced, part);
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -706,6 +709,16 @@ mod tests {
         let offence = 29 * 5 + attack + 1 + mastery;
         let page = OffencePage::default();
         assert_eq!(length(|w| profile_offence(w, &page)), 3 + offence);
+        let mastery = MasteryPage {
+            beasts: vec![("Bird".into(), 100)],
+            element_critical_chance: vec![(1, 100)],
+            skill_parts: [vec![(9, 500, 5)], vec![], vec![(9, 500, 5); 2]],
+            pierced: vec![(1, 100)],
+            ..MasteryPage::default()
+        };
+        let page = OffencePage { mastery, ..page };
+        let more = (2 + 4 + 5) + 6 + 3 * 11 + 6;
+        assert_eq!(length(|w| profile_offence(w, &page)), 3 + offence + more);
         let defence = 6 * 5 + 4 + 2 + 5 + 5 * 2 + 1 + 2 + 2 + 5 * 5 + 1;
         let page = DefencePage::default();
         assert_eq!(length(|w| profile_defence(w, &page)), 3 + defence);

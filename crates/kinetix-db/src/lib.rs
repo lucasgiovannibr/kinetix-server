@@ -13,6 +13,7 @@ mod item;
 mod legacy;
 mod login;
 mod market;
+mod proficiency;
 mod progress;
 mod storage;
 mod wheel;
@@ -31,6 +32,7 @@ pub use house::Estate;
 pub use legacy::ImportError;
 pub use login::{LoginError, Pass};
 pub use market::MarketState;
+pub use proficiency::{StoredPerk, StoredWeapon, StoredWeapons};
 pub use progress::{Progress, Skill, StoredForging, StoredPrey};
 pub use storage::{
     CharacterSave, Delivery, LoadError, Opened, Request, Save, Storage, StorageError,

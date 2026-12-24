@@ -960,6 +960,7 @@ impl World {
             Place::Body(id, slot) => {
                 let item = self.body_mut(id, slot)?.take()?;
                 self.emit(GameEvent::WornChanged { id, slot });
+                self.refresh_perks(id);
                 self.tell_once(GameEvent::SkillsChanged { id });
                 Some(item)
             }
@@ -1024,6 +1025,7 @@ impl World {
                     *worn = Some(item);
                 }
                 self.emit(GameEvent::WornChanged { id, slot });
+                self.refresh_perks(id);
                 self.tell_once(GameEvent::SkillsChanged { id });
             }
             Place::Inside(id) => {

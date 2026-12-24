@@ -11,6 +11,7 @@ mod guilds;
 mod houses;
 mod hunts;
 mod market;
+mod proficiency;
 mod wardrobe;
 mod wheel;
 
@@ -158,6 +159,7 @@ pub async fn read(
     character.progress.dust = dust;
     character.progress.dust_limit = limit;
     wheel::take(&mut character, old, id).await?;
+    proficiency::take(&mut character);
     Ok(character)
 }
 

@@ -65,6 +65,8 @@ impl World {
             self.review_target(id);
             self.review_party(id);
             self.review_wheel(id);
+            // The level or the weapon itself may not be the same any more.
+            self.refresh_perks(id);
             self.review_tiers(id);
             if self
                 .creature(id)
