@@ -112,8 +112,13 @@ footer { background: #0a2f57; color: #fff; padding: 36px max(5vw, 18px); }
 footer a { color: #fff; }
 footer p { max-width: 76ch; font-size: 15.5px; }
 
-@media (min-width: 761px) { .scroll { flex-wrap: wrap; } }
-@media (max-width: 760px) {
+/* Between a phone and a wide screen, the text stays clear of the island. */
+@media (min-width: 900px) and (max-width: 1240px) {
+  .top .say > * { max-width: 40vw; }
+  .top h1 { font-size: clamp(44px, 6.4vw, 78px); }
+}
+@media (min-width: 900px) { .scroll { flex-wrap: wrap; } }
+@media (max-width: 899px) {
   .group article, .log > li { grid-template-columns: minmax(0, 1fr); }
   .top { padding-bottom: 130px; }
   .home { padding-bottom: 300px; }

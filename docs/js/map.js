@@ -38,7 +38,7 @@
     const box = canvas.parentElement.getBoundingClientRect();
     width = Math.ceil(box.width / CELL);
     height = Math.ceil(box.height / CELL);
-    const narrow = box.width < 760;
+    const narrow = box.width < 900;
     const home = canvas.parentElement.classList.contains("home");
     const middle = narrow ? [width * 0.5, height - (home ? 32 : 10)] : [width * 0.745, height * 0.52];
     const reach = narrow ? [width * 0.56, home ? 40 : 26] : [width * 0.27, Math.max(height * 0.56, 44)];
