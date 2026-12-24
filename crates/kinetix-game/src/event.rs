@@ -412,6 +412,25 @@ pub enum GameEvent {
         house: u32,
         list: crate::HouseList,
     },
+    /// A player is shown what it can put on a podium.
+    PodiumOpened {
+        id: CreatureId,
+        kind: crate::PodiumKind,
+        position: Position,
+        stack: u8,
+        type_id: u16,
+        stand: kinetix_core::Stand,
+    },
+    /// What a player lets others see of it is not as before: for one of them,
+    /// or for everyone.
+    ClosenessChanged {
+        id: CreatureId,
+        with: Option<CreatureId>,
+    },
+    /// Someone tried to find a player that does not let it.
+    SearchPrevented {
+        id: CreatureId,
+    },
     /// A player is asked to choose how it looks.
     WardrobeOpened {
         id: CreatureId,

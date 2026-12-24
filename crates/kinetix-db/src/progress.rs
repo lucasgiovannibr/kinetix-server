@@ -75,6 +75,8 @@ pub struct Progress {
     pub boss_removals: u8,
     /// The same for every character of the account.
     pub friends: crate::StoredFriends,
+    /// Who may find it with a spell.
+    pub exiva: crate::StoredExiva,
     /// Whether loot without a place of its own goes to the backpack.
     pub loot_to_backpack: bool,
     /// Whether it is left out of rankings.
@@ -354,6 +356,7 @@ impl Progress {
         .fetch_all(&mut *connection)
         .await?;
         self.friends = crate::friends::read(&mut *connection, id).await?;
+        self.exiva = crate::exiva::read(&mut *connection, id).await?;
         crate::wheel::read(&mut self.wheel, &mut *connection, id).await?;
         self.weapons = crate::proficiency::read(&mut *connection, id).await?;
         self.chronicle = crate::chronicle::read(&mut *connection, id).await?;
@@ -487,6 +490,10 @@ impl Progress {
         let friends = before.map(|old| &old.friends);
         if friends.unwrap_or(&crate::StoredFriends::default()) != &self.friends {
             crate::friends::write(&mut *connection, id, &self.friends).await?;
+        }
+        let exiva = before.map(|old| &old.exiva);
+        if exiva.unwrap_or(&crate::StoredExiva::default()) != &self.exiva {
+            crate::exiva::write(&mut *connection, id, &self.exiva).await?;
         }
         if before.map_or(&[][..], |old| &old.containers) != self.containers {
             sqlx::query("DELETE FROM character_containers WHERE character_id = ?")

@@ -13,9 +13,9 @@ use kinetix_core::{
     MarketChanges, MarketDeal, Position, StoredItem,
 };
 use kinetix_db::{
-    Character, CharacterSave, Database, Delivery, LoadError, LoginError, Measure, OpenError,
-    Opened, Pass, Save, Skill, Storage, StorageError, StoredFall, StoredGem, StoredPerk,
-    StoredPrey, StoredWeapon, StoredWheel,
+    Answer, Character, CharacterSave, Database, Delivery, LoadError, LoginError, Measure,
+    OpenError, Opened, Pass, Report, Save, Skill, Storage, StorageError, StoredExiva, StoredFall,
+    StoredGem, StoredPerk, StoredPrey, StoredWeapon, StoredWheel,
 };
 use sqlx::{AssertSqlSafe, MySqlPool, mysql::MySqlConnectOptions};
 
@@ -206,6 +206,7 @@ async fn scenarios(fixture: Arc<Fixture>) {
     guilds_come_over_once_and_change_with_who_changes_them(&fixture).await;
     houses_are_kept_along_with_who_lives_there(&fixture).await;
     the_market_goes_along_with_who_deals(&fixture).await;
+    reports_and_exiva_rules_are_kept(&fixture).await;
     only_the_latest_server_of_the_right_world_writes(&fixture).await;
 }
 
@@ -745,6 +746,60 @@ async fn houses_are_kept_along_with_who_lives_there(fixture: &Fixture) {
     assert_eq!(estate.houses[1].record.offer, Some(bid));
     assert_eq!(estate.debts, [(7, 1_900_000_000)]);
     assert_eq!(estate.funds[&5].bank, 2);
+    task.await.unwrap().unwrap();
+}
+
+async fn reports_and_exiva_rules_are_kept(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    let ana = storage.load(pass(1)).await.unwrap();
+    assert_eq!(ana.progress.exiva, StoredExiva::default());
+    let mut save = save_of(&ana, false);
+    save.progress.exiva = StoredExiva {
+        allowed: 0b10_0001,
+        characters: vec![(2, "An old name".into()), (99, "Gone".into())],
+        guilds: vec![(1, "An old guild".into())],
+    };
+    storage.save(together(vec![save.clone()]));
+    let kept = storage.load(pass(1)).await.unwrap().progress.exiva;
+    assert_eq!(kept.allowed, 0b10_0001);
+    assert_eq!(kept.characters[0].0, 2);
+    assert_ne!(kept.characters[0].1, "An old name", "the name of now");
+    assert_eq!(kept.characters[1], (99, "Gone".into()));
+    assert_eq!(kept.guilds, [(1, "Knights".into())]);
+    let beto = kept.characters[0].1.clone();
+    save.progress.exiva = StoredExiva::default();
+    storage.save(together(vec![save]));
+    let kept = storage.load(pass(1)).await.unwrap().progress.exiva;
+    assert_eq!(kept, StoredExiva::default());
+
+    let report = Report {
+        kind: 5,
+        reason: 1,
+        reporter: (1, "Ana".into()),
+        accused_name: beto,
+        comment: "It's a bad name; DROP TABLE reports".into(),
+        ..Report::default()
+    };
+    let file = |report: &Report| storage.report(report.clone());
+    assert_eq!(file(&report).await.unwrap(), Answer::Filed);
+    assert_eq!(file(&report).await.unwrap(), Answer::Known);
+    let read = "SELECT CAST(accused_id AS SIGNED) FROM reports";
+    assert_eq!(fixture.count(read).await, 2);
+    let nobody = Report {
+        accused_name: "Nobody Here".into(),
+        ..report.clone()
+    };
+    assert_eq!(file(&nobody).await.unwrap(), Answer::Nobody);
+    let flaw = Report {
+        kind: 1,
+        accused_name: String::new(),
+        ..report
+    };
+    for _ in 1..20 {
+        assert_eq!(file(&flaw).await.unwrap(), Answer::Filed);
+    }
+    assert_eq!(file(&flaw).await.unwrap(), Answer::TooMany);
+    drop(storage);
     task.await.unwrap().unwrap();
 }
 

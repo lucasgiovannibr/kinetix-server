@@ -16,7 +16,7 @@ use kinetix_game::{
 };
 use tracing::{error, warn};
 
-use super::profile;
+use super::{exiva, profile};
 
 /// Brings a stored character to life, still without a place in the world.
 pub fn creature_from(character: &Character, now: u64) -> Creature {
@@ -90,6 +90,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
         })
         .collect();
     player.friends = friends_from(&stored.friends);
+    player.exiva = exiva::rules_from(&stored.exiva);
     player.chronicle = chronicle_from(&stored.chronicle);
     player.forge = forge_from(stored);
     player.wheel = wheel_from(&stored.wheel);
@@ -234,6 +235,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             bosses: player.boss_places.chosen,
             boss_removals: player.boss_places.removals,
             friends: stored_friends(&player.friends),
+            exiva: exiva::stored_rules(&player.exiva),
             chronicle: stored_chronicle(&player.chronicle),
             dust: player.forge.dust,
             dust_limit: player.forge.limit,

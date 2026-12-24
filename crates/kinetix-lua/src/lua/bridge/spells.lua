@@ -233,6 +233,8 @@ local function cast(spell, player, variant, text)
 	return true
 end
 
+local FIND_PERSON = 20 -- "exiva"
+
 -- Who or what a spell a player says is for. Nothing when it is not possible.
 local function aim(spell, player, param)
 	local facts = spell.facts
@@ -266,6 +268,15 @@ local function aim(spell, player, param)
 		end
 		return Variant(target:getId())
 	elseif facts.hasParams then
+		if facts.id == FIND_PERSON and param then
+			local sought = Player(param)
+			-- One of the staff is not even said to be here.
+			if sought and not sought:getGroup():getAccess() and not native.may_find(player, sought) then
+				native.tell(player, "trade", "The character you are trying to find with Exiva is currently protected from your spell.")
+				player:getPosition():sendMagicEffect(CONST_ME_POFF)
+				return
+			end
+		end
 		local variant = Variant(param or "")
 		if not facts.needDirection then
 			return variant

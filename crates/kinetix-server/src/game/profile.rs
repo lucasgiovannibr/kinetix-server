@@ -6,13 +6,13 @@
 use kinetix_core::Element;
 use kinetix_data::proficiency::{Augment, Gain, Use};
 use kinetix_game::{
-    Amounts, Belongings, Creature, CreatureId, Offer, TITLES, TierPower, Vocation, World,
-    flat_bonus, level_progress, slot,
+    Amounts, Belongings, ClosenessRequest, Creature, CreatureId, Offer, TITLES, TierPower,
+    Vocation, World, flat_bonus, level_progress, slot,
 };
 use kinetix_protocol::{
-    self as protocol, AchievementView, CLIENT_MAGIC, CLIENT_SKILLS, DefencePage, GeneralPage,
-    LookView, MasteryPage, MiscPage, NoProfile, OffencePage, ProfilePage, ProfileRequest,
-    StorePage, TitleView, WornView,
+    self as protocol, AchievementView, CLIENT_MAGIC, CLIENT_SKILLS, CloseView, Closeness,
+    DefencePage, GeneralPage, LookView, MasteryPage, MiscPage, NoProfile, OffencePage, ProfilePage,
+    ProfileRequest, StorePage, TitleView, WornView,
 };
 
 use super::{Game, inspect, session::Session, status, view};
@@ -305,13 +305,10 @@ fn write_store(session: &mut Session, world: &World, id: CreatureId) {
     session.write(|writer| protocol::profile_store(writer, &page));
 }
 
-fn write_inspection(session: &mut Session, world: &World, id: CreatureId) {
-    let Some(creature) = world.creature(id) else {
-        return;
-    };
-    let Some(player) = creature.player() else {
-        return;
-    };
+/// What is seen of a player by who looks at it closely, itself included.
+fn close_view(world: &World, id: CreatureId) -> Option<CloseView<'_>> {
+    let creature = world.creature(id)?;
+    let player = creature.player()?;
     let types = world.item_types();
     let worn = (1..=slot::EXTRA).filter_map(|place| {
         let look = world.worn(id, place)?;
@@ -353,9 +350,49 @@ fn write_inspection(session: &mut Session, world: &World, id: CreatureId) {
         .find(|(outfit, _, _)| outfit.look == creature.outfit.look);
     let outfit = outfit.map_or("unknown", |(outfit, _, _)| &*outfit.name);
     about.push(("Outfit", outfit.to_owned()));
-    session.write(|writer| {
-        protocol::profile_inspection(writer, &worn, &creature.name, creature.outfit, &about);
-    });
+    Some(CloseView {
+        name: &creature.name,
+        outfit: creature.outfit,
+        worn,
+        about,
+    })
+}
+
+fn write_inspection(session: &mut Session, world: &World, id: CreatureId) {
+    if let Some(view) = close_view(world, id) {
+        session.write(|writer| protocol::profile_inspection(writer, &view));
+    }
+}
+
+impl Game {
+    pub(super) fn act_on_closeness(&mut self, id: CreatureId, asked: Closeness) {
+        let (number, request) = match asked {
+            Closeness::Everyone(open) => return self.world.borrow_mut().open_to_all(id, open),
+            Closeness::Allow(number) => (number, Some(ClosenessRequest::Allow)),
+            Closeness::Ask(number) => (number, Some(ClosenessRequest::Ask)),
+            Closeness::Revoke(number) => (number, Some(ClosenessRequest::Revoke)),
+            Closeness::Look(number) => (number, None),
+        };
+        let mut world = self.world.borrow_mut();
+        let Some(other) = world.numbered(number) else {
+            return;
+        };
+        if let Some(request) = request {
+            return world.draw_near(id, other, request);
+        }
+        let allowed = world.inspect(id, other);
+        if let Err(reason) = allowed {
+            world.refuse(id, reason);
+        }
+        if let Some(session) = self.clients.get().by_player.get_mut(&id) {
+            match close_view(&world, other).filter(|_| allowed.is_ok()) {
+                Some(view) => {
+                    session.write(|writer| protocol::player_inspection(writer, number, &view));
+                }
+                None => super::podium::write_closeness(session, &world, id, other),
+            }
+        }
+    }
 }
 
 pub fn write_titles(session: &mut Session, world: &mut World, id: CreatureId) {

@@ -40,6 +40,10 @@ pub(crate) enum Intent {
     Loot(Spot, u8, u16, bool),
     /// Looks into a tile.
     Browse(Position),
+    /// Opens the window of a podium.
+    OpenPodium(Spot, u8, u16),
+    /// Puts something on it.
+    SetPodium(Position, u8, u16, crate::Display),
 }
 
 impl Intent {
@@ -50,8 +54,9 @@ impl Intent {
             Self::Pack(spot, ..)
             | Self::Offer(spot, ..)
             | Self::Rotate(spot, ..)
+            | Self::OpenPodium(spot, ..)
             | Self::Loot(spot, ..) => spot,
-            Self::Browse(position) => Spot::Tile(position),
+            Self::Browse(position) | Self::SetPodium(position, ..) => Spot::Tile(position),
         }
     }
 }
@@ -96,6 +101,12 @@ impl World {
                 self.try_offer(id, (spot, stack, type_id), other)
             }
             Intent::Browse(position) => self.try_browse(id, position),
+            Intent::OpenPodium(spot, stack, type_id) => {
+                self.try_open_podium(id, (spot, stack, type_id))
+            }
+            Intent::SetPodium(position, stack, type_id, display) => {
+                self.try_set_podium(id, (Spot::Tile(position), stack, type_id), display)
+            }
             Intent::Rotate(spot, stack, type_id) => self.try_rotate(id, (spot, stack, type_id)),
             Intent::Loot(spot, stack, type_id, around) => {
                 self.try_quick_loot(id, around, (spot, stack, type_id))

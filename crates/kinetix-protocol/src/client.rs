@@ -225,6 +225,29 @@ pub enum ClientMessage {
     CloseShop,
     /// Ends the conversations with NPCs.
     LeaveNpcs,
+    Report(crate::ReportRequest),
+    /// Lets others look closely at it, or looks at them.
+    Inspection(crate::Closeness),
+    /// Whom it lets find it with a spell.
+    ExivaOptions(crate::ExivaView),
+    /// Opens the window of what a podium shows.
+    OpenPodium {
+        spot: Spot,
+        type_id: u16,
+        stack: u8,
+    },
+    /// Puts a creature on a podium.
+    ShowCreature(crate::CreaturePodium),
+    /// What the items of the market are worth.
+    AskPrices,
+    /// Whether to face where it could not go.
+    TurnWhenBlocked(bool),
+    /// Goes at once to where the staff clicked on the map.
+    Jump(Position),
+    /// Fights whoever attacked this ally.
+    JoinFight(u32),
+    /// What the client tells about itself, which nothing here depends on.
+    About,
     /// Something the server does not handle yet.
     Other {
         opcode: u8,
@@ -429,6 +452,26 @@ impl ClientMessage {
             0xCF => Self::AskBlessings,
             0xEE => Self::Greet(reader.u32()?),
             0xED => Self::AskResource(reader.u8()?),
+            0x2E if reader.rest().first() == Some(&0) => {
+                reader.u8()?;
+                Self::TurnWhenBlocked(reader.u8()? != 0)
+            }
+            // Its own checks, its vocation in a tutorial and its computer.
+            0x63 | 0x6E | 0xC1 => Self::About,
+            0x73 => Self::Jump(Position::new(reader.u16()?, reader.u16()?, reader.u8()?)),
+            0x86 => Self::OpenPodium {
+                spot: spot(&mut reader)?,
+                type_id: reader.u16()?,
+                stack: reader.u8()?,
+            },
+            0x8E => Self::JoinFight(reader.u32()?),
+            0x9F => Self::ShowCreature(crate::CreaturePodium::read(&mut reader)?),
+            opcode @ (0x9D | 0xE6 | 0xF2) => {
+                Self::Report(crate::ReportRequest::read(opcode, &mut reader)?)
+            }
+            0xCA => Self::ExivaOptions(crate::ExivaView::read(&mut reader)?),
+            0xCE => Self::Inspection(crate::Closeness::read(&mut reader)?),
+            0xD1 => Self::AskPrices,
             // The other actions are about friends of the account.
             0x81 if reader.rest().first() == Some(&14) => {
                 reader.u8()?;

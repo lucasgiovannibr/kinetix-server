@@ -14,6 +14,7 @@ mod chance;
 mod changes;
 mod charm;
 mod chat;
+mod closeness;
 mod combat;
 mod condition;
 mod creature;
@@ -23,6 +24,7 @@ mod decay;
 mod depot;
 mod describe;
 mod event;
+mod exiva;
 mod forge;
 mod friends;
 mod gathering;
@@ -52,6 +54,7 @@ mod party;
 mod patch;
 mod path;
 mod player;
+mod podium;
 mod presence;
 mod prey;
 mod proficiency;
@@ -94,6 +97,7 @@ pub use browse::FIELD_PAGE;
 pub use changes::ItemHandle;
 pub use charm::Charm;
 pub use chat::{Channel, Voice};
+pub use closeness::Request as ClosenessRequest;
 pub use combat::{Aim, Blow, Strike, Struck};
 pub use condition::{Affliction, Ailment, Condition, Dose, Strength, Work};
 pub use creature::{Creature, CreatureId, CreatureKind};
@@ -101,6 +105,7 @@ pub use daylight::Period;
 pub use depot::locker;
 pub use describe::{RuneNeeds, Sheet};
 pub use event::{Change, Dealt, GameEvent, Mark, MessageKind, Named};
+pub use exiva::{ExivaRules, MOST_NAMED};
 pub use forge::{
     Forge, ForgeOrder, ForgeStock, Forging, Luck, TierCost, Work as ForgeWork, forge_costs,
 };
@@ -131,6 +136,7 @@ pub use own_channel::{ChannelNews, OwnChannel};
 pub use paper::Page;
 pub use party::{Party, PartyId, Sharing, Shield};
 pub use player::{Player, Skill, experience_for_level, level_for_experience, level_progress};
+pub use podium::{Display, PodiumKind, Shown, podium_name, podium_outfit};
 pub use prey::{ANY_CARDS, BONUS_CARDS, PREYS, Prey, PreyBonus, PreyOrder, PreyRenewal, Preys};
 pub use proficiency::{
     MOST_SHAPED, Masteries, Mastery, Offer as PerkOffer, Shape, ShapeAct, ShapeOrder,

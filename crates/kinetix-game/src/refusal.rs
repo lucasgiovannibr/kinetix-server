@@ -157,6 +157,8 @@ pub enum Refusal {
     NotYours,
     #[error("You reached the maximum beds in this house.")]
     TooManyBeds,
+    #[error("You are not allowed to inspect this character.")]
+    MayNotInspect,
     #[error("You can only use this rune on creatures.")]
     OnlyOnCreatures,
 }

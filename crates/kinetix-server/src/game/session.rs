@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use kinetix_core::Position;
-use kinetix_game::{Channel, Creature, CreatureId, World};
+use kinetix_game::{Channel, Creature, CreatureId, Page, World};
 use kinetix_protocol::{Knowledge, MAX_PAYLOAD, Writer, sees};
 use tokio::sync::mpsc;
 
@@ -26,6 +26,8 @@ pub struct Session {
     pub channels: Vec<Channel>,
     /// Whether the client lists the imbuements of what is worn.
     pub tracks_imbuements: bool,
+    /// The last page shown, which may be reported.
+    pub page: Option<Page>,
 }
 
 impl Session {
@@ -38,6 +40,7 @@ impl Session {
             known: Known::default(),
             channels: Vec::new(),
             tracks_imbuements: false,
+            page: None,
         }
     }
 

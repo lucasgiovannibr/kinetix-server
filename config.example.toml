@@ -5,6 +5,9 @@
 # worlds to the client with the same id and name.
 id = 1
 name = "Kinetix"
+# "open": players may attack each other. "optional": only guilds at war may, and
+# players choose who can find them with a spell.
+pvp = "open"
 
 [network]
 # Address clients connect to for the game.

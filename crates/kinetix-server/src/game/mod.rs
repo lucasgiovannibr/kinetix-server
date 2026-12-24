@@ -8,6 +8,7 @@ mod bosstiary;
 mod character;
 mod chat;
 mod clients;
+mod exiva;
 mod forge;
 mod friends;
 mod handling;
@@ -17,10 +18,12 @@ mod imbuing;
 mod inspect;
 mod mail;
 mod market;
+mod podium;
 mod prey;
 mod proficiency;
 mod profile;
 mod rankings;
+mod report;
 mod session;
 mod status;
 mod team;
@@ -160,6 +163,10 @@ struct Game {
     rankings: Rankings,
     ranks: JoinSet<rankings::Made>,
     rankings_at: u64,
+    /// What players told the staff, on its way to the database, and who waits
+    /// to hear that it got there.
+    reports: JoinSet<report::Reported>,
+    reporting: HashSet<CreatureId>,
     /// Mail for characters who were read and are about to arrive.
     held_mail: Vec<(Posted, u32)>,
     /// When to save each player next, in order.
@@ -195,6 +202,8 @@ impl Game {
             rankings: Rankings::default(),
             ranks: JoinSet::new(),
             rankings_at: 0,
+            reports: JoinSet::new(),
+            reporting: HashSet::new(),
             held_mail: Vec::new(),
             saves: VecDeque::new(),
             world_saved_at: 0,
@@ -301,6 +310,7 @@ impl Game {
                 }
                 Some(found) = self.finds.join_next() => self.finish_find(found),
                 Some(found) = self.seeks.join_next() => self.finish_find(found),
+                Some(reported) = self.reports.join_next() => self.finish_report(reported),
                 Some(made) = self.ranks.join_next() => {
                     match made {
                         Ok(made) => self.finish_ranking(made),
@@ -337,6 +347,7 @@ impl Game {
             session.end();
         }
         self.save_world();
+        while self.reports.join_next().await.is_some() {}
         info!("the world is closed");
     }
 
@@ -591,8 +602,32 @@ impl Game {
                 }
             }
             ClientMessage::Ride(rides) => self.ride(id, rides),
-            // Hirelings and podiums are still to come.
-            ClientMessage::Dress(_) => {}
+            ClientMessage::Dress(chosen) => self.fill_podium(id, &chosen),
+            ClientMessage::OpenPodium {
+                spot,
+                type_id,
+                stack,
+            } => self.open_podium(id, (spot, stack, type_id)),
+            ClientMessage::ShowCreature(asked) => self.show_creature(id, asked),
+            ClientMessage::Report(request) => self.act_on_report(id, request),
+            ClientMessage::Inspection(asked) => self.act_on_closeness(id, asked),
+            ClientMessage::ExivaOptions(asked) => self.change_exiva(id, &asked),
+            ClientMessage::AskPrices => {
+                let world = self.world.borrow();
+                if let Some(session) = self.clients.get().by_player.get_mut(&id) {
+                    market::write_prices(session, &world);
+                }
+            }
+            ClientMessage::TurnWhenBlocked(turns) => {
+                let mut world = self.world.borrow_mut();
+                let creature = world.creature_mut(id);
+                if let Some(player) = creature.and_then(kinetix_game::Creature::player_mut) {
+                    player.turns_when_blocked = turns;
+                }
+            }
+            ClientMessage::Jump(to) => self.trade(id, |world| world.jump(id, to)),
+            // There are no worlds of the kind where allies join a fight yet.
+            ClientMessage::JoinFight(_) => self.world.borrow_mut().refuse(id, Refusal::NotPossible),
             ClientMessage::Cancel => {
                 let mut world = self.world.borrow_mut();
                 world.stop_walking(id);
@@ -762,7 +797,7 @@ impl Game {
                     debug!("message {opcode:#04x} is not handled yet");
                 }
             }
-            ClientMessage::ComeBack | ClientMessage::PingBack => {}
+            ClientMessage::ComeBack | ClientMessage::PingBack | ClientMessage::About => {}
         }
     }
 

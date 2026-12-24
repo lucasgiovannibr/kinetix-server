@@ -139,6 +139,17 @@ impl World {
         }
     }
 
+    /// Takes who watches over the game where it pointed to on its map.
+    ///
+    /// # Errors
+    /// Fails for anyone else, and where there is no ground.
+    pub fn jump(&mut self, id: CreatureId, to: Position) -> Result<(), crate::Refusal> {
+        if !self.has_access(id) {
+            return Err(crate::Refusal::NotPossible);
+        }
+        self.teleport(id, to)
+    }
+
     fn step(&mut self, id: CreatureId, direction: Direction, now: u64) {
         let direction = self.stagger(id, direction);
         let Some(creature) = self.creature_mut(id) else {
@@ -147,6 +158,7 @@ impl World {
         let from = creature.position;
         let speed = creature.pace;
         let is_monster = creature.monster().is_some();
+        let faced = creature.direction;
         if !creature.has_fixed_direction() {
             creature.direction = direction.facing();
         }
@@ -173,9 +185,20 @@ impl World {
             }
         });
         let Some(target) = target else {
+            let mut turned = false;
             if let Some(creature) = self.creature_mut(id) {
                 creature.walk.path.clear();
                 creature.walk.intent = None;
+                // Who cannot leave its place does not turn either.
+                let turns = |player: &crate::Player| player.turns_when_blocked && !rooted;
+                match creature.player().map(turns) {
+                    Some(true) => turned = creature.direction != faced,
+                    Some(false) => creature.direction = faced,
+                    None => {}
+                }
+            }
+            if turned {
+                self.emit(GameEvent::Turned { id });
             }
             self.emit(GameEvent::Stopped { id, refused: true });
             return;

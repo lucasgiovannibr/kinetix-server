@@ -761,7 +761,7 @@ impl World {
         Ok(())
     }
 
-    fn pack(&mut self, handle: ItemHandle) {
+    pub(crate) fn pack(&mut self, handle: ItemHandle) {
         let Some(item) = self.item_of(handle) else {
             return;
         };

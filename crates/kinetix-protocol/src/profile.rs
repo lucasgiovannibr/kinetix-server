@@ -359,29 +359,43 @@ pub struct WornView<'a> {
     pub about: Vec<(&'a str, String)>,
 }
 
-pub fn profile_inspection(
-    writer: &mut Writer,
-    worn: &[WornView<'_>],
-    name: &str,
-    outfit: Outfit,
-    about: &[(&str, String)],
-) {
+/// What is seen of a player who is looked at closely.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CloseView<'a> {
+    pub name: &'a str,
+    pub outfit: Outfit,
+    pub worn: Vec<WornView<'a>>,
+    pub about: Vec<(&'a str, String)>,
+}
+
+pub fn profile_inspection(writer: &mut Writer, view: &CloseView<'_>) {
     begin(writer, ProfilePage::Inspection);
+    close_view(writer, view);
+}
+
+/// The same in a window of its own, for the player with this number.
+pub fn player_inspection(writer: &mut Writer, player: u32, view: &CloseView<'_>) {
+    const FROM_CYCLOPEDIA: u8 = 3;
+    writer.u8(0x76).bool(true).u8(FROM_CYCLOPEDIA).u32(player);
+    close_view(writer, view);
+}
+
+fn close_view(writer: &mut Writer, view: &CloseView<'_>) {
     let about_of = |writer: &mut Writer, about: &[(&str, String)]| {
         list(writer, about, |writer, (name, value)| {
             writer.text(name).text(value);
         });
     };
-    list(writer, worn, |writer, one| {
+    list(writer, &view.worn, |writer, one| {
         writer.u8(one.slot).text(one.name).item(one.item);
         list(writer, &one.imbuements, |writer, &icon| {
             writer.u16(icon);
         });
         about_of(writer, &one.about);
     });
-    writer.text(name);
-    dress(writer, outfit);
-    about_of(writer, about);
+    writer.text(view.name);
+    dress(writer, view.outfit);
+    about_of(writer, &view.about);
 }
 
 /// Badges belong to accounts, which this server does not keep.

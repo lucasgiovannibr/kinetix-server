@@ -15,12 +15,13 @@ use kinetix_data::{
     otbm::{RawItem, RawTile},
 };
 use kinetix_db::{
-    Character, CharacterSave, Membership, Progress, Ranked, Request, StoredFall, StoredPerk,
-    StoredWeapon,
+    Answer, Character, CharacterSave, Membership, Progress, Ranked, Request, StoredFall,
+    StoredPerk, StoredWeapon,
 };
 use kinetix_protocol::{
-    Assigned, ForgeRequest, FriendRequest, Handling, HouseAction, Inspected, MarketAction, OfferId,
-    ProfilePage, ProfileRequest, RankingRequest, Speech, Ware,
+    Assigned, Closeness, ExivaView, ForgeRequest, FriendRequest, Handling, HouseAction, Inspected,
+    MarketAction, Offence, OfferId, ProfilePage, ProfileRequest, RankingRequest, ReportRequest,
+    Speech, Ware,
 };
 use tokio::sync::mpsc::{Receiver, UnboundedReceiver};
 
@@ -248,7 +249,10 @@ fn saves(requests: &mut Requests) -> Vec<Vec<CharacterSave>> {
     asked
         .filter_map(|request| match request {
             Request::Save(save) => Some(save.characters),
-            Request::Load { .. } | Request::Find { .. } | Request::Rank { .. } => None,
+            Request::Load { .. }
+            | Request::Find { .. }
+            | Request::Rank { .. }
+            | Request::Report { .. } => None,
         })
         .collect()
 }
@@ -1591,4 +1595,136 @@ async fn teams_and_hunts_reach_the_clients() {
     say(&mut game, 1, ClientMessage::OwnTeam(LeaderRequest::Unlist));
     assert!(has(&drain(&mut bia), &[0xB3, 0x20, 0x4E]));
     assert!(has(&drain(&mut ana), &[TEAM, 1]));
+}
+
+#[tokio::test]
+async fn a_report_quotes_what_was_really_said() {
+    let (mut game, mut requests) = game();
+    let mut ana = enter((&mut game, &mut requests), 1, character(1, 1010)).await;
+    let _bob = enter((&mut game, &mut requests), 2, character(2, 1012)).await;
+    drain(&mut ana);
+    say(&mut game, 2, talk(Speech::Say, "something rude"));
+    let told = drain(&mut ana);
+    // Which statement it was comes right after the opcode.
+    assert_eq!(told[0], 0xAA);
+    let number = u32::from_le_bytes([told[1], told[2], told[3], told[4]]);
+    let accuse = |number| {
+        ClientMessage::Report(ReportRequest::Player {
+            offence: Offence::Statement(number),
+            reason: 3,
+            name: "Someone Else".into(),
+            comment: "look at this".into(),
+            translation: String::new(),
+        })
+    };
+    say(&mut game, 1, accuse(number));
+    let report = std::iter::from_fn(|| requests.try_recv().ok()).find_map(|asked| match asked {
+        Request::Report { report, reply } => Some((report, reply)),
+        _ => None,
+    });
+    let (report, reply) = report.unwrap();
+    assert_eq!((report.kind, report.reason), (6, 3));
+    assert_eq!(report.reporter, (1, "Tester 1".into()));
+    assert_eq!(report.accused, Some(2), "not who the client says");
+    assert_eq!(report.accused_name, "Tester 2");
+    assert_eq!(report.words, "something rude");
+    // Another one has to wait for the answer to this one.
+    say(&mut game, 1, accuse(number));
+    assert!(tells(&drain(&mut ana), "is being processed"));
+    assert_eq!(game.reports.len(), 1);
+    reply.send(Ok(Answer::Filed)).unwrap();
+    let answer = game.reports.join_next().await.unwrap();
+    game.finish_report(answer);
+    game.flush();
+    assert!(tells(&drain(&mut ana), "Thank you for reporting Tester 2."));
+    assert!(game.reporting.is_empty());
+}
+
+#[tokio::test]
+async fn one_player_looks_at_another_with_its_leave() {
+    const STATE: u8 = 0x77;
+    const SEEN: u8 = 0x76;
+    let (mut game, mut requests) = game();
+    let mut ana = enter((&mut game, &mut requests), 1, character(1, 1010)).await;
+    let mut bob = enter((&mut game, &mut requests), 2, character(2, 1012)).await;
+    let number = |game: &Game, session| {
+        let id = player(game, session);
+        game.world.borrow().creature(id).unwrap().number()
+    };
+    let (one, two) = (number(&game, 1), number(&game, 2));
+    drain(&mut ana);
+    drain(&mut bob);
+    let ask = |closeness| ClientMessage::Inspection(closeness);
+    say(&mut game, 1, ask(Closeness::Look(two)));
+    let refused = drain(&mut ana);
+    assert!(tells(&refused, "You are not allowed to inspect"));
+    let state = |of: u32, bits| {
+        let mut bytes = vec![STATE];
+        bytes.extend(of.to_le_bytes());
+        bytes.push(bits);
+        bytes
+    };
+    assert!(refused.starts_with(&state(two, 0)));
+    say(&mut game, 1, ask(Closeness::Ask(two)));
+    assert_eq!(drain(&mut ana), state(two, 2));
+    let asked = drain(&mut bob);
+    assert!(tells(&asked, "asks for your permission") && asked.ends_with(&state(one, 1)));
+    say(&mut game, 2, ask(Closeness::Allow(one)));
+    assert!(drain(&mut ana).ends_with(&state(two, 4)));
+    say(&mut game, 1, ask(Closeness::Look(two)));
+    let seen = drain(&mut ana);
+    assert_eq!(seen[0], SEEN);
+    assert!(tells(&seen, "Tester 2"));
+    say(&mut game, 2, ask(Closeness::Everyone(true)));
+    assert_eq!(drain(&mut ana), state(two, 4));
+}
+
+#[tokio::test]
+async fn players_say_who_finds_them_in_optional_pvp() {
+    const OPTIONS: u8 = 0xCA;
+    let (mut game, mut requests) = game();
+    let mut ana = enter((&mut game, &mut requests), 1, character(1, 1010)).await;
+    let _bob = enter((&mut game, &mut requests), 2, character(2, 1012)).await;
+    drain(&mut ana);
+    let options = |added: &[&str], removed: &[&str]| {
+        ClientMessage::ExivaOptions(ExivaView {
+            everyone: false,
+            guild: true,
+            party: false,
+            friends: true,
+            listed_players: true,
+            listed_guilds: true,
+            players_added: added.iter().map(|&name| name.into()).collect(),
+            players_removed: removed.iter().map(|&name| name.into()).collect(),
+            ..ExivaView::default()
+        })
+    };
+    say(&mut game, 1, options(&["Tester 2"], &[]));
+    assert!(drain(&mut ana).is_empty(), "there is no such thing here");
+
+    game.world.borrow_mut().is_peaceful = true;
+    say(&mut game, 1, options(&["tester 2", "Tester 9"], &[]));
+    let told = drain(&mut ana);
+    assert_eq!(told[..7], [OPTIONS, 0, 1, 0, 1, 1, 1]);
+    assert!(tells(&told, "Tester 2") && !tells(&told, "Tester 9"));
+    let Ok(Request::Find { reply, .. }) = requests.try_recv() else {
+        panic!("a search is expected");
+    };
+    let tenant = Tenant {
+        character: 9,
+        account: 9,
+        name: "Tester 9".into(),
+    };
+    reply.send(Ok(Some(tenant))).unwrap();
+    let answer = game.seeks.join_next().await.unwrap();
+    game.finish_find(answer);
+    game.flush();
+    assert!(tells(&drain(&mut ana), "Tester 9"));
+    say(&mut game, 1, options(&[], &["Tester 2"]));
+    assert!(tells(&drain(&mut ana), "Tester 2"));
+    say(&mut game, 1, ClientMessage::Quit);
+    let last = saves(&mut requests).pop().unwrap().pop().unwrap();
+    let exiva = last.progress.exiva;
+    assert_eq!(exiva.characters, [(9, "Tester 9".into())]);
+    assert_eq!(exiva.allowed, 0b11_1010);
 }

@@ -637,6 +637,10 @@ local function setting(name)
 	if not known then
 		error("the setting " .. tostring(name) .. " does not exist", 3)
 	end
+	-- This server says it, not the configuration of the other one.
+	if name == configKeys.WORLD_TYPE then
+		return native.is_peaceful() and "optional-pvp" or "retro-open-pvp"
+	end
 	local value = parts.config[known[1]]
 	if value == nil then
 		return known[2]

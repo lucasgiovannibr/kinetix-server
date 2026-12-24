@@ -10,6 +10,7 @@ mod chat;
 mod client;
 mod combat;
 mod effects;
+mod exiva;
 mod forge;
 mod frame;
 mod friends;
@@ -22,9 +23,11 @@ mod items;
 mod login;
 mod map;
 mod market;
+mod podium;
 mod prey;
 mod proficiency;
 mod profile;
+mod report;
 mod rsa;
 mod server;
 mod team;
@@ -55,6 +58,7 @@ pub use combat::{
     resting, spell_waits, target_lost, unjustified,
 };
 pub use effects::{effect, missile, sound};
+pub use exiva::{ExivaView, exiva_options, exiva_suppressed};
 pub use forge::{
     ForgeEntry, ForgeGroup, ForgeItem, ForgeRequest, ForgeResult, ForgeView, TierPrice, forge,
     forge_closed, forge_history, forge_prices, forge_result,
@@ -80,7 +84,10 @@ pub use imbuing::{
     ImbuementView, ImbuingRequest, ImbuingView, Outcome, WornImbuement, imbuing, imbuing_closed,
     outcome, worn_imbuements,
 };
-pub use inspect::{BlessingsView, Inspected, blessings, blessings_dialog, inspection, type_names};
+pub use inspect::{
+    BlessingsView, Closeness, Inspected, blessings, blessings_dialog, inspection, inspection_state,
+    type_names,
+};
 pub use items::{
     ContainerView, PageView, added_to_container, belongings, changed_in_container, container,
     container_closed, empty_slot, item_added, item_changed, page, places_at_hand, raw,
@@ -92,6 +99,7 @@ pub use market::{
     MARKET_DETAILS, MarketAction, MarketDayView, MarketPage, OfferId, OfferState, OfferView, Ware,
     market, market_details, market_left, market_offers, market_prices,
 };
+pub use podium::{CreaturePodium, CreaturePodiumView, Races, creature_podium};
 pub use prey::{
     BonusView, PreyAction, PreyRequest, PreyState, Quarry, prey, prey_cards, prey_prices, prey_time,
 };
@@ -100,13 +108,15 @@ pub use proficiency::{
     weapon_proficiency,
 };
 pub use profile::{
-    AchievementView, AmountView, CLIENT_MAGIC, CLIENT_SKILLS, DefencePage, GeneralPage, LookView,
-    MasteryPage, MiscPage, NoProfile, OffencePage, ProfilePage, ProfileRequest, RankedView,
-    RankingRequest, RankingView, StorePage, TitleView, WornView, no_profile, no_ranking,
-    profile_achievements, profile_badges, profile_base, profile_belongings, profile_deaths,
-    profile_defence, profile_general, profile_inspection, profile_looks, profile_misc,
-    profile_offence, profile_store, profile_titles, profile_victims, ranking,
+    AchievementView, AmountView, CLIENT_MAGIC, CLIENT_SKILLS, CloseView, DefencePage, GeneralPage,
+    LookView, MasteryPage, MiscPage, NoProfile, OffencePage, ProfilePage, ProfileRequest,
+    RankedView, RankingRequest, RankingView, StorePage, TitleView, WornView, no_profile,
+    no_ranking, player_inspection, profile_achievements, profile_badges, profile_base,
+    profile_belongings, profile_deaths, profile_defence, profile_general, profile_inspection,
+    profile_looks, profile_misc, profile_offence, profile_store, profile_titles, profile_victims,
+    ranking,
 };
+pub use report::{Flaw, Offence, ReportRequest, text_to_report};
 pub use rsa::{RsaError, RsaKey};
 pub use server::{
     Basics, BoostView, Skill, Skills, Stats, basic_data, creature_light, creature_moved,
@@ -117,12 +127,12 @@ pub use server::{
 pub use team::{
     Goal, LeaderRequest, MemberRequest, TeamMemberView, TeamTerms, TeamView, own_team, teams,
 };
-pub use thing::{CreatureKind, CreatureView, IconView, ItemExtra, ItemView, Knowledge};
+pub use thing::{CreatureKind, CreatureView, IconView, ItemExtra, ItemView, Knowledge, PodiumView};
 pub use trade::{
     Button, Offer, Resource, conversation, map_mark, resource, sellable, shop, shop_closed,
     trade_closed, trade_offer,
 };
-pub use wardrobe::{Choice, Chosen, WardrobeView, wardrobe};
+pub use wardrobe::{Choice, Chosen, WardrobeUse, WardrobeView, wardrobe};
 pub use wheel::{
     GemRequest, GemView, WHEEL_SLICES, WHEEL_VESSELS, WheelAccess, WheelSetup, WheelView,
     altered_spells, gem_offered, gem_revealed, gift_of_life, known_spells, wheel,

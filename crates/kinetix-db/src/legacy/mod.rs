@@ -17,7 +17,9 @@ mod wheel;
 
 use std::collections::{HashMap, VecDeque};
 
-use kinetix_core::{Attribute, Attributes, ItemPlace, Outfit, Position, StoredItem};
+use kinetix_core::{
+    Attribute, Attributes, Direction, ItemPlace, Outfit, Position, Stand, StoredItem,
+};
 use sqlx::{MySqlPool, Row, mysql::MySqlRow};
 use thiserror::Error;
 use tracing::warn;
@@ -492,8 +494,57 @@ impl Blob<'_> {
                 _ => attributes.set(format!("custom.{name}"), value),
             }
         }
+        bring_podium(attributes);
         Ok(())
     }
+}
+
+/// Turns what the old server kept on a podium into what this one does.
+fn bring_podium(attributes: &mut Attributes) {
+    // Every podium that ever showed something has this one.
+    if attributes.number("custom.PodiumVisible").is_none() {
+        return;
+    }
+    let mut take = |name: &str| {
+        let name = format!("custom.{name}");
+        let value = attributes.number(&name).unwrap_or(0);
+        attributes.remove(&name);
+        value
+    };
+    let small = |value: i64| u8::try_from(value).unwrap_or(0);
+    let wide = |value: i64| u16::try_from(value).unwrap_or(0);
+    let mut colors = |start: &str| {
+        ["Head", "Body", "Legs", "Feet"].map(|part| small(take(&format!("{start}{part}"))))
+    };
+    let (own, mount) = (colors("Look"), colors("LookMount"));
+    let mut outfit = Outfit {
+        look: wide(take("LookType")),
+        item: wide(take("LookTypeEx")),
+        colors: own,
+        addons: small(take("LookAddons")),
+        mount: wide(take("LookMount")),
+        mount_colors: mount,
+    };
+    if outfit.look != 0 {
+        outfit.item = 0;
+    }
+    let stand = Stand {
+        outfit,
+        race: wide(take("PodiumMonsterRaceId")),
+        direction: match take("LookDirection") {
+            0 => Direction::North,
+            1 => Direction::East,
+            3 => Direction::West,
+            _ => Direction::South,
+        },
+        shown: take("PodiumVisible") != 0,
+    };
+    for spare in ["MonsterVisible", "PastLookType", "PastLookMount"] {
+        take(spare);
+    }
+    // It said there what it shows.
+    attributes.remove("name");
+    stand.write(attributes);
 }
 
 #[cfg(test)]
@@ -511,6 +562,32 @@ mod tests {
         assert_eq!(attributes.number("open_window"), Some(1));
         assert_eq!(attributes.number("loot_categories"), Some(0x8000_0000));
         assert_eq!(attributes.number("obtain_categories"), Some(0x8000_0000));
+
+        // A podium with an outfit on it, hidden and facing east.
+        let mut blob = vec![0x29, 4, 0, 0, 0, 0, 0, 0, 0];
+        for (name, value) in [
+            ("LookType", 128_i64),
+            ("LookHead", 9),
+            ("LookDirection", 1),
+            ("PodiumVisible", 0),
+        ] {
+            blob.extend([u8::try_from(name.len()).unwrap(), 0]);
+            blob.extend(name.bytes());
+            blob.push(2);
+            blob.extend(value.to_le_bytes());
+        }
+        let (_, attributes) = attributes_from(&blob).unwrap();
+        let stand = Stand::read(&attributes).unwrap();
+        assert_eq!(
+            (stand.outfit.look, stand.outfit.colors),
+            (128, [9, 0, 0, 0])
+        );
+        assert_eq!((stand.direction, stand.shown), (Direction::East, false));
+        assert!(
+            attributes
+                .iter()
+                .all(|(name, _)| !name.starts_with("custom"))
+        );
 
         // 1755 charges, then 100 coins.
         assert_eq!(attributes_from(&[0x16, 0xDB, 0x06]).unwrap().0, Some(1755));

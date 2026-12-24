@@ -16,7 +16,7 @@ use kinetix_protocol::{
 };
 
 use super::{
-    forge, friends, handling, houses, hunt, imbuing, inspect, proficiency, profile,
+    forge, friends, handling, houses, hunt, imbuing, inspect, podium, proficiency, profile,
     session::Session, status, team, trade, view, wheel,
 };
 
@@ -45,8 +45,7 @@ impl Audience for Clients {
 pub struct Sessions {
     /// Clients by the creature they control.
     pub by_player: HashMap<CreatureId, Session>,
-    /// Number of the last thing said.
-    statements: u32,
+    pub quotes: super::report::Quotes,
 }
 
 impl Sessions {
@@ -69,11 +68,19 @@ impl Sessions {
         };
         let level = creature.player().map_or(0, |player| player.level);
         let level = u16::try_from(level).unwrap_or(u16::MAX);
-        // Zero would mean a message without a number.
-        self.statements = self.statements.checked_add(1).unwrap_or(1);
+        let only = matches!(heard, Heard::Private).then(|| {
+            let listener = world.creature(listener).and_then(Creature::player);
+            listener.map_or(0, |player| player.character)
+        });
+        let number = match creature.player() {
+            Some(player) => self
+                .quotes
+                .say(player.character, &creature.name, text, only),
+            None => self.quotes.next(),
+        };
         if let Some(session) = self.by_player.get_mut(&listener) {
             session.write(|writer| {
-                protocol::talk(writer, self.statements, &creature.name, level, heard, text);
+                protocol::talk(writer, number, &creature.name, level, heard, text);
             });
         }
     }
@@ -116,11 +123,11 @@ impl Sessions {
             return;
         };
         if !motto.is_empty() {
-            self.statements = self.statements.checked_add(1).unwrap_or(1);
+            let number = self.quotes.next();
             let heard = Heard::Notice(Channel::Guild.number());
             session.write(|writer| {
                 let speaker = "Message of the Day";
-                protocol::talk(writer, self.statements, speaker, 0, heard, motto);
+                protocol::talk(writer, number, speaker, 0, heard, motto);
             });
         }
     }
@@ -528,6 +535,38 @@ impl Sessions {
                         houses::write_list(session, world, house, list);
                     });
                 }
+                GameEvent::PodiumOpened {
+                    id,
+                    kind,
+                    position,
+                    stack,
+                    type_id,
+                    stand,
+                } => self.tell_self(world, id, |session, world, id| {
+                    let place = (position, stack, type_id);
+                    podium::write_podium(session, world, id, kind, place, &stand);
+                }),
+                GameEvent::ClosenessChanged { id, with } => match with {
+                    Some(other) => {
+                        for (viewer, seen) in [(id, other), (other, id)] {
+                            self.tell_self(world, viewer, |session, world, viewer| {
+                                podium::write_closeness(session, world, viewer, seen);
+                            });
+                        }
+                    }
+                    None => {
+                        if let Some(position) = world.creature(id).map(Creature::position) {
+                            self.tell_viewers(world, position, |session, world, viewer| {
+                                podium::write_closeness(session, world, viewer, id);
+                            });
+                        }
+                    }
+                },
+                GameEvent::SearchPrevented { id } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        session.write(protocol::exiva_suppressed);
+                    });
+                }
                 GameEvent::WardrobeOpened { id } => {
                     if let Some(session) = self.by_player.get_mut(&id) {
                         view::write_wardrobe(session, world, id);
@@ -576,6 +615,7 @@ impl Sessions {
                 GameEvent::PageShown { id, page } => {
                     self.tell_self(world, id, |session, world, _| {
                         view::write_page(session, world, &page);
+                        session.page = Some(*page);
                     });
                 }
                 GameEvent::Sent { id, message } => {

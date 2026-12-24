@@ -46,7 +46,7 @@ pub struct Dress {
 }
 
 /// The last color a client offers.
-const LAST_COLOR: u8 = 132;
+pub(crate) const LAST_COLOR: u8 = 132;
 
 impl Player {
     pub fn is_premium(&self, unix: u64) -> bool {

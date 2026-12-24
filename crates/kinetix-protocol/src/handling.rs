@@ -14,7 +14,7 @@ use crate::{
 /// An item a player points to: where, its type and its place in the stack.
 pub type Target = (Spot, u16, u8);
 
-fn target(reader: &mut Reader<'_>) -> Result<Target, WireError> {
+pub(crate) fn target(reader: &mut Reader<'_>) -> Result<Target, WireError> {
     Ok((spot(reader)?, reader.u16()?, reader.u8()?))
 }
 

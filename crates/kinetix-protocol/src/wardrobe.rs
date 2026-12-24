@@ -1,7 +1,7 @@
 // Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 // SPDX-License-Identifier: GPL-2.0-only
 
-use kinetix_core::{Outfit, Position};
+use kinetix_core::{Direction, Outfit, Position};
 
 use crate::wire::{Reader, WireError, Writer};
 
@@ -26,11 +26,30 @@ pub struct WardrobeView<'a> {
     pub mounts: Vec<Choice<'a>>,
     pub familiars: Vec<Choice<'a>>,
     pub rides: bool,
-    pub any_mount: bool,
 }
 
-pub fn wardrobe(writer: &mut Writer, view: &WardrobeView<'_>) {
+/// Which window it is and what only that one has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WardrobeUse<'a> {
+    /// For the player itself.
+    Own { any_mount: bool },
+    /// For what a podium shows.
+    Podium {
+        /// Looks of men and women that go together.
+        pairs: &'a [(u16, u16)],
+        position: Position,
+        type_id: u16,
+        stack: u8,
+        /// Whether the podium itself is shown, and what is on it.
+        podium_shown: bool,
+        outfit_shown: bool,
+        direction: Direction,
+    },
+}
+
+pub fn wardrobe(writer: &mut Writer, view: &WardrobeView<'_>, what_for: WardrobeUse<'_>) {
     const CHANGE_CLOTHES: u8 = 0;
+    const PODIUM: u8 = 5;
     let outfit = view.outfit;
     writer.u8(0xC8).u16(outfit.look);
     if outfit.look != 0 {
@@ -53,10 +72,29 @@ pub fn wardrobe(writer: &mut Writer, view: &WardrobeView<'_>) {
             };
         }
     }
-    writer
-        .u8(CHANGE_CLOTHES)
-        .u8(view.rides.into())
-        .u8(view.any_mount.into());
+    match what_for {
+        WardrobeUse::Own { any_mount } => {
+            writer.u8(CHANGE_CLOTHES).bool(view.rides).bool(any_mount);
+        }
+        WardrobeUse::Podium {
+            pairs,
+            position,
+            type_id,
+            stack,
+            podium_shown,
+            outfit_shown,
+            direction,
+        } => {
+            let count = u16::try_from(pairs.len()).unwrap_or(u16::MAX);
+            writer.u8(PODIUM).bool(view.rides).u16(count);
+            for &(man, woman) in pairs.iter().take(count.into()) {
+                writer.u16(man).u16(woman);
+            }
+            writer.position(position).u16(type_id).u8(stack);
+            writer.bool(podium_shown).bool(outfit_shown);
+            writer.direction(direction);
+        }
+    }
 }
 
 /// What a client chose, for itself or for something else.
@@ -75,7 +113,7 @@ pub enum Chosen {
         position: Position,
         type_id: u16,
         stack: u8,
-        direction: u8,
+        direction: Direction,
         shown: bool,
     },
 }
@@ -117,7 +155,7 @@ impl Chosen {
                     position,
                     type_id,
                     stack,
-                    direction: reader.u8()?,
+                    direction: crate::podium::direction(reader)?,
                     shown: reader.u8()? != 0,
                 }
             }
@@ -152,7 +190,7 @@ mod tests {
             rides: true,
             ..WardrobeView::default()
         };
-        wardrobe(&mut writer, &view);
+        wardrobe(&mut writer, &view, WardrobeUse::Own { any_mount: false });
         let expected = [
             &[0xC8, 128, 0, 1, 2, 3, 4, 3, 112, 1, 0, 0, 0, 0, 0, 0][..],
             &[1, 0, 128, 0, 1, 0, b'A', 3, 0],
@@ -161,6 +199,22 @@ mod tests {
         ]
         .concat();
         assert_eq!(writer.as_bytes()[1..], expected);
+
+        let podium = WardrobeUse::Podium {
+            pairs: &[(128, 136)],
+            position: Position::new(1000, 1001, 7),
+            type_id: 5,
+            stack: 1,
+            podium_shown: true,
+            outfit_shown: false,
+            direction: Direction::West,
+        };
+        let mut writer = Writer::default();
+        wardrobe(&mut writer, &view, podium);
+        let end = [
+            5, 1, 1, 0, 128, 0, 136, 0, 0xE8, 3, 0xE9, 3, 7, 5, 0, 1, 1, 0, 3,
+        ];
+        assert!(writer.as_bytes().ends_with(&end));
     }
 
     #[test]

@@ -50,6 +50,8 @@ pub struct World {
     pub proficiencies: kinetix_data::proficiency::Proficiencies,
     /// How players know it.
     pub name: Box<str>,
+    /// Whether players may only fight each other in a war of guilds.
+    pub is_peaceful: bool,
     pub(crate) map: BaseMap,
     pub(crate) types: ItemTypes,
     /// Tiles that changed since the map was loaded.

@@ -34,7 +34,7 @@ use tracing::{debug, info, warn};
 use tracing_subscriber::EnvFilter;
 
 use client::Services;
-use config::Config;
+use config::{Config, Pvp};
 use game::Command;
 use guests::Guests;
 
@@ -76,6 +76,7 @@ async fn main() -> Result<()> {
     let mut world = load_world(&config.data)?;
     world.rates = config.rates.check()?;
     world.name = name;
+    world.is_peaceful = config.world.pvp == Pvp::Optional;
     let monsters = read_spawns(config.data.monsters.as_deref())?;
     let npcs = read_spawns(config.data.npcs.as_deref())?;
     let listener = TcpListener::bind(config.network.listen)

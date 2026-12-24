@@ -187,6 +187,9 @@ impl World {
                 id,
                 race: boss.race,
             });
+            if boss.rank.stage(kills) >= crate::podium::PROWESS {
+                self.reward_prowess(id);
+            }
         }
         if tracked {
             self.tell_once(GameEvent::TrackedChanged { id });

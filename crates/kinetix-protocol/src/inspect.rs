@@ -40,6 +40,40 @@ impl Inspected {
     }
 }
 
+/// What a player wants about looking closely at another, by its number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Closeness {
+    /// Lets it look, asked or not.
+    Allow(u32),
+    /// Asks for its leave.
+    Ask(u32),
+    Revoke(u32),
+    Look(u32),
+    /// Whether everyone may look.
+    Everyone(bool),
+}
+
+impl Closeness {
+    pub(crate) fn read(reader: &mut Reader<'_>) -> Result<Self, WireError> {
+        Ok(match reader.u8()? {
+            1 | 3 => Self::Allow(reader.u32()?),
+            2 => Self::Ask(reader.u32()?),
+            4 => Self::Look(reader.u32()?),
+            5 => Self::Revoke(reader.u32()?),
+            6 => Self::Everyone(true),
+            7 => Self::Everyone(false),
+            _ => return Err(WireError::InvalidValue),
+        })
+    }
+}
+
+/// Who may look closely at whom. `state` adds 1 if that player asked for it,
+/// 2 if the viewer did, 4 if the viewer may and 8 if the other may.
+/// ASSUMED(15.40): 2 comes from Canary; no menu of the client uses it.
+pub fn inspection_state(writer: &mut Writer, player: u32, state: u8) {
+    writer.u8(0x77).u32(player).u8(state);
+}
+
 /// `about` has the name and the value of each property.
 pub fn inspection(
     writer: &mut Writer,

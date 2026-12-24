@@ -34,6 +34,7 @@ use crate::{
     legacy,
     market::{self, MarketState},
     progress::{self, Progress},
+    report::{self, Answer, Report},
 };
 
 /// Saves written in one go when many are waiting.
@@ -133,6 +134,11 @@ pub enum Request {
         vocations: Vec<u8>,
         most: u32,
         reply: oneshot::Sender<Result<Vec<Ranked>, sqlx::Error>>,
+    },
+    /// Keeps what a player tells the staff.
+    Report {
+        report: Box<Report>,
+        reply: oneshot::Sender<Result<Answer, sqlx::Error>>,
     },
 }
 
@@ -257,6 +263,17 @@ impl Storage {
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
+    /// Keeps what a player tells the staff.
+    pub fn report(
+        &self,
+        report: Report,
+    ) -> impl Future<Output = Result<Answer, LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let report = Box::new(report);
+        let _ = self.requests.send(Request::Report { report, reply });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
     pub fn save(&self, save: Save) {
         if self.requests.send(Request::Save(save)).is_err() {
             error!("a save was lost: the storage is closed");
@@ -339,6 +356,13 @@ impl Worker {
                     tokio::spawn(async move {
                         let ranked = chronicle::best(&pool, measure, &vocations, most).await;
                         let _ = reply.send(ranked);
+                    });
+                }
+                Request::Report { report, reply } => {
+                    let Database { game, website } = self.database.clone();
+                    tokio::spawn(async move {
+                        let answer = report::file(&game, &website, *report).await;
+                        let _ = reply.send(answer);
                     });
                 }
                 Request::Save(first) => {

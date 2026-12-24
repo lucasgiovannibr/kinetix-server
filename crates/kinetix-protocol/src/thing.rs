@@ -15,8 +15,7 @@ pub enum ItemExtra {
     Count(u8),
     Fluid(u8),
     Container,
-    /// A podium showing nothing.
-    EmptyPodium,
+    Podium(PodiumView),
     Tier(u8),
     /// Charges left, and whether it was never used.
     Charges(u32, bool),
@@ -24,6 +23,26 @@ pub enum ItemExtra {
     Duration(u32, bool),
     /// Item inside a decoration kit.
     DecorationKit(u16),
+}
+
+/// What a podium shows on the map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PodiumView {
+    /// With the mount, which may be alone. All zeros for nothing.
+    pub outfit: Outfit,
+    pub direction: Direction,
+    /// Whether the podium itself is shown.
+    pub shown: bool,
+}
+
+impl Default for PodiumView {
+    fn default() -> Self {
+        Self {
+            outfit: Outfit::default(),
+            direction: Direction::South,
+            shown: true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +102,8 @@ pub struct CreatureView<'a> {
     pub emblem: u8,
     /// Icon over the head of an NPC.
     pub bubble: u8,
+    /// Who may inspect whom, as in [`inspection_state`](crate::inspection_state).
+    pub inspection: u8,
     /// Whether the viewer cannot walk through it.
     pub blocks: bool,
 }
@@ -107,10 +128,10 @@ impl Writer {
                 self.u8(value)
             }
             ItemExtra::Container => self.u8(0),
-            ItemExtra::EmptyPodium => {
-                self.u16(0).u16(0).u16(0);
-                self.direction(Direction::South).bool(true)
-            }
+            ItemExtra::Podium(podium) => self
+                .outfit(podium.outfit)
+                .direction(podium.direction)
+                .bool(podium.shown),
             ItemExtra::Charges(left, unused) | ItemExtra::Duration(left, unused) => {
                 self.u32(left).bool(unused)
             }
@@ -150,7 +171,7 @@ impl Writer {
             self.u8(vocation);
         }
         // Speech bubble, colored mark and inspection state.
-        self.u8(creature.bubble).u8(NO_MARK).u8(0);
+        self.u8(creature.bubble).u8(NO_MARK).u8(creature.inspection);
         self.bool(creature.blocks)
     }
 
@@ -179,14 +200,19 @@ impl Writer {
         })
     }
 
-    pub(crate) fn outfit(&mut self, outfit: Outfit) -> &mut Self {
+    /// An outfit on foot.
+    pub(crate) fn figure(&mut self, outfit: Outfit) -> &mut Self {
         self.u16(outfit.look);
         if outfit.look == 0 {
             // Item shown instead of an outfit; none for the invisible.
-            self.u16(outfit.item);
+            self.u16(outfit.item)
         } else {
-            self.colors(outfit.colors).u8(outfit.addons);
+            self.colors(outfit.colors).u8(outfit.addons)
         }
+    }
+
+    pub(crate) fn outfit(&mut self, outfit: Outfit) -> &mut Self {
+        self.figure(outfit);
         self.u16(outfit.mount);
         if outfit.mount != 0 {
             self.colors(outfit.mount_colors);
@@ -228,6 +254,7 @@ mod tests {
             shield: 0,
             emblem: 0,
             bubble: 0,
+            inspection: 0,
             blocks: true,
         }
     }
@@ -285,7 +312,23 @@ mod tests {
         assert_eq!(item(ItemExtra::Nothing), [2, 1]);
         assert_eq!(item(ItemExtra::Count(5)), [2, 1, 5]);
         assert_eq!(item(ItemExtra::Container), [2, 1, 0]);
-        assert_eq!(item(ItemExtra::EmptyPodium), [2, 1, 0, 0, 0, 0, 0, 0, 2, 1]);
+        let empty = PodiumView::default();
+        let bytes = item(ItemExtra::Podium(empty));
+        assert_eq!(bytes, [2, 1, 0, 0, 0, 0, 0, 0, 2, 1]);
+        let ridden = PodiumView {
+            outfit: Outfit {
+                look: 128,
+                colors: [1, 2, 3, 4],
+                addons: 3,
+                mount: 9,
+                mount_colors: [5, 6, 7, 8],
+                item: 0,
+            },
+            direction: Direction::East,
+            shown: false,
+        };
+        let expected = [2, 1, 128, 0, 1, 2, 3, 4, 3, 9, 0, 5, 6, 7, 8, 1, 0];
+        assert_eq!(item(ItemExtra::Podium(ridden)), expected);
         assert_eq!(item(ItemExtra::Charges(3, true)), [2, 1, 3, 0, 0, 0, 1]);
         assert_eq!(item(ItemExtra::DecorationKit(9)), [2, 1, 9, 0]);
     }

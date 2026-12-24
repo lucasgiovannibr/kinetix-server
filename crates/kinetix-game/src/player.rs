@@ -101,6 +101,12 @@ pub struct Player {
     pub(crate) curiosity: crate::team::Curiosity,
     /// NPCs it talks to, the latest last.
     pub(crate) talks: Vec<CreatureId>,
+    /// Whether it faces what it could not walk to.
+    pub turns_when_blocked: bool,
+    /// Who may look at what it wears.
+    pub(crate) closeness: crate::closeness::Closeness,
+    /// Who may find it with a spell.
+    pub exiva: crate::ExivaRules,
     pub(crate) shop: Option<Shop>,
     /// Players attacked in the current fight without a reason.
     pub(crate) attacked: Vec<CreatureId>,

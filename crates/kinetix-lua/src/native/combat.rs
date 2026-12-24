@@ -100,6 +100,10 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             });
         }
     })?;
+    natives.change("may_find", |world, (who, target): (Who, Who)| {
+        world.may_find(who.0, target.0)
+    })?;
+    natives.ask("is_peaceful", |world, ()| world.is_peaceful)?;
     natives.ask("may_harm", |world, (who, target): (Who, Who)| {
         world.may_harm(who.0, target.0).is_ok()
     })?;

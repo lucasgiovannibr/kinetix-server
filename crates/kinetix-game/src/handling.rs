@@ -152,6 +152,9 @@ impl World {
         id: CreatureId,
         (spot, stack, type_id): (Spot, u8, u16),
     ) -> Result<(), Refusal> {
+        if crate::PodiumKind::of(type_id).is_some() {
+            return self.try_turn_podium(id, (spot, stack, type_id));
+        }
         let next = self.types.notes(type_id).map_or(0, |notes| notes.rotates);
         if next == 0 {
             return Err(Refusal::NotPossible);

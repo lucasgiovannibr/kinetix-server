@@ -247,6 +247,10 @@ impl World {
             if attacker_player.level < PROTECTION_LEVEL || victim_player.level < PROTECTION_LEVEL {
                 return Err(Refusal::CannotAttackPlayer);
             }
+            // ASSUMED(15.40): in optional PvP only a war lets players fight.
+            if self.is_peaceful && !self.are_at_war(one, other) {
+                return Err(Refusal::CannotAttackPlayer);
+            }
         } else if victim
             .player()
             .is_some_and(|player| player.rank >= crate::player::STAFF)

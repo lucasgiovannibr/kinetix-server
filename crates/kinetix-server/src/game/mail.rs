@@ -18,6 +18,8 @@ pub enum Sought {
     Heir(Bequest),
     /// A player wants it in the list of friends.
     Friend(CreatureId),
+    /// A player lets it find it with a spell.
+    Listed(CreatureId),
 }
 
 /// What was looked for and whom it found, if anyone has that name.
@@ -55,6 +57,7 @@ impl Game {
                 return self.bequeath(bequest, heir);
             }
             Sought::Friend(id) => return self.finish_seeking(id, result),
+            Sought::Listed(id) => return self.finish_listing(id, result),
         };
         match result {
             Ok(Some(found)) => self.deliver(posted, found.character),

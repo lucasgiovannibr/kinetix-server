@@ -176,6 +176,7 @@ impl ItemRef<'_> {
             packed: number(crate::house::PACKED)
                 .and_then(|inside| u16::try_from(inside).ok())
                 .unwrap_or(0),
+            stand: attributes.and_then(kinetix_core::Stand::read),
         }
     }
 }
@@ -189,6 +190,8 @@ pub struct Look {
     pub duration_ms: u32,
     /// What a decoration kit has inside; zero for anything else.
     pub packed: u16,
+    /// What a podium has on it.
+    pub stand: Option<kinetix_core::Stand>,
 }
 
 /// The containers of the world and the numbers of its items.

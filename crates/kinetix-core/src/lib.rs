@@ -13,6 +13,7 @@ mod item;
 mod market;
 mod outfit;
 mod position;
+mod stand;
 
 pub use attributes::{Attribute, Attributes};
 pub use data::Data;
@@ -24,3 +25,4 @@ pub use item::{ItemPlace, Spot, StoredItem};
 pub use market::{DealEnd, MarketChanges, MarketDeal, MarketOffer, OfferKey};
 pub use outfit::Outfit;
 pub use position::{GROUND_FLOOR, MAX_FLOOR, Position};
+pub use stand::Stand;

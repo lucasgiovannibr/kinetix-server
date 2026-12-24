@@ -25,6 +25,18 @@ pub struct Config {
 pub struct World {
     pub id: u32,
     pub name: String,
+    #[serde(default)]
+    pub pvp: Pvp,
+}
+
+/// How much players may fight each other.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pvp {
+    #[default]
+    Open,
+    /// Only in a war of guilds.
+    Optional,
 }
 
 #[derive(Debug, Deserialize)]

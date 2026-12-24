@@ -13,11 +13,11 @@ use kinetix_game::{
 };
 use kinetix_protocol::{
     self as protocol, Basics, Choice, Companion, CreatureView, ItemExtra, ItemView, MAX_THINGS,
-    WardrobeView, Writer,
+    PodiumView, WardrobeUse, WardrobeView, Writer,
 };
 
 use super::{
-    bestiary, forge, friends, handling, houses, inspect, is_kept, market, prey, proficiency,
+    bestiary, exiva, forge, friends, handling, houses, inspect, is_kept, market, prey, proficiency,
     session::{Known, Session},
     status, trade, wheel,
 };
@@ -100,7 +100,7 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     };
     let number = creature.number();
     session.write(|writer| {
-        protocol::enter_world(writer, number);
+        protocol::enter_world(writer, number, world.is_peaceful);
     });
     write_whole_map(session, world, id, creature.position(), true);
     for slot in 1..=slot::STORE_INBOX {
@@ -118,6 +118,9 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     houses::write_limits(session, world, id);
     inspect::write_blessings(session, world, id);
     friends::write_friends(session, world, id);
+    if world.is_peaceful {
+        exiva::write_options(session, world, id);
+    }
     handling::write_chosen(session, world, id);
     market::write_prices(session, world);
     bestiary::write_funds(session, world, id);
@@ -545,9 +548,11 @@ pub fn write_wardrobe(session: &mut Session, world: &World, id: CreatureId) {
             })
             .collect(),
         rides: world.is_riding(id),
+    };
+    let what_for = WardrobeUse::Own {
         any_mount: closet.any_mount,
     };
-    session.write(|writer| protocol::wardrobe(writer, &view));
+    session.write(|writer| protocol::wardrobe(writer, &view, what_for));
 }
 
 /// Describes a creature again, when its name, kind or emblem is another.
@@ -652,6 +657,7 @@ fn creature_view<'a>(
         emblem: world.emblem_seen(viewer, id) as u8,
         bubble: creature.npc().map_or(0, |npc| npc.kind.bubble),
         blocks: id != viewer,
+        inspection: world.closeness_state(viewer, id),
     }
 }
 
@@ -678,7 +684,14 @@ pub fn item_view(look: Look, types: &ItemTypes) -> ItemView {
             Extra::Count => ItemExtra::Count(small.max(1)),
             Extra::Fluid => ItemExtra::Fluid(small),
             Extra::Container => ItemExtra::Container,
-            Extra::Podium => ItemExtra::EmptyPodium,
+            Extra::Podium => {
+                let stand = look.stand.unwrap_or_default();
+                ItemExtra::Podium(PodiumView {
+                    outfit: stand.outfit,
+                    direction: stand.direction,
+                    shown: stand.shown,
+                })
+            }
             Extra::Tier => ItemExtra::Tier(look.tier),
             Extra::Charges => {
                 let whole = types.charges(look.type_id);

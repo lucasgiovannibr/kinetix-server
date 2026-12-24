@@ -166,13 +166,13 @@ impl World {
         self.runes.insert(type_id, needs);
     }
 
-    fn has_access(&self, id: CreatureId) -> bool {
+    pub(crate) fn has_access(&self, id: CreatureId) -> bool {
         let player = self.creature(id).and_then(Creature::player);
         player.is_some_and(|player| player.rank >= ACCESS)
     }
 
     /// Whether the client of a player shows a place.
-    fn has_in_view(&self, id: CreatureId, place: Position) -> bool {
+    pub(crate) fn has_in_view(&self, id: CreatureId, place: Position) -> bool {
         const SURFACE: u8 = 7;
         let Some(here) = self.creature(id).map(Creature::position) else {
             return false;
@@ -270,6 +270,7 @@ impl World {
             (None, true) => format!("{} {}", look.count, types.plural(type_id)),
             (None, false) => name_of(types, type_id),
         };
+        self.describe_podium(&mut text, &look);
         if kind.role == Role::Rune && !notes.spell.is_empty() {
             self.describe_rune(&mut text, type_id, &notes.spell, is_pile);
         }

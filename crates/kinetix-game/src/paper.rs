@@ -33,6 +33,30 @@ pub(crate) struct Draft {
 }
 
 impl World {
+    /// What a player wrote on an item another one sees, and who did.
+    #[must_use]
+    pub fn written_by_player(
+        &self,
+        id: CreatureId,
+        spot: Spot,
+        stack: u8,
+        type_id: u16,
+    ) -> Option<(Box<str>, Box<str>)> {
+        if let Spot::Tile(position) = spot
+            && !self.has_in_view(id, position)
+        {
+            return None;
+        }
+        // What came with the map was written by nobody.
+        let ItemRef::Own(item) = self.pointed_item(&self.point(id, spot, stack, type_id)?)? else {
+            return None;
+        };
+        let own = item.attributes()?;
+        let [text, writer] =
+            [Attributes::TEXT, Attributes::WRITTEN_BY].map(|name| own.text(name).unwrap_or(""));
+        (!text.is_empty() && !writer.is_empty()).then(|| (text.into(), writer.into()))
+    }
+
     /// Shows a player what is written on something it uses.
     pub(crate) fn read_item(
         &mut self,

@@ -407,6 +407,10 @@ function Game.createItem(id, count, position)
 	return #items == 1 and items[1] or items
 end
 
+function Game.getWorldType()
+	return native.is_peaceful() and WORLD_TYPE_NO_PVP or WORLD_TYPE_PVP
+end
+
 function Game.getPlayers()
 	return all(native.players())
 end

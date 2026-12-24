@@ -6,6 +6,7 @@
 mod character;
 mod chronicle;
 mod data;
+mod exiva;
 mod friends;
 mod guild;
 mod house;
@@ -15,6 +16,7 @@ mod login;
 mod market;
 mod proficiency;
 mod progress;
+mod report;
 mod storage;
 mod wheel;
 
@@ -26,6 +28,7 @@ use thiserror::Error;
 pub use character::Character;
 pub use chronicle::{Measure, Ranked, StoredChronicle, StoredFall, StoredVictim};
 pub use data::Changes;
+pub use exiva::StoredExiva;
 pub use friends::{StoredFriend, StoredFriends};
 pub use guild::Membership;
 pub use house::Estate;
@@ -34,6 +37,7 @@ pub use login::{LoginError, Pass};
 pub use market::MarketState;
 pub use proficiency::{StoredPerk, StoredWeapon, StoredWeapons};
 pub use progress::{Progress, Skill, StoredForging, StoredPrey};
+pub use report::{Answer, Report};
 pub use storage::{
     CharacterSave, Delivery, LoadError, Opened, Request, Save, Storage, StorageError,
 };
