@@ -1,0 +1,860 @@
+//! The clients in the world, and what each of them is told.
+
+use std::{
+    cell::{RefCell, RefMut},
+    collections::{HashMap, HashSet},
+};
+
+use kinetix_core::Position;
+use kinetix_game::{Channel, Creature, CreatureId, GameEvent, World};
+use kinetix_lua::Audience;
+use kinetix_protocol::{
+    self as protocol, Companion, Counted, Heard, MAX_THINGS, Message, Writer, container_closed,
+};
+
+use super::{
+    forge, friends, handling, houses, imbuing, inspect, profile, session::Session, status, trade,
+    view,
+};
+
+/// Farthest a tile can be from a player who sees it: 9 tiles, plus one for
+/// each of the 7 floors between them.
+const FARTHEST_VIEW: u16 = 9 + 7;
+
+/// The clients, shared by the game and the scripts it runs. They are borrowed
+/// only while messages are written, which runs no script.
+#[derive(Default)]
+pub struct Clients(RefCell<Sessions>);
+
+impl Clients {
+    pub fn get(&self) -> RefMut<'_, Sessions> {
+        self.0.borrow_mut()
+    }
+}
+
+impl Audience for Clients {
+    fn tell(&self, world: &World, events: Vec<GameEvent>) {
+        self.get().tell(world, events);
+    }
+}
+
+#[derive(Default)]
+pub struct Sessions {
+    /// Clients by the creature they control.
+    pub by_player: HashMap<CreatureId, Session>,
+    /// Number of the last thing said.
+    statements: u32,
+}
+
+impl Sessions {
+    pub fn message(&mut self, id: CreatureId, kind: Message, text: &str) {
+        if let Some(session) = self.by_player.get_mut(&id) {
+            session.write(|writer| protocol::message(writer, kind, text));
+        }
+    }
+
+    pub fn talk(
+        &mut self,
+        world: &World,
+        speaker: CreatureId,
+        listener: CreatureId,
+        heard: Heard,
+        text: &str,
+    ) {
+        let Some(creature) = world.creature(speaker) else {
+            return;
+        };
+        let level = creature.player().map_or(0, |player| player.level);
+        let level = u16::try_from(level).unwrap_or(u16::MAX);
+        // Zero would mean a message without a number.
+        self.statements = self.statements.checked_add(1).unwrap_or(1);
+        if let Some(session) = self.by_player.get_mut(&listener) {
+            session.write(|writer| {
+                protocol::talk(writer, self.statements, &creature.name, level, heard, text);
+            });
+        }
+    }
+
+    pub fn open_channel(&mut self, world: &World, id: CreatureId, channel: Channel) {
+        let Some(session) = self.by_player.get_mut(&id) else {
+            return;
+        };
+        if !session.channels.contains(&channel) {
+            session.channels.push(channel);
+        }
+        if matches!(channel, Channel::Own(_)) {
+            return friends::write_own_channel(session, world, id, channel);
+        }
+        let name = world.channel_name(id, channel);
+        session.write(|writer| protocol::channel_opened(writer, channel.number(), name));
+        if channel == Channel::Guild {
+            self.show_motto(world, id);
+        }
+    }
+
+    /// Takes a channel away from one player, or from all who are in it.
+    fn close_channel(&mut self, id: Option<CreatureId>, number: u16) {
+        let sessions = self.by_player.iter_mut();
+        let sessions = sessions.filter(|(other, _)| id.is_none_or(|id| id == **other));
+        for (_, session) in sessions {
+            if session.is_in(number) {
+                session.channels.retain(|it| it.number() != number);
+                session.write(|writer| protocol::channel_closed(writer, number));
+            }
+        }
+    }
+
+    /// The message of the guild, in its channel.
+    /// ASSUMED(15.40): shown as Canary does.
+    fn show_motto(&mut self, world: &World, id: CreatureId) {
+        let motto = world.guild_of(id).map_or("", |guild| &guild.motto);
+        let session = self.by_player.get_mut(&id);
+        let Some(session) = session.filter(|it| it.channels.contains(&Channel::Guild)) else {
+            return;
+        };
+        if !motto.is_empty() {
+            self.statements = self.statements.checked_add(1).unwrap_or(1);
+            let heard = Heard::Notice(Channel::Guild.number());
+            session.write(|writer| {
+                let speaker = "Message of the Day";
+                protocol::talk(writer, self.statements, speaker, 0, heard, motto);
+            });
+        }
+    }
+
+    /// Shows a player anew to all who see it, with its emblem of now.
+    fn show_again(&mut self, world: &World, id: CreatureId) {
+        let Some(position) = world.creature(id).map(Creature::position) else {
+            return;
+        };
+        self.tell_viewers(world, position, |session, world, viewer| {
+            view::write_again(session, world, viewer, id);
+        });
+    }
+
+    /// Shows something to `only` one player or to all who see either place.
+    fn show(
+        &mut self,
+        world: &World,
+        places: [Position; 2],
+        only: Option<CreatureId>,
+        write: impl Fn(&mut Writer),
+    ) {
+        for id in self.witnesses(world, places, only) {
+            if let Some(session) = self.by_player.get_mut(&id) {
+                session.write(&write);
+            }
+        }
+    }
+
+    fn witnesses(
+        &self,
+        world: &World,
+        [one, other]: [Position; 2],
+        only: Option<CreatureId>,
+    ) -> Vec<CreatureId> {
+        if let Some(only) = only {
+            return vec![only];
+        }
+        let mut witnesses: Vec<_> = self.viewers(world, one).collect();
+        if one != other {
+            for id in self.viewers(world, other) {
+                if !witnesses.contains(&id) {
+                    witnesses.push(id);
+                }
+            }
+        }
+        witnesses
+    }
+
+    /// Turns what happened in the world into messages for who can see it.
+    pub fn tell(&mut self, world: &World, events: Vec<GameEvent>) {
+        // What is shown whole, as it is now, needs none of its changes.
+        let whole_tiles: HashSet<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                GameEvent::GroundChanged {
+                    position, things, ..
+                } if *things > MAX_THINGS => Some(*position),
+                GameEvent::GroundReplaced { position } => Some(*position),
+                _ => None,
+            })
+            .collect();
+        let mut whole_windows: HashSet<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                GameEvent::WindowShown { id, window } => Some((*id, *window)),
+                _ => None,
+            })
+            .collect();
+        for position in whole_tiles.iter().copied() {
+            self.show_whole_tile(world, position);
+        }
+        for (id, window) in whole_windows.iter().copied() {
+            if let Some(session) = self.by_player.get_mut(&id) {
+                view::write_window(session, world, id, window);
+            }
+        }
+        // Lists that many changes ask for are written once.
+        let mut listed = HashSet::new();
+        let mut searched = HashSet::new();
+        for event in events {
+            match event {
+                GameEvent::GroundChanged {
+                    position, change, ..
+                } => {
+                    if !whole_tiles.contains(&position) {
+                        self.tell_viewers(world, position, |session, world, _| {
+                            view::write_tile_change(session, world, position, change);
+                        });
+                    }
+                }
+                GameEvent::ContainerChanged {
+                    container,
+                    change,
+                    overfull,
+                } => {
+                    let viewers = world
+                        .container(container)
+                        .map(|container| container.viewers().to_vec())
+                        .unwrap_or_default();
+                    for id in viewers {
+                        let Some(window) = world.window_showing(id, container) else {
+                            continue;
+                        };
+                        let Some(session) = self.by_player.get_mut(&id) else {
+                            continue;
+                        };
+                        if whole_windows.contains(&(id, window)) {
+                            continue;
+                        }
+                        if overfull {
+                            whole_windows.insert((id, window));
+                            view::write_window(session, world, id, window);
+                        } else {
+                            view::write_window_change(session, world, id, container, change);
+                        }
+                    }
+                }
+                GameEvent::WindowShown { .. } => {}
+                GameEvent::WindowClosed { id, window } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        session.write(|writer| container_closed(writer, window));
+                    }
+                }
+                GameEvent::WornChanged { id, slot } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        view::write_worn(session, world, id, slot);
+                        imbuing::write_worn(session, world, id);
+                    }
+                }
+                GameEvent::TradeShown { to, of } => {
+                    if let Some(session) = self.by_player.get_mut(&to) {
+                        trade::write_barter(session, world, to, of);
+                    }
+                }
+                GameEvent::TradeClosed { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        session.write(protocol::trade_closed);
+                    }
+                }
+                GameEvent::ForgeShown { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        forge::write_window(session, world, id);
+                    }
+                }
+                GameEvent::ForgeClosed { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        session.write(protocol::forge_closed);
+                    }
+                }
+                GameEvent::Forged { id, done } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        forge::write_result(session, &done);
+                    }
+                }
+                GameEvent::DustChanged { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        forge::write_parts(session, world, id);
+                    }
+                }
+                GameEvent::ImbuingShown { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        imbuing::write_window(session, world, id);
+                    }
+                }
+                GameEvent::ImbuingClosed { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        session.write(protocol::imbuing_closed);
+                    }
+                }
+                GameEvent::ImbuingAnswered { id, done, text } => {
+                    let outcome = match done {
+                        true => protocol::Outcome::Imbued,
+                        false => protocol::Outcome::NotImbued,
+                    };
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        session.write(|writer| protocol::outcome(writer, outcome, &text));
+                    }
+                }
+                GameEvent::ImbuementsWorn { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        imbuing::write_worn(session, world, id);
+                    }
+                }
+                GameEvent::LoadChanged { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        view::write_load(session, world, id);
+                    }
+                }
+                GameEvent::Refused { id, reason } => {
+                    self.message(id, Message::Failure, &reason.to_string())
+                }
+                GameEvent::Appeared { id, position } => {
+                    self.tell_viewers(world, position, |session, world, viewer| {
+                        if viewer != id {
+                            view::write_appearance(session, world, viewer, id);
+                        }
+                    });
+                }
+                GameEvent::Disappeared {
+                    position, index, ..
+                } => {
+                    self.tell_viewers(world, position, |session, _, _| {
+                        view::write_removal(session, position, index);
+                    });
+                    self.show_what_was_hidden(world, position);
+                }
+                GameEvent::Moved {
+                    id,
+                    from,
+                    index,
+                    to,
+                } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        view::write_own_move(session, world, id, from, index, to);
+                        if world.is_safe_zone(from) != world.is_safe_zone(to) {
+                            status::write_states(session, world, id);
+                        }
+                    }
+                    let viewers: Vec<_> = self
+                        .viewers(world, from)
+                        .chain(self.viewers(world, to))
+                        .filter(|&viewer| viewer != id)
+                        .collect();
+                    let mut told = Vec::with_capacity(viewers.len());
+                    for viewer in viewers {
+                        if !told.contains(&viewer)
+                            && let Some(session) = self.by_player.get_mut(&viewer)
+                        {
+                            told.push(viewer);
+                            view::write_move(session, world, viewer, id, from, index, to);
+                        }
+                    }
+                    self.show_what_was_hidden(world, from);
+                }
+                GameEvent::Turned { id } => {
+                    if let Some(position) = world.creature(id).map(Creature::position) {
+                        self.tell_viewers(world, position, |session, world, viewer| {
+                            view::write_turn(session, world, viewer, id);
+                        });
+                    }
+                }
+                GameEvent::Stopped { id, .. } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        view::write_stop(session, world, id);
+                    }
+                }
+                GameEvent::Effect {
+                    position,
+                    effect,
+                    only,
+                } => self.show(world, [position; 2], only, |writer| {
+                    protocol::effect(writer, position, effect);
+                }),
+                GameEvent::Missile { from, to, missile } => {
+                    self.show(world, [from, to], None, |writer| {
+                        protocol::missile(writer, from, to, missile);
+                    });
+                }
+                GameEvent::Sound {
+                    position,
+                    sound,
+                    only,
+                } => self.show(world, [position; 2], only, |writer| {
+                    protocol::sound(writer, position, sound);
+                }),
+                GameEvent::Told { id, kind, text } => {
+                    self.message(id, view::message_kind(kind), &text);
+                }
+                GameEvent::Said {
+                    id,
+                    position,
+                    text,
+                    only,
+                } => self.hear(world, id, position, Heard::Scene(position), &text, only),
+                GameEvent::Chanted { id, position, text } => {
+                    self.hear(world, id, position, Heard::Spell(position), &text, None);
+                }
+                GameEvent::Growled {
+                    id,
+                    position,
+                    text,
+                    yells,
+                } => {
+                    let heard = if yells {
+                        Heard::Roar(position)
+                    } else {
+                        Heard::Growl(position)
+                    };
+                    self.hear(world, id, position, heard, &text, None);
+                }
+                GameEvent::Spoke {
+                    id,
+                    position,
+                    text,
+                    yells,
+                } => {
+                    let heard = if yells {
+                        Heard::Yell(position)
+                    } else {
+                        Heard::Say(position)
+                    };
+                    self.hear(world, id, position, heard, &text, None);
+                }
+                GameEvent::Answered { id, to, text } => {
+                    if let Some(from) = world.creature(id).map(Creature::position) {
+                        self.talk(world, id, to, Heard::Npc(from), &text);
+                    }
+                }
+                GameEvent::TalksChanged { id } => {
+                    self.tell_self(world, id, trade::write_conversation);
+                }
+                GameEvent::ShopShown { id } => self.tell_self(world, id, trade::write_shop),
+                GameEvent::Marked {
+                    id,
+                    place,
+                    icon,
+                    text,
+                } => self.tell_self(world, id, |session, _, _| {
+                    session.write(|writer| protocol::map_mark(writer, place, icon, &text));
+                }),
+                GameEvent::ShopClosed { id } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        session.write(protocol::shop_closed);
+                    });
+                }
+                GameEvent::TimePassed => {
+                    for session in self.by_player.values_mut() {
+                        view::write_time(session, world);
+                    }
+                }
+                GameEvent::BankChanged { id } => self.tell_self(world, id, trade::write_money),
+                GameEvent::GuildBankChanged { guild } => {
+                    for id in world.guild_members(guild) {
+                        self.tell_self(world, id, trade::write_money);
+                    }
+                }
+                GameEvent::MottoChanged { guild } => {
+                    for id in world.guild_members(guild) {
+                        self.show_motto(world, id);
+                    }
+                }
+                GameEvent::EmblemsChanged { guild } => {
+                    for id in world.guild_members(guild) {
+                        self.show_again(world, id);
+                    }
+                }
+                GameEvent::ChannelOffered { id, channel } => self.open_channel(world, id, channel),
+                GameEvent::DepotReached { id, .. } => {
+                    self.tell_self(world, id, view::write_places);
+                }
+                GameEvent::HouseListShown { id, house, list } => {
+                    self.tell_self(world, id, |session, world, _| {
+                        houses::write_list(session, world, house, list);
+                    });
+                }
+                GameEvent::WardrobeOpened { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        view::write_wardrobe(session, world, id);
+                    }
+                }
+                GameEvent::HousesChanged => {
+                    for (&id, session) in &mut self.by_player {
+                        houses::write_limits(session, world, id);
+                    }
+                }
+                GameEvent::BeastLearned { id, race } => {
+                    self.tell_self(world, id, |session, world, id| {
+                        session.write(|writer| kinetix_protocol::beast_learned(writer, race));
+                        super::bestiary::write_funds(session, world, id);
+                    });
+                }
+                GameEvent::TrackedChanged { id } => {
+                    self.tell_self(world, id, super::bestiary::write_tracked);
+                }
+                GameEvent::BossLearned { id, race } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        session.write(|writer| kinetix_protocol::boss_learned(writer, race));
+                    })
+                }
+                GameEvent::PreysChanged { id } => {
+                    self.tell_self(world, id, super::prey::write_preys);
+                }
+                GameEvent::PreyTime { id, slot, seconds } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        session.write(|writer| kinetix_protocol::prey_time(writer, slot, seconds));
+                    });
+                }
+                GameEvent::CharmsChanged { id } => {
+                    self.tell_self(world, id, super::bestiary::write_charms);
+                }
+                GameEvent::MarketShown { id } => {
+                    self.tell_self(world, id, super::market::write_market);
+                }
+                GameEvent::MarketLeft { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        session.write(kinetix_protocol::market_left);
+                    }
+                }
+                // Shown whole, above.
+                GameEvent::GroundReplaced { .. } => {}
+                GameEvent::PageShown { id, page } => {
+                    self.tell_self(world, id, |session, world, _| {
+                        view::write_page(session, world, &page);
+                    });
+                }
+                GameEvent::Sent { id, message } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        session.write(|writer| protocol::raw(writer, &message));
+                    });
+                }
+                GameEvent::GatheringChanged { id } => {
+                    self.tell_self(world, id, handling::write_chosen);
+                }
+                GameEvent::Gathered { id, type_id, count } => {
+                    self.tell_self(world, id, |session, world, _| {
+                        handling::write_looted(session, world, type_id, count);
+                    });
+                }
+                GameEvent::DepotListed { id } => {
+                    if listed.insert(id) {
+                        self.tell_self(world, id, handling::write_depot_list);
+                    }
+                }
+                GameEvent::DepotSearched { id } => {
+                    if searched.insert(id) {
+                        self.tell_self(world, id, handling::write_findings);
+                    }
+                }
+                GameEvent::DepotSearchEnded { id } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        session.write(protocol::depot_search_closed);
+                    });
+                }
+                GameEvent::FriendShown { id, character } => {
+                    self.tell_self(world, id, |session, world, id| {
+                        friends::write_friend(session, world, id, character);
+                    });
+                }
+                GameEvent::FriendGroupsChanged { id } => {
+                    self.tell_self(world, id, friends::write_groups);
+                }
+                GameEvent::FriendMoved {
+                    id,
+                    character,
+                    is_here,
+                } => self.tell_self(world, id, |session, _, _| {
+                    session.write(|writer| protocol::friend_moved(writer, character, is_here));
+                }),
+                GameEvent::ChannelTaken { id, number } => self.close_channel(id, number),
+                GameEvent::ChannelNews { number, who, news } => {
+                    let sessions = self.by_player.values_mut();
+                    for session in sessions.filter(|it| it.is_in(number)) {
+                        session.write(|writer| {
+                            protocol::channel_news(writer, number, &who, news as u8);
+                        });
+                    }
+                }
+                GameEvent::StashShown { id } => self.tell_self(world, id, view::write_stash),
+                other => self.tell_status(world, other),
+            }
+        }
+    }
+
+    /// What happens to bodies: blows, healing, conditions.
+    fn tell_status(&mut self, world: &World, event: GameEvent) {
+        match event {
+            GameEvent::Struck(dealt) => {
+                self.tell_viewers(world, dealt.position, |session, _, viewer| {
+                    status::write_blow(session, viewer, &dealt);
+                });
+            }
+            GameEvent::Healed(dealt) => {
+                self.tell_viewers(world, dealt.position, |session, _, viewer| {
+                    status::write_healing(session, viewer, &dealt);
+                });
+            }
+            GameEvent::Learned {
+                who,
+                position,
+                experience,
+                color,
+            } => {
+                let points = if experience == 1 { "point" } else { "points" };
+                self.tell_viewers(world, position, |session, _, viewer| {
+                    let (kind, name) = if viewer == who.id {
+                        (Counted::Experience, "You")
+                    } else {
+                        (Counted::ExperienceOfOthers, &*who.name)
+                    };
+                    let text = format!("{name} gained {experience} experience {points}.");
+                    session.write(|writer| {
+                        let amounts = [(experience, color), (0, 0)];
+                        protocol::counted(writer, kind, position, amounts, &text);
+                    });
+                });
+            }
+            GameEvent::HealthChanged { id } => {
+                self.tell_about(world, id, |writer, creature| {
+                    let percent = creature.health_percent();
+                    protocol::creature_health(writer, creature.number(), percent);
+                });
+                self.tell_companions(world, id, |writer, creature| {
+                    let percent = creature.health_percent();
+                    protocol::creature_health(writer, creature.number(), percent);
+                });
+                self.tell_self(world, id, status::write_stats);
+            }
+            GameEvent::TitleChanged { id } => {
+                self.tell_self(world, id, profile::write_base);
+            }
+            GameEvent::BlessingsChanged { id } => {
+                self.tell_self(world, id, inspect::write_blessings);
+            }
+            GameEvent::StatsChanged { id } => {
+                self.tell_self(world, id, status::write_stats);
+                self.tell_companions(world, id, |writer, creature| {
+                    let mana = Companion::Mana(view::mana_percent(creature));
+                    protocol::companion(writer, creature.number(), mana);
+                });
+            }
+            GameEvent::ShieldChanged { id } => self.tell_shield(world, id),
+            GameEvent::Companion { id, of, is } => {
+                if let Some(session) = self.by_player.get_mut(&of) {
+                    if !is
+                        && session.channels.contains(&Channel::Party)
+                        && world.party_of(of).is_none()
+                    {
+                        session
+                            .channels
+                            .retain(|channel| *channel != Channel::Party);
+                        let number = Channel::Party.number();
+                        session.write(|writer| protocol::channel_closed(writer, number));
+                    }
+                    view::write_companion(session, world, of, id, |writer, creature| {
+                        view::list_companion(writer, creature, is);
+                    });
+                }
+            }
+            GameEvent::SkillsChanged { id } => {
+                self.tell_self(world, id, status::write_skills);
+                self.tell_self(world, id, status::write_stats);
+            }
+            GameEvent::SpeedChanged { id } => {
+                self.tell_about(world, id, |writer, creature| {
+                    let (base, pace) = (creature.speed, creature.pace());
+                    protocol::creature_speed(writer, creature.number(), base, pace);
+                });
+            }
+            GameEvent::OutfitChanged { id } => {
+                self.tell_about(world, id, |writer, creature| {
+                    protocol::creature_outfit(writer, creature.number(), creature.shown_outfit());
+                });
+            }
+            GameEvent::LightChanged { id } => {
+                self.tell_about(world, id, |writer, creature| {
+                    let (level, color) = creature.light();
+                    protocol::creature_light(writer, creature.number(), level, color);
+                });
+            }
+            GameEvent::IconsChanged { id } => {
+                self.tell_about(world, id, |writer, creature| {
+                    let icons = status::icons_of(creature);
+                    protocol::creature_icons(writer, creature.number(), &icons);
+                });
+            }
+            GameEvent::SkullChanged { id } => {
+                if let Some(creature) = world.creature(id) {
+                    let number = creature.number();
+                    self.tell_viewers(world, creature.position(), |session, world, viewer| {
+                        let skull = world.skull_seen(viewer, id) as u8;
+                        session.write(|writer| protocol::creature_skull(writer, number, skull));
+                    });
+                }
+                self.tell_self(world, id, status::write_unjustified);
+            }
+            GameEvent::Renewed { id } => {
+                if let Some(position) = world.creature(id).map(Creature::position) {
+                    self.tell_viewers(world, position, |session, world, viewer| {
+                        view::write_again(session, world, viewer, id);
+                    });
+                }
+            }
+            GameEvent::ConditionsChanged { id } => {
+                self.tell_self(world, id, |session, world, id| {
+                    status::write_states(session, world, id);
+                    status::write_stats(session, world, id);
+                });
+                self.tell_monk(world, id);
+            }
+            GameEvent::MonkChanged { id } => self.tell_monk(world, id),
+            GameEvent::TargetLost { id } => {
+                self.tell_self(world, id, |session, _, _| {
+                    session.write(protocol::target_lost)
+                });
+            }
+            GameEvent::SpellWaits { id, spell, time } => {
+                self.tell_self(world, id, |session, _, _| {
+                    session.write(|writer| protocol::spell_waits(writer, spell, time));
+                });
+            }
+            GameEvent::GroupWaits { id, group, time } => {
+                self.tell_self(world, id, |session, _, _| {
+                    session.write(|writer| protocol::group_waits(writer, group, time));
+                });
+            }
+            GameEvent::Died { id } => {
+                self.tell_self(world, id, |session, _, _| status::write_death(session));
+            }
+            _ => {}
+        }
+    }
+
+    /// Those in the same party, except who already sees it on the screen.
+    fn tell_companions(
+        &mut self,
+        world: &World,
+        id: CreatureId,
+        write: impl Fn(&mut Writer, &Creature),
+    ) {
+        for companion in world.companions(id) {
+            if let Some(session) = self.by_player.get_mut(&companion) {
+                view::write_companion(session, world, companion, id, &write);
+            }
+        }
+    }
+
+    fn tell_shield(&mut self, world: &World, id: CreatureId) {
+        let Some(creature) = world.creature(id) else {
+            return;
+        };
+        let mut viewers: Vec<_> = self.viewers(world, creature.position()).collect();
+        for companion in world.companions(id) {
+            if !viewers.contains(&companion) {
+                viewers.push(companion);
+            }
+        }
+        for viewer in viewers {
+            let Some(session) = self.by_player.get_mut(&viewer) else {
+                continue;
+            };
+            let shield = world.shield_seen(viewer, id) as u8;
+            let skull = world.skull_seen(viewer, id) as u8;
+            view::write_companion(session, world, viewer, id, |writer, creature| {
+                protocol::creature_shield(writer, creature.number(), shield);
+                protocol::creature_skull(writer, creature.number(), skull);
+            });
+        }
+    }
+
+    fn tell_monk(&mut self, world: &World, id: CreatureId) {
+        let player = world.creature(id).and_then(Creature::player);
+        if player.is_some_and(|player| view::is_monk(player.vocation)) {
+            self.tell_self(world, id, status::write_monk);
+        }
+    }
+
+    fn hear(
+        &mut self,
+        world: &World,
+        speaker: CreatureId,
+        position: Position,
+        heard: Heard,
+        text: &str,
+        only: Option<CreatureId>,
+    ) {
+        for listener in self.witnesses(world, [position; 2], only) {
+            self.talk(world, speaker, listener, heard, text);
+        }
+    }
+
+    /// Tells a player about itself.
+    fn tell_self(
+        &mut self,
+        world: &World,
+        id: CreatureId,
+        write: impl FnOnce(&mut Session, &World, CreatureId),
+    ) {
+        if let Some(session) = self.by_player.get_mut(&id) {
+            write(session, world, id);
+        }
+    }
+
+    /// Tells all who see a creature the same about it.
+    fn tell_about(
+        &mut self,
+        world: &World,
+        id: CreatureId,
+        write: impl Fn(&mut Writer, &Creature),
+    ) {
+        if let Some(creature) = world.creature(id) {
+            self.show(world, [creature.position(); 2], None, |writer| {
+                write(writer, creature);
+            });
+        }
+    }
+
+    /// When something leaves a crowded tile, the client does not know what
+    /// comes into view.
+    fn show_what_was_hidden(&mut self, world: &World, position: Position) {
+        if world.things_at(position) >= MAX_THINGS {
+            self.show_whole_tile(world, position);
+        }
+    }
+
+    fn show_whole_tile(&mut self, world: &World, position: Position) {
+        self.tell_viewers(world, position, |session, world, viewer| {
+            view::write_whole_tile(session, world, viewer, position);
+        });
+    }
+
+    fn tell_viewers(
+        &mut self,
+        world: &World,
+        position: Position,
+        mut write: impl FnMut(&mut Session, &World, CreatureId),
+    ) {
+        for viewer in self.viewers(world, position).collect::<Vec<_>>() {
+            if let Some(session) = self.by_player.get_mut(&viewer) {
+                write(session, world, viewer);
+            }
+        }
+    }
+
+    /// Creatures with a client whose screen includes `position`.
+    fn viewers<'a>(
+        &'a self,
+        world: &'a World,
+        position: Position,
+    ) -> impl Iterator<Item = CreatureId> + 'a {
+        world
+            .creatures_around(position, FARTHEST_VIEW, view::floors_seeing(position.z))
+            .filter(move |id| {
+                self.by_player.contains_key(id)
+                    && world
+                        .creature(*id)
+                        .is_some_and(|viewer| kinetix_protocol::sees(viewer.position(), position))
+            })
+    }
+}

@@ -1,0 +1,62 @@
+# Copy to config.toml and adjust. Paths are relative to this file.
+
+[world]
+# Each world is one server with a database of its own. The website lists the
+# worlds to the client with the same id and name.
+id = 1
+name = "Kinetix"
+
+[network]
+# Address clients connect to for the game.
+listen = "127.0.0.1:7172"
+# PKCS#1 PEM, 1024 bits. Keep it out of the repository.
+rsa_key = "key.pem"
+max_connections = 2000
+# Of the same address, so that a single one cannot take every place.
+max_per_address = 20
+
+[database]
+host = "127.0.0.1"
+port = 3306
+user = "kinetix"
+password = "change-me"
+# The database of this world. It must exist; the server creates the tables.
+name = "kinetix"
+# The database of the website, with accounts and sessions. It is only read.
+website = "website"
+
+[data]
+map = "data/world/world.otbm"
+# Item types: the appearances file of the 15.40 client.
+appearances = "data/items/appearances.dat"
+# Item rules the client file does not have, such as stairs.
+items = "data/items/items.xml"
+# Where monsters live, in the format of the map editors. Their kinds come from
+# the scripts.
+# monsters = "data/world/monsters.xml"
+# The same for NPCs.
+# npcs = "data/world/npcs.xml"
+# Names, rents and sizes of the houses of the map.
+# houses = "data/world/houses.xml"
+# The list of raids, next to the files it names.
+# raids = "data/raids/raids.xml"
+# The imbuements there are.
+# imbuements = "data/imbuements.xml"
+# Outfits, mounts and familiars, in as many files as wanted.
+# looks = ["data/outfits.xml", "data/mounts.xml", "data/familiars.xml"]
+
+[scripts]
+folder = "data"
+# The main folder of a Canary server, to also run the scripts it has. It is
+# only read. Scripts of the folder above come first where both do the same.
+# canary = "../canary"
+
+# How much faster than usual players grow; 1 is the usual.
+[rates]
+skill = 1.0
+magic = 1.0
+loot = 1.0
+# What each monster killed counts for in the bestiary.
+bestiary = 1
+# From each level on.
+experience = [{ level = 1, rate = 1.0 }]

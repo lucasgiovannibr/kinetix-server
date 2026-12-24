@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 8161b1c2dcb5fbe481badb90cb2eb9fdf1b5dfbaa277db5442df988790f8e490 # shrinks to actions = [Open(0, Tile(Position { x: 105, y: 101, z: 7 }), 0, 0), Move(2, Tile(Position { x: 102, y: 101, z: 7 }), 0, Tile(Position { x: 101, y: 101, z: 7 }), 1), Walk(1, 7), Move(0, Tile(Position { x: 104, y: 105, z: 7 }), 0, Tile(Position { x: 101, y: 101, z: 7 }), 1), Move(2, Tile(Position { x: 101, y: 101, z: 7 }), 0, Tile(Position { x: 101, y: 101, z: 7 }), 1), Move(0, Tile(Position { x: 104, y: 101, z: 7 }), 0, Tile(Position { x: 101, y: 101, z: 7 }), 1), Move(0, Tile(Position { x: 104, y: 101, z: 7 }), 0, Tile(Position { x: 101, y: 101, z: 7 }), 1), Move(2, Tile(Position { x: 105, y: 101, z: 7 }), 0, Tile(Position { x: 101, y: 101, z: 7 }), 1), Move(0, Tile(Position { x: 101, y: 101, z: 7 }), 0, Tile(Position { x: 101, y: 101, z: 7 }), 1), Open(2, Tile(Position { x: 102, y: 102, z: 7 }), 1, 0), Walk(2, 0), Open(0, Tile(Position { x: 101, y: 101, z: 7 }), 0, 0)]

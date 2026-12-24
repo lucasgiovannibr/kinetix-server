@@ -1,0 +1,24 @@
+[package]
+name = "kinetix-data"
+description = "Readers for the map and other static game files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hashbrown.workspace = true
+kinetix-core.workspace = true
+quick-xml.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+memory-stats.workspace = true
+proptest.workspace = true

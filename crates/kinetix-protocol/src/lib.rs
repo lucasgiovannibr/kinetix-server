@@ -1,0 +1,108 @@
+//! Wire format of the 15.40 client protocol: bytes in, typed messages out.
+//! No sockets and no game rules here.
+
+mod bestiary;
+mod bosstiary;
+mod chat;
+mod client;
+mod combat;
+mod effects;
+mod forge;
+mod frame;
+mod friends;
+mod handling;
+mod house;
+mod imbuing;
+mod inspect;
+mod items;
+mod login;
+mod map;
+mod market;
+mod prey;
+mod profile;
+mod rsa;
+mod server;
+mod thing;
+mod trade;
+mod wardrobe;
+mod wire;
+mod xtea;
+
+pub use bestiary::{
+    BeastView, BestiaryAction, CharmTarget, CharmView, LootView, RaceView, TrackedView,
+    beast_learned, bestiary_classes, bestiary_page, bestiary_races, charm_funds, charms,
+    tracked_beasts,
+};
+pub use bosstiary::{
+    BossPoints, BossView, BosstiaryAction, ChosenBoss, PlaceView, boss_learned, boss_places,
+    bosstiary, bosstiary_rules,
+};
+pub use chat::{
+    Heard, Message, channel_closed, channel_news, channel_opened, channels, message, motto_editor,
+    own_channel_opened, private_opened, talk,
+};
+pub use client::{ClientMessage, Speech, Stowed};
+pub use combat::{
+    Companion, Counted, Monk, companion, counted, creature_again, creature_health, creature_icons,
+    creature_outfit, creature_shield, creature_skull, creature_speed, dead, group_waits, monk,
+    resting, spell_waits, target_lost, unjustified,
+};
+pub use effects::{effect, missile, sound};
+pub use forge::{
+    ForgeEntry, ForgeGroup, ForgeItem, ForgeRequest, ForgeResult, ForgeView, TierPrice, forge,
+    forge_closed, forge_history, forge_prices, forge_result,
+};
+pub use frame::{
+    Cipher, FrameError, HEADER_LENGTH, MAX_PAYLOAD, Opener, Sealer, body_length, open_plain,
+    seal_plain,
+};
+pub use friends::{FriendRequest, FriendView, friend, friend_groups, friend_moved};
+pub use handling::{
+    Assigned, FoundView, Handling, assigned_containers, depot_list, depot_search_closed,
+    found_in_depot, looted,
+};
+pub use house::{
+    BestBid, HouseAction, HouseLimits, HouseResult, HouseStatus, HouseView, Plans, house_limits,
+    house_result, houses, list_editor,
+};
+pub use imbuing::{
+    ImbuementView, ImbuingRequest, ImbuingView, Outcome, WornImbuement, imbuing, imbuing_closed,
+    outcome, worn_imbuements,
+};
+pub use inspect::{BlessingsView, Inspected, blessings, blessings_dialog, inspection, type_names};
+pub use items::{
+    ContainerView, PageView, added_to_container, belongings, changed_in_container, container,
+    container_closed, empty_slot, item_added, item_changed, page, places_at_hand, raw,
+    removed_from_container, stash, whole_tile, worn_item,
+};
+pub use login::{Challenge, GameLogin, LoginError, SessionToken, login_refused};
+pub use map::{Area, MAX_THINGS, VIEW, sees, visible_floors};
+pub use market::{
+    MARKET_DETAILS, MarketAction, MarketDayView, MarketPage, OfferId, OfferState, OfferView, Ware,
+    market, market_details, market_left, market_offers, market_prices,
+};
+pub use prey::{
+    BonusView, PreyAction, PreyRequest, PreyState, Quarry, prey, prey_cards, prey_prices, prey_time,
+};
+pub use profile::{
+    AchievementView, AmountView, CLIENT_MAGIC, CLIENT_SKILLS, DefencePage, GeneralPage, LookView,
+    MasteryPage, MiscPage, NoProfile, OffencePage, ProfilePage, ProfileRequest, RankedView,
+    RankingRequest, RankingView, StorePage, TitleView, WornView, no_profile, no_ranking,
+    profile_achievements, profile_badges, profile_base, profile_belongings, profile_deaths,
+    profile_defence, profile_general, profile_inspection, profile_looks, profile_misc,
+    profile_offence, profile_store, profile_titles, profile_victims, ranking,
+};
+pub use rsa::{RsaError, RsaKey};
+pub use server::{
+    Basics, Skill, Skills, Stats, basic_data, creature_light, creature_moved, creature_turned,
+    enter_world, full_map, map_after_step, ping, ping_back, player_states, session_ended, skills,
+    snap_back, stats, tactics, thing_added, thing_removed, tibia_time, world_light,
+};
+pub use thing::{CreatureKind, CreatureView, IconView, ItemExtra, ItemView, Knowledge};
+pub use trade::{
+    Button, Offer, Resource, conversation, map_mark, resource, sellable, shop, shop_closed,
+    trade_closed, trade_offer,
+};
+pub use wardrobe::{Choice, Chosen, WardrobeView, wardrobe};
+pub use wire::{Reader, WireError, Writer};
+pub use xtea::XteaKey;

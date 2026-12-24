@@ -1,0 +1,13 @@
+//! Readers for the static files the server loads at startup.
+
+pub mod gear;
+pub mod houses;
+pub mod imbuements;
+pub mod items;
+pub mod map;
+pub mod notes;
+pub mod otbm;
+mod protobuf;
+pub mod raids;
+pub mod spawns;
+pub mod wardrobe;

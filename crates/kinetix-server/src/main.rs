@@ -1,0 +1,300 @@
+//! Kinetix server executable: configuration, startup and shutdown.
+
+mod client;
+mod config;
+mod game;
+mod guests;
+
+use std::{env, fs, fs::File, path::Path, path::PathBuf, sync::Arc, time::Duration, time::Instant};
+
+use anyhow::{Context, Result};
+use kinetix_data::{
+    houses, imbuements,
+    items::ItemTypes,
+    map::BaseMap,
+    raids::{self, Raid},
+    spawns::{self, Spawn},
+};
+use kinetix_db::{Address, Database, Estate, Opened, Storage, StorageError};
+use kinetix_game::{Store, World};
+use kinetix_lua::Folders;
+use kinetix_net::HandshakeConfig;
+use kinetix_protocol::RsaKey;
+use tokio::{
+    net::TcpListener,
+    signal,
+    sync::{Semaphore, mpsc},
+    time::timeout,
+};
+use tracing::{debug, info, warn};
+use tracing_subscriber::EnvFilter;
+
+use client::Services;
+use config::Config;
+use game::Command;
+use guests::Guests;
+
+const LOGIN_DEADLINE: Duration = Duration::from_secs(10);
+/// Commands waiting for the game thread. When full, connections wait.
+const COMMAND_QUEUE: usize = 4096;
+/// Time clients have to receive their last message on shutdown.
+const GOODBYE: Duration = Duration::from_secs(3);
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+
+    let path = env::args_os()
+        .nth(1)
+        .map_or_else(|| PathBuf::from("config.toml"), PathBuf::from);
+    let config = Config::load(&path)?;
+    let key = &config.network.rsa_key;
+    let pem =
+        fs::read_to_string(key).with_context(|| format!("could not read {}", key.display()))?;
+    let name = config.world.name.as_str().into();
+    let handshake = HandshakeConfig {
+        rsa: RsaKey::from_pem(&pem)?,
+        world_name: config.world.name,
+        deadline: LOGIN_DEADLINE,
+    };
+    let database = Database::open(Address {
+        host: &config.database.host,
+        port: config.database.port,
+        user: &config.database.user,
+        password: &config.database.password,
+        world: config.world.id,
+        name: &config.database.name,
+        website: &config.database.website,
+    })
+    .await
+    .with_context(|| format!("could not open the database {:?}", config.database))?;
+    let mut world = load_world(&config.data)?;
+    world.rates = config.rates.check()?;
+    world.name = name;
+    let monsters = read_spawns(config.data.monsters.as_deref())?;
+    let npcs = read_spawns(config.data.npcs.as_deref())?;
+    let listener = TcpListener::bind(config.network.listen)
+        .await
+        .with_context(|| format!("could not listen on {}", config.network.listen))?;
+
+    // Only now: from here on, another server on the same database has to stop.
+    let Opened {
+        storage,
+        data,
+        guilds,
+        wars,
+        estate,
+        market,
+        task: mut saving,
+    } = Storage::start(database.clone())
+        .await
+        .context("could not start saving")?;
+    world.number_items_from(storage.first_item());
+    world.data = Store::loaded(data);
+    world.load_guilds(guilds, wars);
+    open_houses(&mut world, estate);
+    info!("{} offers in the market", market.offers.len());
+    world.open_the_market(market.offers, market.deals);
+    let scripts = Folders {
+        kinetix: config.scripts.folder,
+        canary: config.scripts.canary,
+    };
+
+    let (commands, inbox) = mpsc::channel(COMMAND_QUEUE);
+    let game = game::start(world, storage, scripts, [monsters, npcs], inbox)
+        .await
+        .context("could not start the game")?;
+    let services = Arc::new(Services {
+        handshake,
+        database,
+        game: commands.clone(),
+        strangers: Semaphore::new(config.network.max_connections.div_ceil(4)),
+    });
+    let guests = Guests::new(config.network.max_per_address);
+    let slots = Arc::new(Semaphore::new(config.network.max_connections));
+    info!("listening on {}", listener.local_addr()?);
+
+    let mut saved = None;
+    tokio::select! {
+        () = serve(listener, services, Arc::clone(&slots), guests) => {}
+        result = shutdown_requested() => result?,
+        // It only ends by itself when it cannot go on, and playing without
+        // saving would be worse than stopping.
+        result = &mut saving => saved = Some(result),
+    }
+    info!("shutting down");
+    // An error means the game thread is already gone, which the join reports.
+    let _ = commands.send(Command::Shutdown).await;
+    let joined = tokio::task::spawn_blocking(move || game.join()).await?;
+    // With the game gone nothing else can be asked to be saved.
+    let saved = match saved {
+        Some(result) => result,
+        None => saving.await,
+    };
+    anyhow::ensure!(joined.is_ok(), "the game thread crashed");
+    // Every connection holds a slot until its last message is out.
+    let everyone = u32::try_from(config.network.max_connections)?;
+    if timeout(GOODBYE, slots.acquire_many(everyone))
+        .await
+        .is_err()
+    {
+        warn!("some clients did not disconnect in time");
+    }
+    let result: Result<(), StorageError> = saved.context("saving crashed")?;
+    result.context("could not save everything")?;
+    info!("everything is saved");
+    Ok(())
+}
+
+fn load_world(files: &config::Data) -> Result<World> {
+    let start = Instant::now();
+    let read =
+        |path: &Path| fs::read(path).with_context(|| format!("could not read {}", path.display()));
+    let invalid = |path: &Path| format!("invalid file {}", path.display());
+    let mut types = ItemTypes::from_appearances(&read(&files.appearances)?)
+        .with_context(|| invalid(&files.appearances))?;
+    types
+        .apply_xml(&read(&files.items)?)
+        .with_context(|| invalid(&files.items))?;
+    let file = File::open(&files.map)
+        .with_context(|| format!("could not open {}", files.map.display()))?;
+    let map = BaseMap::load(file, &types).with_context(|| invalid(&files.map))?;
+    info!(
+        "world loaded in {:.2?}: {} item types, {} tiles, {} MB",
+        start.elapsed(),
+        types.count(),
+        map.tile_count(),
+        map.heap_bytes() / (1024 * 1024)
+    );
+    if map.unknown_items > 0 {
+        warn!(
+            "{} map items left out: the client does not know them",
+            map.unknown_items
+        );
+    }
+    let mut world = World::new(map, types);
+    if let Some(path) = &files.houses {
+        let text = fs::read_to_string(path)
+            .with_context(|| format!("could not read {}", path.display()))?;
+        world.load_houses(houses::read(&text).with_context(|| invalid(path))?);
+    }
+    if let Some(path) = &files.raids {
+        world.load_raids(read_raids(path)?);
+    }
+    if let Some(path) = &files.imbuements {
+        let text = fs::read_to_string(path)
+            .with_context(|| format!("could not read {}", path.display()))?;
+        world.imbuements = imbuements::read(&text).with_context(|| invalid(path))?;
+    }
+    for path in &files.looks {
+        let text = fs::read_to_string(path)
+            .with_context(|| format!("could not read {}", path.display()))?;
+        world.wardrobe.read(&text).with_context(|| invalid(path))?;
+    }
+    Ok(world)
+}
+
+/// Gives the houses back what was in them and does what was due since the
+/// server last started.
+fn open_houses(world: &mut World, estate: Estate) {
+    let owned = estate.houses.iter();
+    let owned = owned.filter(|house| house.record.owner.is_some()).count();
+    let lost = world.furnish_houses(estate.houses, estate.debts);
+    if lost > 0 {
+        warn!("{lost} houses, or parts of the map in them, are not there any more");
+    }
+    world.set_epoch(game::unix_time());
+    world.settle_houses(estate.funds, &estate.leaders);
+    info!("{} houses, {owned} with an owner", world.houses().count());
+}
+
+/// A raid with a mistake is left out; the others come.
+fn read_raids(path: &Path) -> Result<Vec<Raid>> {
+    let read = |path: &Path| {
+        fs::read_to_string(path).with_context(|| format!("could not read {}", path.display()))
+    };
+    let list = raids::read_list(&read(path)?)
+        .with_context(|| format!("invalid file {}", path.display()))?;
+    let folder = path.parent().unwrap_or(Path::new(""));
+    let mut all = Vec::new();
+    for listed in list {
+        let steps = read(&folder.join(&listed.file))
+            .and_then(|text| raids::read_steps(&text).context("invalid file"));
+        match steps {
+            Ok(steps) => all.push(Raid {
+                name: listed.name,
+                every: listed.every,
+                rest: listed.rest,
+                repeats: listed.repeats,
+                steps,
+            }),
+            Err(error) => warn!("raid {:?} is left out: {error:#}", listed.name),
+        }
+    }
+    info!("{} raids", all.len());
+    Ok(all)
+}
+
+fn read_spawns(path: Option<&Path>) -> Result<Vec<Spawn>> {
+    let Some(path) = path else {
+        return Ok(Vec::new());
+    };
+    let text =
+        fs::read_to_string(path).with_context(|| format!("could not read {}", path.display()))?;
+    spawns::read(&text).with_context(|| format!("invalid file {}", path.display()))
+}
+
+async fn serve(
+    listener: TcpListener,
+    services: Arc<Services>,
+    slots: Arc<Semaphore>,
+    guests: Arc<Guests>,
+) {
+    loop {
+        let (stream, address) = match listener.accept().await {
+            Ok(accepted) => accepted,
+            Err(error) => {
+                // Usually out of sockets: wait instead of spinning.
+                warn!("could not accept a connection: {error}");
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+        };
+        let Ok(slot) = Arc::clone(&slots).try_acquire_owned() else {
+            debug!("{address} refused: too many connections");
+            continue;
+        };
+        let Some(place) = guests.welcome(address.ip()) else {
+            debug!("{address} refused: too many connections of the same address");
+            continue;
+        };
+        let services = Arc::clone(&services);
+        tokio::spawn(async move {
+            if let Err(error) = client::serve(stream, address, &services).await {
+                debug!("{address} disconnected: {error}");
+            }
+            drop((place, slot));
+        });
+    }
+}
+
+#[cfg(windows)]
+async fn shutdown_requested() -> Result<()> {
+    let mut console_break = signal::windows::ctrl_break()?;
+    tokio::select! {
+        result = signal::ctrl_c() => result?,
+        _ = console_break.recv() => {}
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+async fn shutdown_requested() -> Result<()> {
+    let mut terminate = signal::unix::signal(signal::unix::SignalKind::terminate())?;
+    tokio::select! {
+        result = signal::ctrl_c() => result?,
+        _ = terminate.recv() => {}
+    }
+    Ok(())
+}

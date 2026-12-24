@@ -1,0 +1,32 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+/config.toml
+/config.*.toml
+!/config.example.toml
+*.pem
+*.key
+
+# Runtime output
+/logs/
+*.log
+*.pdb
+
+# Internal working notes, kept off the public repository
+/interno/
+/CLAUDE.md
+/CLAUDE.local.md
+/AGENTS.md
+/.claude/
+
+# Editors and OS
+.idea/
+.vscode/
+.vs/
+Thumbs.db
+.DS_Store

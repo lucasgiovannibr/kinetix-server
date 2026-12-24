@@ -1,0 +1,548 @@
+//! Dying: what is lost, what is left behind and who gains from it.
+
+use std::sync::Arc;
+
+use kinetix_core::{Attribute, Attributes, Position};
+
+use crate::{
+    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Trigger, World, combat::effect,
+    growth::TIRED, inventory::slot, item::Place, monster::Drop, party::PartyId, pvp::Skull,
+    reward::Draw, vocation::Vocation,
+};
+
+const BACKPACK: u8 = 3;
+const NECKLACE: u8 = 2;
+const AMULET_OF_LOSS: u16 = 3057;
+const MALE_CORPSE: u16 = 4240;
+const FEMALE_CORPSE: u16 = 4247;
+/// Wounds older than this no longer count for a death.
+pub(crate) const MEMORY_MS: u64 = 5 * 60_000;
+/// Chance of losing the backpack, in a hundred, by number of blessings.
+const BACKPACK_LOSS: [u32; 8] = [100, 70, 45, 25, 10, 0, 0, 0];
+
+/// Where scripts write why there is more than usual in a corpse.
+const SUFFIX: &str = "lootmessage_suffix";
+
+/// A corpse whose contents are still to be told.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Harvest {
+    monster: CreatureId,
+    corpse: ItemHandle,
+    player: CreatureId,
+    /// Whoever is tired gets nothing.
+    earned: bool,
+}
+
+impl World {
+    /// A creature has no health left. It stays, for scripts to look at, until
+    /// [`bury`](Self::bury).
+    pub(crate) fn fall(&mut self, id: CreatureId, by: Option<CreatureId>) {
+        self.abandon_walk(id);
+        let now = self.now;
+        let Some(creature) = self.creatures.get_mut(id) else {
+            return;
+        };
+        creature.target = None;
+        creature.following = None;
+        creature.wounds.retain(|wound| wound.at + MEMORY_MS >= now);
+        let worst = creature
+            .wounds
+            .iter()
+            .max_by_key(|wound| wound.amount)
+            .map(|wound| wound.by);
+        let killer = by.map(|by| self.leader(by));
+        let worst = worst.map(|worst| self.leader(worst));
+        let is_player = self
+            .creature(id)
+            .is_some_and(|creature| creature.player().is_some());
+        if let Some(by) = by {
+            self.burst(by, id);
+        }
+        let corpse = if is_player {
+            self.lose_player(id, killer, worst)
+        } else {
+            self.reward(id, worst)
+        };
+        self.triggers.push_back(Trigger::Death {
+            id,
+            corpse,
+            killer: by,
+            worst,
+        });
+    }
+
+    /// Ends what is left of a creature that died. Whoever takes
+    /// [`Trigger::Death`] must call this once done with it.
+    pub fn bury(&mut self, id: CreatureId) {
+        let Some(creature) = self.creature(id).filter(|it| it.health() == 0) else {
+            return;
+        };
+        if creature.player().is_some() {
+            self.emit(GameEvent::Died { id });
+            self.fallen.push(id);
+        } else {
+            self.tell_harvest(id);
+            self.remove_creature(id);
+        }
+    }
+
+    /// Players who died and are ready to leave the world, with their life
+    /// given back. Whoever takes them must remove them.
+    pub fn take_fallen(&mut self) -> Vec<CreatureId> {
+        let fallen = std::mem::take(&mut self.fallen);
+        for &id in &fallen {
+            self.revive(id);
+        }
+        fallen
+    }
+
+    /// Where a player will be the next time it comes.
+    #[must_use]
+    pub fn return_place(&self, id: CreatureId) -> Option<Position> {
+        let creature = self.creature(id)?;
+        let returns_to = creature.player().and_then(|player| player.returns_to);
+        Some(returns_to.unwrap_or(creature.position))
+    }
+
+    /// What a monster gives: experience to all who hurt it and a corpse.
+    fn reward(&mut self, id: CreatureId, worst: Option<CreatureId>) -> Option<ItemHandle> {
+        let creature = self.creature(id)?;
+        let position = creature.position;
+        let kind = Arc::clone(&creature.monster()?.kind);
+        let summoned = creature.master.is_some();
+        let wounds = creature.wounds.clone();
+        if summoned {
+            self.show_effect(position, effect::POFF);
+            return None;
+        }
+        let all: u64 = wounds.iter().map(|wound| wound.amount).sum();
+        let mut shares: Vec<(CreatureId, u64)> = Vec::new();
+        for wound in wounds {
+            let who = self.leader(wound.by);
+            match shares.iter_mut().find(|(known, _)| *known == who) {
+                Some((_, amount)) => *amount += wound.amount,
+                None => shares.push((who, wound.amount)),
+            }
+        }
+        // ASSUMED(15.40): a kill counts for everyone who hurt it and for the
+        // parties that share experience with them.
+        let mut hunters: Vec<CreatureId> = Vec::new();
+        for &(who, _) in &shares {
+            let party = self.sharing_party(who);
+            let friends = party.map(|_| self.companions(who).collect::<Vec<_>>());
+            for hunter in friends.into_iter().flatten().chain([who]) {
+                if !hunters.contains(&hunter) {
+                    hunters.push(hunter);
+                }
+            }
+        }
+        for hunter in hunters {
+            self.count_kills(hunter, &kind, self.rates.bestiary);
+        }
+        let race = kind.beast.as_deref().map_or(0, |beast| beast.race);
+        let experience = kind.experience * self.forge_experience(id);
+        if let Some(worst) = worst {
+            self.share_dust(id, worst);
+        }
+        // What members of a party that shares earn is put together.
+        let mut parties: Vec<(PartyId, u64)> = Vec::new();
+        for (who, amount) in shares {
+            let part = u128::from(experience) * u128::from(amount) / u128::from(all.max(1));
+            let part = u64::try_from(part).unwrap_or(u64::MAX);
+            if part == 0 {
+                continue;
+            }
+            match self.sharing_party(who) {
+                Some(party) => match parties.iter_mut().find(|(known, _)| *known == party) {
+                    Some((_, amount)) => *amount += part,
+                    None => parties.push((party, part)),
+                },
+                None => self.learn(who, part, race),
+            }
+        }
+        for (party, amount) in parties {
+            self.split_experience(party, amount, experience, race);
+        }
+        let corpse = self.create_item(kind.corpse, 1)?;
+        let owner = worst.and_then(|worst| {
+            let player = self.creature(worst)?.player()?;
+            Some((worst, player.character, player.stamina_minutes))
+        });
+        let earned = owner.is_none_or(|(_, _, stamina)| stamina > TIRED);
+        if kind.reward_boss {
+            self.give_rewards(id, &kind);
+            return self.lay_body(position, corpse);
+        }
+        if earned && let Some(container) = self.item_of(corpse).and_then(crate::Item::contents) {
+            let gut = worst.map_or(0, |worst| {
+                self.charms_between(worst, id).strength(crate::Charm::Gut)
+            });
+            self.fill(container, &kind.loot, 0, Draw { gut, ..Draw::USUAL });
+            if let Some((type_id, count)) = self.slivers_of(id)
+                && let Some(slivers) = self.create_item(type_id, count)
+            {
+                let _ = self.put_inside(container, slivers);
+            }
+        }
+        let corpse = self.lay_body(position, corpse)?;
+        if let Some((player, character, _)) = owner {
+            self.claim(corpse, character);
+            self.harvests.push(Harvest {
+                monster: id,
+                corpse,
+                player,
+                earned,
+            });
+        }
+        Some(corpse)
+    }
+
+    /// Puts a body on the ground. What is returned finds it there even after
+    /// other scripts ran, which are what forgets where things moved to.
+    fn lay_body(&mut self, position: Position, corpse: ItemHandle) -> Option<ItemHandle> {
+        self.lay_down(position, corpse).ok()?;
+        let place = Place::Ground(position);
+        Some(ItemHandle { place, ..corpse })
+    }
+
+    /// Tells what a monster left, once scripts added what they had to.
+    fn tell_harvest(&mut self, id: CreatureId) {
+        let Some(index) = self.harvests.iter().position(|it| it.monster == id) else {
+            return;
+        };
+        let harvest = self.harvests.swap_remove(index);
+        let name = self.creature(id).and_then(Creature::monster);
+        let name = name.map(|monster| Arc::clone(&monster.kind.description));
+        let (Some(name), Some(corpse)) = (name, self.item_of(harvest.corpse)) else {
+            return;
+        };
+        let suffix = corpse.attributes().and_then(|own| own.text(SUFFIX));
+        let suffix = suffix.filter(|text| !text.is_empty());
+        let suffix = suffix.map(|text| format!(" ({text})")).unwrap_or_default();
+        let names = corpse.contents().map(|id| self.list_contents(id));
+        let names = names.unwrap_or_default();
+        let contents = match (harvest.earned, names.is_empty()) {
+            (false, _) => "nothing (due to low stamina)".to_owned(),
+            (_, true) => "nothing".to_owned(),
+            _ => names.join(", "),
+        };
+        let text = format!("Loot of {name}: {contents}{suffix}.");
+        for companion in self.companions(harvest.player).collect::<Vec<_>>() {
+            self.tell(companion, MessageKind::Loot, &text);
+        }
+        self.tell(harvest.player, MessageKind::Loot, &text);
+    }
+
+    /// Everything in a container, by name.
+    pub(crate) fn list_contents(&self, container: crate::ContainerId) -> Vec<String> {
+        // Piles of the same type are told as one.
+        let mut found: Vec<(u16, u32)> = Vec::new();
+        for container in self.items.tree(container) {
+            let container = self.items.containers.get(container);
+            for item in container.into_iter().flat_map(|it| &it.items) {
+                let kind = self.types.get(item.type_id);
+                let stackable = kind.is_some_and(|kind| kind.stackable());
+                let count = if stackable { item.count.max(1) } else { 1 };
+                match found.iter_mut().find(|(known, _)| *known == item.type_id) {
+                    Some((_, all)) => *all += u32::from(count),
+                    None => found.push((item.type_id, count.into())),
+                }
+            }
+        }
+        found
+            .into_iter()
+            .map(|(type_id, count)| self.describe_units(type_id, count))
+            .collect()
+    }
+
+    /// Whether a player still gets what monsters leave.
+    #[must_use]
+    pub fn earns_loot(&self, id: CreatureId) -> bool {
+        let player = self.creature(id).and_then(Creature::player);
+        player.is_some_and(|player| player.stamina_minutes > TIRED)
+    }
+
+    /// Draws each possible item.
+    pub(crate) fn fill(
+        &mut self,
+        container: crate::ContainerId,
+        loot: &[Drop],
+        depth: u8,
+        draw: Draw,
+    ) {
+        const DEEPEST: u8 = 4;
+        for drop in loot {
+            let kind = self.types.get(drop.type_id);
+            let stackable = kind.is_some_and(|kind| kind.stackable());
+            let is_gear = !stackable && self.types.gear(drop.type_id).is_some();
+            if !draw.allows(drop, is_gear) {
+                continue;
+            }
+            let is_product = self.types.notes(drop.type_id).is_some_and(|it| it.product);
+            let gut = if is_product { draw.gut } else { 0 };
+            let more = draw.factor * f64::from(10_000 + gut) / 10_000.0;
+            let chance = f64::from(drop.chance) * self.rates.loot * more;
+            // Never negative, and the conversion stops at the limits.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let chance = chance as u32;
+            if !self.chance.one_in(chance, Drop::ALWAYS) {
+                continue;
+            }
+            let mut left = if stackable {
+                self.chance
+                    .between(drop.count.0.max(1).into(), drop.count.1.max(1).into())
+            } else {
+                1
+            };
+            while left > 0 {
+                let units = left.min(crate::item::FULL_STACK.into());
+                left -= units;
+                let units = u16::try_from(units).unwrap_or(1);
+                let units = if stackable {
+                    units
+                } else {
+                    self.types.charges(drop.type_id).max(1)
+                };
+                let Some(item) = self.create_item(drop.type_id, units) else {
+                    break;
+                };
+                if drop.action_id != 0 {
+                    let action = Attribute::Number(drop.action_id.into());
+                    let _ = self.set_attribute(item, Attributes::ACTION_ID, Some(action));
+                }
+                if let Some(text) = &drop.text {
+                    let text = Attribute::Text(text.clone());
+                    let _ = self.set_attribute(item, Attributes::TEXT, Some(text));
+                }
+                let inside = self.item_of(item).and_then(crate::Item::contents);
+                if self.put_inside(container, item).is_err() {
+                    break;
+                }
+                if let Some(inside) = inside
+                    && depth < DEEPEST
+                {
+                    self.fill(inside, &drop.inside, depth + 1, draw);
+                }
+            }
+        }
+    }
+
+    /// "a sword" or "3 gold coins".
+    fn describe_units(&self, type_id: u16, count: u32) -> String {
+        if count > 1 {
+            return format!("{count} {}", self.types.plural(type_id));
+        }
+        match self.types.article(type_id) {
+            "" => self.types.name(type_id).to_owned(),
+            article => format!("{article} {}", self.types.name(type_id)),
+        }
+    }
+
+    /// Chance of losing the backpack, in a hundred, or nothing if a player
+    /// loses all it wears.
+    #[must_use]
+    pub fn backpack_loss(&self, id: CreatureId) -> Option<u8> {
+        let player = self.creature(id)?.player()?;
+        if player.skull >= Skull::Red {
+            return None;
+        }
+        if self.wears_amulet_of_loss(id) {
+            return Some(0);
+        }
+        let loss = BACKPACK_LOSS.get(usize::from(player.protections()));
+        u8::try_from(loss.copied().unwrap_or(0)).ok()
+    }
+
+    #[must_use]
+    pub fn wears_amulet_of_loss(&self, id: CreatureId) -> bool {
+        let worn = self.worn(id, NECKLACE);
+        worn.is_some_and(|look| look.type_id == AMULET_OF_LOSS)
+    }
+
+    /// Hundredths of a percent of everything learned that a death takes.
+    #[must_use]
+    pub fn death_loss(&self, id: CreatureId) -> u32 {
+        let Some(player) = self.creature(id).and_then(Creature::player) else {
+            return 0;
+        };
+        // Those who have not left the first levels lose nothing.
+        if player.level < 8 && player.vocation != 0 {
+            return 0;
+        }
+        let mut spared = f64::from(player.protections()) * 0.08;
+        let percent = if player.level >= 24 {
+            let next = crate::level_progress(player.level, player.experience);
+            let level = f64::from(player.level) + f64::from(next) / 10_000.0;
+            let lost = (level + 50.0) * 50.0 * (level * level - 5.0 * level + 8.0);
+            // Precise enough for a percentage.
+            #[allow(clippy::cast_precision_loss)]
+            let experience = player.experience.max(1) as f64;
+            lost / experience
+        } else {
+            if spared >= 0.40 {
+                spared = 0.50;
+            }
+            10.0
+        };
+        if Vocation::get(player.vocation).promoted {
+            spared += 0.30;
+        }
+        // At most a hundred percent.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let hundredths = (percent.min(100.0) * (1.0 - spared.min(1.0)) * 100.0).round() as u32;
+        hundredths
+    }
+
+    fn lose_player(
+        &mut self,
+        id: CreatureId,
+        killer: Option<CreatureId>,
+        worst: Option<CreatureId>,
+    ) -> Option<ItemHandle> {
+        let position = self.creature(id)?.position;
+        let in_arena = self.tile_flags(position) & crate::combat::zone::PVP != 0;
+        let by_player = |world: &Self, who: Option<CreatureId>| {
+            who.and_then(|who| world.creature(who))
+                .is_some_and(|creature| creature.player().is_some())
+        };
+        // In an arena nobody loses anything.
+        if in_arena && by_player(self, killer) {
+            return None;
+        }
+        let other = worst.filter(|_| worst != killer);
+        let by_a_player = by_player(self, killer);
+        for judged in [killer, other].into_iter().flatten() {
+            self.judge(judged, id);
+        }
+        self.note_fall(id, killer, worst);
+        if let Some(killer) = killer {
+            self.count_war_kill(self.leader(killer), id);
+        }
+        let player = self.creature(id)?.player()?;
+        let (before, blessings, skull) = (player.experience, player.protections(), player.skull);
+        let is_male = player.is_male;
+        let corpse = if is_male { MALE_CORPSE } else { FEMALE_CORPSE };
+        // On the ground first: what does not fit there must not take the
+        // belongings with it.
+        let corpse = self
+            .create_item(corpse, 1)
+            .and_then(|corpse| self.lay_body(position, corpse));
+        self.drop_belongings(id, corpse, blessings, skull);
+        let loss = self.death_loss(id);
+        let bless = killer.map(|killer| self.charms_between(id, killer));
+        let bless = bless.map_or(0, |charms| charms.strength(crate::Charm::Bless));
+        let loss = crate::combat::share(loss, 100 - (bless / 100).min(100));
+        self.tell(id, MessageKind::Event, "You are dead.");
+        self.unlearn(id, loss);
+        let after = self.creature(id)?.player()?.experience;
+        if after < before {
+            let text = format!("You lost {} experience.", before - after);
+            self.tell(id, MessageKind::Event, &text);
+        }
+        if let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) {
+            let [twist, common @ ..] = &mut player.blessings;
+            if by_a_player && skull < Skull::Red && *twist > 0 {
+                *twist -= 1;
+            } else {
+                for amount in common {
+                    *amount = amount.saturating_sub(1);
+                }
+            }
+            self.emit(GameEvent::BlessingsChanged { id });
+        }
+        let corpse = corpse?;
+        let name = self.named(id)?.name;
+        let mut text = format!("You recognize {name}.");
+        if let Some(killer) = killer.or(worst).and_then(|who| self.named(who)) {
+            text = format!(
+                "{text} {} was killed by {}.",
+                if is_male { "He" } else { "She" },
+                killer.described
+            );
+        }
+        let _ = self.set_attribute(corpse, "description", Some(Attribute::Text(text.into())));
+        Some(corpse)
+    }
+
+    /// Leaves in the corpse what a player does not manage to keep.
+    fn drop_belongings(
+        &mut self,
+        id: CreatureId,
+        corpse: Option<ItemHandle>,
+        blessings: u8,
+        skull: Skull,
+    ) {
+        let Some(container) = corpse
+            .and_then(|corpse| self.item_of(corpse))
+            .and_then(crate::Item::contents)
+        else {
+            return;
+        };
+        let marked = skull >= Skull::Red;
+        let amulet = self.worn_handle(id, NECKLACE).filter(|&item| {
+            self.item_of(item)
+                .is_some_and(|item| item.type_id == AMULET_OF_LOSS)
+        });
+        if let Some(amulet) = amulet
+            && !marked
+        {
+            let _ = self.remove_item(amulet, None);
+            return;
+        }
+        let risk = if marked {
+            100
+        } else {
+            BACKPACK_LOSS
+                .get(usize::from(blessings))
+                .copied()
+                .unwrap_or(0)
+        };
+        for worn in 1..slot::STORE_INBOX {
+            let Some(item) = self.worn_handle(id, worn) else {
+                continue;
+            };
+            let risk = if worn == BACKPACK || marked {
+                risk
+            } else {
+                risk / 10
+            };
+            if self.chance.percent(risk) {
+                // A corpse has room for all the slots, whatever its size.
+                self.transfer(
+                    Place::Body(id, worn),
+                    item.number,
+                    u16::MAX,
+                    Place::Inside(container),
+                );
+                self.traders.insert(id);
+            }
+        }
+        self.tell_once(GameEvent::LoadChanged { id });
+    }
+
+    /// Gives a dead player its life back, for the next time it comes.
+    fn revive(&mut self, id: CreatureId) {
+        let Some(creature) = self.creatures.get_mut(id).filter(|it| it.health() == 0) else {
+            return;
+        };
+        creature.conditions.clear();
+        creature.wounds.clear();
+        let black = creature
+            .player()
+            .is_some_and(|player| player.skull == Skull::Black);
+        let (health, mana) = if black { (40, 0) } else { (u32::MAX, u32::MAX) };
+        creature.gain_health(health);
+        if let Some(player) = creature.player_mut() {
+            player.mana = mana.min(player.max_mana);
+            player.locked = false;
+            player.attacked.clear();
+        }
+        let temple = self
+            .creature(id)
+            .and_then(Creature::player)
+            .and_then(|player| self.temple(player.town));
+        if let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) {
+            player.returns_to = temple;
+        }
+    }
+}

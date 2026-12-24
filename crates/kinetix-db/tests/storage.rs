@@ -1,0 +1,1052 @@
+//! Loads and saves on a real server, in databases created for the test and
+//! removed at the end:
+//! `KINETIX_TEST_DATABASE=mysql://user:password@host cargo test -p kinetix-db -- --ignored`
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+
+use std::{env, sync::Arc};
+
+use kinetix_core::{
+    Attribute, Attributes, Data, DealEnd, GuildChange, HouseOffer, HouseState, ItemPlace,
+    MarketChanges, MarketDeal, Position, StoredItem,
+};
+use kinetix_db::{
+    Character, CharacterSave, Database, Delivery, LoadError, LoginError, Measure, OpenError,
+    Opened, Pass, Save, Skill, Storage, StorageError, StoredFall, StoredPrey,
+};
+use sqlx::{AssertSqlSafe, MySqlPool, mysql::MySqlConnectOptions};
+
+const NOW: i64 = 1_800_000_000;
+const TOKEN: &str = "kinetix-automatic-test";
+const WORLD: u32 = 1;
+
+/// The tables of the website this crate reads, with the columns it uses.
+const WEBSITE: &str = "
+CREATE TABLE accounts (id INT AUTO_INCREMENT PRIMARY KEY, lastday INT UNSIGNED NOT NULL, type TINYINT UNSIGNED NOT NULL DEFAULT 1);
+CREATE TABLE account_sessions (id VARCHAR(191) PRIMARY KEY, account_id INT UNSIGNED, expires BIGINT UNSIGNED);
+CREATE TABLE account_bans (account_id INT PRIMARY KEY, reason VARCHAR(255), expires_at BIGINT);
+CREATE TABLE player_namelocks (player_id INT PRIMARY KEY);
+CREATE TABLE players (id INT PRIMARY KEY, account_id INT, name VARCHAR(255), deletion BIGINT DEFAULT 0,
+  sex INT DEFAULT 1, vocation INT DEFAULT 4, experience BIGINT UNSIGNED DEFAULT 4200, health INT DEFAULT 185,
+  mana INT DEFAULT 90, soul INT UNSIGNED DEFAULT 100, looktype INT DEFAULT 131, lookhead INT DEFAULT 1,
+  lookbody INT DEFAULT 2, looklegs INT DEFAULT 3, lookfeet INT DEFAULT 4, lookaddons INT DEFAULT 0,
+  posx INT DEFAULT 32369, posy INT DEFAULT 32241, posz INT DEFAULT 7, town_id INT DEFAULT 8,
+  stamina SMALLINT UNSIGNED DEFAULT 2520, offlinetraining_time SMALLINT UNSIGNED DEFAULT 43200,
+  maglevel INT DEFAULT 5, manaspent BIGINT UNSIGNED DEFAULT 0,
+  skill_fist INT UNSIGNED DEFAULT 10, skill_fist_tries BIGINT UNSIGNED DEFAULT 0,
+  skill_club INT UNSIGNED DEFAULT 10, skill_club_tries BIGINT UNSIGNED DEFAULT 0,
+  skill_sword INT UNSIGNED DEFAULT 80, skill_sword_tries BIGINT UNSIGNED DEFAULT 7,
+  skill_axe INT UNSIGNED DEFAULT 10, skill_axe_tries BIGINT UNSIGNED DEFAULT 0,
+  skill_dist INT UNSIGNED DEFAULT 10, skill_dist_tries BIGINT UNSIGNED DEFAULT 0,
+  skill_shielding INT UNSIGNED DEFAULT 10, skill_shielding_tries BIGINT UNSIGNED DEFAULT 0,
+  skill_fishing INT UNSIGNED DEFAULT 12, skill_fishing_tries BIGINT UNSIGNED DEFAULT 0,
+  balance BIGINT UNSIGNED DEFAULT 7, lastlogin BIGINT UNSIGNED DEFAULT 1700000000, lastlogout BIGINT UNSIGNED DEFAULT 1700000100,
+  skull TINYINT DEFAULT 4, skulltime BIGINT DEFAULT 1900000000,
+  blessings1 TINYINT DEFAULT 1, blessings2 TINYINT DEFAULT 0, blessings3 TINYINT DEFAULT 2, blessings4 TINYINT DEFAULT 0,
+  blessings5 TINYINT DEFAULT 0, blessings6 TINYINT DEFAULT 0, blessings7 TINYINT DEFAULT 0, blessings8 TINYINT DEFAULT 1);
+ALTER TABLE players ADD COLUMN group_id INT NOT NULL DEFAULT 1, ADD COLUMN quickloot_fallback TINYINT(1) DEFAULT 1;
+CREATE TABLE player_deaths (player_id INT, time BIGINT UNSIGNED, level INT, killed_by VARCHAR(255), is_player TINYINT(1),
+  mostdamage_by VARCHAR(100), mostdamage_is_player TINYINT(1), unjustified TINYINT(1), mostdamage_unjustified TINYINT(1));
+INSERT INTO player_deaths VALUES (1, UNIX_TIMESTAMP() - 60, 40, 'a rat', 0, 'Beto', 1, 0, 1),
+  (1, 5, 8, 'a troll', 0, 'a troll', 0, 0, 0), (2, UNIX_TIMESTAMP() - 90, 50, 'Ana', 1, 'Ana', 1, 1, 1);
+CREATE TABLE account_viplist (account_id INT, player_id INT, description VARCHAR(128), icon TINYINT UNSIGNED, notify TINYINT(1));
+CREATE TABLE account_vipgroups (id INT, account_id INT, name VARCHAR(128), customizable TINYINT(1));
+CREATE TABLE account_vipgrouplist (account_id INT, player_id INT, vipgroup_id INT);
+INSERT INTO account_viplist VALUES (1, 2, 'owes me', 3, 1);
+CREATE TABLE player_kills (player_id INT, time BIGINT UNSIGNED, target INT, unavenged TINYINT DEFAULT 0);
+INSERT INTO player_kills (player_id, time, target) VALUES (1, 1799999000, 2), (1, 1799999000, 3);
+CREATE TABLE player_items (player_id INT, pid INT, sid INT, itemtype INT, count INT, attributes BLOB NOT NULL,
+  PRIMARY KEY (player_id, pid, sid));
+CREATE TABLE player_depotitems LIKE player_items;
+CREATE TABLE player_inboxitems LIKE player_items;
+CREATE TABLE player_rewards LIKE player_items;
+CREATE TABLE player_stash (player_id INT, item_id INT, item_count INT, PRIMARY KEY (player_id, item_id));
+INSERT INTO player_stash VALUES (1, 3031, 70000), (1, 236, 3);
+INSERT INTO player_depotitems VALUES (1, 4, 101, 2853, 1, ''), (1, 101, 102, 3031, 7, X'0F07'), (1, 0, 103, 3265, 1, '');
+INSERT INTO player_inboxitems VALUES (1, 0, 101, 3504, 1, '');
+CREATE TABLE player_storage (player_id INT, `key` INT UNSIGNED, value INT, PRIMARY KEY (player_id, `key`));
+CREATE TABLE global_storage (`key` VARCHAR(32), value TEXT);
+CREATE TABLE kv_store (key_name VARCHAR(191) PRIMARY KEY, timestamp BIGINT, value LONGBLOB);
+CREATE TABLE player_charms (player_id INT, max_charm_points SMALLINT, max_minor_charm_echoes SMALLINT,
+  charm_expansion BOOLEAN, charms BLOB, `tracker list` BLOB);
+ALTER TABLE players ADD COLUMN prey_wildcard BIGINT NOT NULL DEFAULT 7,
+  ADD COLUMN task_points BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN forge_dusts BIGINT NOT NULL DEFAULT 90, ADD COLUMN forge_dust_level BIGINT NOT NULL DEFAULT 121;
+CREATE TABLE player_prey (player_id INT, slot TINYINT(1), state TINYINT(1), raceid VARCHAR(250), `option` TINYINT(1),
+  bonus_type TINYINT(1), bonus_rarity TINYINT(1), bonus_percentage VARCHAR(250), bonus_time VARCHAR(250), free_reroll BIGINT, monster_list BLOB);
+INSERT INTO player_prey VALUES (1, 0, 2, '21', 1, 2, 9, '37', '3600', 1795943100000, NULL), (1, 2, 3, '0', 0, 4, 1, '5', '0', 0, X'15001600');
+CREATE TABLE player_bosstiary (player_id INT, bossIdSlotOne INT, bossIdSlotTwo INT, removeTimes INT, tracker BLOB);
+INSERT INTO player_bosstiary VALUES (1, 300, 0, 3, X'2C01');
+INSERT INTO player_charms VALUES (1, 900, 250, TRUE, X'150002000000000000', X'1500FF00');
+INSERT INTO player_storage VALUES (1, 61305021, 40), (1, 61305300, 7), (1, 30001, 2), (2, 30001, -1), (1, 10001001, 8585219), (1, 10002001, 5);
+INSERT INTO global_storage VALUES ('14110', '1795943100');
+INSERT INTO kv_store VALUES ('player.1.boss.cooldown', 0, X'109601'), ('player.10.boss.cooldown', 0, X'1001'),
+  ('raids.rats.done', 0, X'3001'), ('migrations.old', 0, X'3001');
+CREATE TABLE guilds (id INT PRIMARY KEY, name VARCHAR(255), creationdata INT, motd VARCHAR(255), balance BIGINT UNSIGNED);
+CREATE TABLE guild_ranks (id INT PRIMARY KEY, guild_id INT, name VARCHAR(255), level INT);
+CREATE TABLE guild_membership (player_id INT PRIMARY KEY, guild_id INT, rank_id INT, nick VARCHAR(15));
+CREATE TABLE guild_invites (player_id INT, guild_id INT);
+CREATE TABLE guild_wars (id INT PRIMARY KEY, guild1 INT, guild2 INT, status TINYINT UNSIGNED, started BIGINT, ended BIGINT,
+  frags_limit SMALLINT UNSIGNED);
+CREATE TABLE guildwar_kills (killer VARCHAR(50), target VARCHAR(50), killerguild INT, warid INT, time BIGINT);
+INSERT INTO guilds VALUES (1, 'Knights', 1700000000, 'Hail!', 900), (2, 'Mages', 1700000000, '', 0);
+INSERT INTO guild_ranks VALUES (1, 1, 'Boss', 3), (2, 1, 'Second', 2), (3, 1, 'Member', 1), (4, 2, 'Member', 1);
+INSERT INTO guild_membership VALUES (1, 1, 1, 'Chief'), (2, 2, 4, ''), (6, 1, 3, '');
+INSERT INTO guild_invites VALUES (5, 1);
+INSERT INTO guild_wars VALUES (1, 1, 2, 1, 1700000000, 0, 2), (2, 2, 1, 4, 1600000000, 1600000100, 9);
+INSERT INTO guildwar_kills VALUES ('Ana', 'Beto', 1, 1, 1700000500), ('Beto', 'Ana', 2, 2, 1600000050);
+CREATE TABLE houses (id INT PRIMARY KEY, owner INT, paid INT UNSIGNED DEFAULT 0, warnings INT DEFAULT 0, guildid INT,
+  bidder INT DEFAULT 0, highest_bid BIGINT UNSIGNED DEFAULT 0, internal_bid BIGINT UNSIGNED DEFAULT 0,
+  bid_end_date INT DEFAULT 0, state SMALLINT UNSIGNED DEFAULT 0, transfer_status TINYINT(1) DEFAULT 0, bid_guild INT UNSIGNED DEFAULT 0);
+CREATE TABLE house_lists (house_id INT, listid INT, version BIGINT DEFAULT 0, list TEXT, PRIMARY KEY (house_id, listid));
+CREATE TABLE tile_store (house_id INT, data LONGBLOB);
+INSERT INTO houses (id, owner, paid, state) VALUES (1, 5, 1900000000, 2);
+INSERT INTO houses (id, owner, bidder, highest_bid, internal_bid, bid_end_date) VALUES (2, 0, 6, 50, 200, 1800009999);
+INSERT INTO houses (id, owner) VALUES (3, 99), (4, 0);
+INSERT INTO house_lists (house_id, listid, list) VALUES (1, 256, 'Beto'), (1, 257, 'Davi'), (1, 2, 'Ana'), (4, 256, 'x');
+-- A bag with 5 coins under a sword, and one coin in a house of nobody.
+INSERT INTO tile_store VALUES (1, X'0A0014000702000000C00C00260B1701000000D70B0F050000'), (4, X'0A0014000701000000D70B0F0500');
+CREATE TABLE market_offers (id INT AUTO_INCREMENT PRIMARY KEY, player_id INT, sale TINYINT(1), itemtype INT UNSIGNED,
+  amount SMALLINT UNSIGNED, created BIGINT UNSIGNED, anonymous TINYINT(1), price BIGINT UNSIGNED, tier TINYINT UNSIGNED);
+CREATE TABLE market_history (id INT AUTO_INCREMENT PRIMARY KEY, player_id INT, sale TINYINT(1), itemtype INT UNSIGNED,
+  amount SMALLINT UNSIGNED, price BIGINT UNSIGNED, expires_at BIGINT UNSIGNED, inserted BIGINT UNSIGNED,
+  state TINYINT(1) UNSIGNED, tier TINYINT UNSIGNED);
+INSERT INTO market_offers (player_id, sale, itemtype, amount, created, anonymous, price, tier) VALUES
+  (5, 1, 3031, 50, 1800000000, 0, 5, 0), (6, 0, 3264, 1, 1800000000, 1, 999999999999, 2), (99, 1, 3031, 1, 1800000000, 0, 1, 0);
+INSERT INTO market_history (player_id, sale, itemtype, amount, price, expires_at, inserted, state, tier) VALUES
+  (1, 1, 3031, 9, 4, 0, UNIX_TIMESTAMP() - 60, 3, 0), (6, 0, 3031, 9, 4, 0, UNIX_TIMESTAMP() - 60, 255, 0),
+  (1, 1, 3031, 9, 4, 0, 1000, 3, 0);
+CREATE TABLE player_spells (player_id INT, name VARCHAR(255));
+INSERT INTO player_spells VALUES (1, 'Light Healing'), (1, 'light healing');
+INSERT INTO accounts (id, lastday) VALUES (1, 1800086400), (2, 0);
+INSERT INTO players (id, account_id, name) VALUES (1, 1, 'Ana'), (2, 2, 'Beto'), (3, 1, 'Orphan'), (4, 1, 'Broken'),
+  (5, 1, 'Eva'), (6, 1, 'Davi');
+INSERT INTO player_items VALUES
+  (1, 3, 101, 2854, 1, X'240126000000802C00000080'), (1, 6, 102, 3264, 1, ''),
+  (1, 101, 103, 3031, 100, X'0F64'), (1, 101, 104, 2853, 1, ''), (1, 104, 105, 35283, 1755, X'16DB06'),
+  (5, 3, 101, 2854, 1, ''), (6, 3, 101, 2854, 1, ''), (6, 6, 102, 3264, 1, ''),
+  (2, 3, 101, 2854, 1, ''),
+  (3, 3, 101, 2854, 1, ''), (3, 150, 102, 3031, 5, X'0F05'),
+  (4, 3, 101, 2854, 1, X'C8');
+";
+
+struct Fixture {
+    game: MySqlPool,
+    website: MySqlPool,
+}
+
+impl Fixture {
+    async fn database(&self) -> Database {
+        Database::from_pools(WORLD, self.game.clone(), self.website.clone())
+            .await
+            .unwrap()
+    }
+
+    async fn count(&self, sql: &'static str) -> i64 {
+        sqlx::query_scalar(sql).fetch_one(&self.game).await.unwrap()
+    }
+}
+
+/// Creating tables is slow, so everything is tried on the same two databases,
+/// removed at the end even if something fails.
+#[tokio::test]
+#[ignore = "needs a real database"]
+async fn characters_are_kept_safe() {
+    let options: MySqlConnectOptions = env::var("KINETIX_TEST_DATABASE").unwrap().parse().unwrap();
+    let server = MySqlPool::connect_with(options.clone()).await.unwrap();
+    let names =
+        ["game", "website"].map(|kind| format!("kinetix_test_{kind}_{}", std::process::id()));
+    for name in &names {
+        let sql = format!("CREATE DATABASE {name}");
+        sqlx::query(AssertSqlSafe(sql))
+            .execute(&server)
+            .await
+            .unwrap();
+    }
+    let fixture = Arc::new(Fixture {
+        game: MySqlPool::connect_lazy_with(options.clone().database(&names[0])),
+        website: MySqlPool::connect_lazy_with(options.database(&names[1])),
+    });
+    let result = tokio::spawn(scenarios(Arc::clone(&fixture))).await;
+    for name in &names {
+        let sql = format!("DROP DATABASE {name}");
+        sqlx::query(AssertSqlSafe(sql))
+            .execute(&server)
+            .await
+            .unwrap();
+    }
+    result.unwrap();
+}
+
+async fn scenarios(fixture: Arc<Fixture>) {
+    sqlx::raw_sql(WEBSITE)
+        .execute(&fixture.website)
+        .await
+        .unwrap();
+    what_is_not_understood_stays_in_the_old_database(&fixture).await;
+    a_character_is_brought_over_once_and_then_saved(&fixture).await;
+    an_exchange_is_saved_whole_and_a_duplicate_is_refused(&fixture).await;
+    a_refused_save_does_not_harm_the_others_waiting(&fixture).await;
+    what_was_refused_is_written_once_when_it_can(&fixture).await;
+    what_scripts_keep_goes_with_the_items(&fixture).await;
+    only_the_right_session_opens_the_character(&fixture).await;
+    a_delivery_waits_for_who_is_away(&fixture).await;
+    guilds_come_over_once_and_change_with_who_changes_them(&fixture).await;
+    houses_are_kept_along_with_who_lives_there(&fixture).await;
+    the_market_goes_along_with_who_deals(&fixture).await;
+    only_the_latest_server_of_the_right_world_writes(&fixture).await;
+}
+
+fn pass(character: u32) -> Pass {
+    Pass {
+        character,
+        account: if character == 2 { 2 } else { 1 },
+        name: String::new(),
+        premium_until: 0,
+        rank: 1,
+    }
+}
+
+fn save_of(character: &Character, leaving: bool) -> CharacterSave {
+    CharacterSave {
+        character: character.id,
+        progress: character.progress.clone(),
+        items: character.items.clone(),
+        data: Vec::new(),
+        leaving,
+    }
+}
+
+fn together(characters: Vec<CharacterSave>) -> Save {
+    Save {
+        characters,
+        ..Save::default()
+    }
+}
+
+fn find(items: &[StoredItem], type_id: u16) -> &StoredItem {
+    items.iter().find(|item| item.type_id == type_id).unwrap()
+}
+
+async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    let mut ana = storage.load(pass(1)).await.unwrap();
+    assert_eq!(
+        (ana.name.as_str(), ana.progress.experience, ana.progress.sex),
+        ("Ana", 4200, 1)
+    );
+    assert_eq!(
+        (ana.progress.magic.level, ana.progress.skills[2]),
+        (
+            5,
+            Skill {
+                level: 80,
+                tries: 7
+            }
+        )
+    );
+    assert_eq!(
+        (ana.last_login, ana.last_logout),
+        (1_700_000_000, 1_700_000_100)
+    );
+    assert_eq!(ana.progress.blessings, [1, 0, 2, 0, 0, 0, 0, 1]);
+    assert_eq!(ana.progress.skull, Some((4, 1_900_000_000)));
+    assert_eq!(ana.progress.kills, [1_799_999_000; 2]);
+    assert_eq!(ana.progress.outfits, [(131, 3)]);
+    assert_eq!(ana.progress.mounts, [1, 3]);
+    assert_eq!(ana.progress.position, Position::new(32369, 32241, 7));
+    assert_eq!(ana.items.len(), 9);
+    assert_eq!(ana.progress.stash, [(236, 3), (3031, 70000)]);
+    assert_eq!(ana.progress.hunts, [(21, 40, true), (300, 7, true)]);
+    let prey = &ana.progress.preys[0];
+    assert_eq!((prey.race, prey.bonus, prey.seconds), (21, (2, 9), 3600));
+    assert_eq!(
+        (prey.free_at, ana.progress.preys[2].choices.len()),
+        (1_795_943_100, 2)
+    );
+    assert_eq!((ana.progress.dust, ana.progress.dust_limit), (90, 140));
+    assert_eq!((ana.progress.prey_cards, ana.progress.all_preys), (7, true));
+    assert_eq!(
+        (ana.progress.bosses, ana.progress.boss_removals),
+        ([300, 0], 2)
+    );
+
+    assert_eq!(ana.progress.charms, [(0, 2, 21)]);
+    // Two tiers of a major charm gave the rest.
+    assert_eq!(
+        (ana.progress.charm_points, ana.progress.charm_echoes),
+        (900, 100)
+    );
+    let kept = |type_id, place| {
+        let mut items = ana.items.iter();
+        items.any(|item| item.type_id == type_id && item.place == ItemPlace::Kept(place))
+    };
+    assert!(kept(2853, 4) && kept(3265, 20) && kept(3504, ItemPlace::INBOX));
+    let backpack = find(&ana.items, 2854).clone();
+    assert_eq!(backpack.place, ItemPlace::Body(3));
+    assert_eq!(
+        backpack.attributes.as_ref().unwrap().number("open_window"),
+        Some(1)
+    );
+    let bag =
+        |item: &&StoredItem| item.place == ItemPlace::Inside(backpack.id) && item.type_id == 2853;
+    let bag = ana.items.iter().find(bag).unwrap().id;
+    assert_eq!(find(&ana.items, 35283).place, ItemPlace::Inside(bag));
+    assert_eq!(find(&ana.items, 35283).count, 1755);
+
+    let friend = &ana.progress.friends.list[0];
+    assert_eq!(
+        (friend.character, friend.description.as_str()),
+        (2, "owes me")
+    );
+    assert!(ana.progress.loot_to_backpack && !ana.progress.is_staff);
+    let chronicle = &ana.progress.chronicle;
+    assert_eq!(chronicle.falls.len(), 1, "the other one is old");
+    assert_eq!(chronicle.falls[0].by, "a rat and by Beto");
+    let victim = &chronicle.victims[0];
+    assert_eq!((victim.name.as_str(), victim.fair), ("Beto", false));
+
+    // Everything changes a little: moved, split, worn off, written, eaten.
+    ana.progress.position = Position::new(100, 200, 8);
+    ana.items.retain(|item| item.place != ItemPlace::Body(6));
+    let coins = ana
+        .items
+        .iter_mut()
+        .find(|item| item.type_id == 3031 && item.place == ItemPlace::Inside(backpack.id))
+        .unwrap();
+    coins.count = 60;
+    let mut letter = Attributes::default();
+    letter.set("text", Attribute::Text("Olá, \u{2764}".into()));
+    ana.items.insert(
+        0,
+        StoredItem {
+            id: storage.first_item(),
+            place: ItemPlace::Inside(backpack.id),
+            type_id: 3031,
+            count: 40,
+            attributes: Some(Box::new(letter)),
+        },
+    );
+    let order = |items: &[StoredItem]| -> Vec<_> {
+        let inside = items
+            .iter()
+            .filter(|item| item.place == ItemPlace::Inside(backpack.id));
+        inside.map(|item| (item.id, item.count)).collect()
+    };
+    let progress = &mut ana.progress;
+    progress.stash = vec![(236, 2), (3035, 9)];
+    progress.hunts = vec![(21, 41, true), (22, 1, false), (300, 7, false)];
+    progress.charms = vec![(4, 1, 22)];
+    progress.preys[1].choices = vec![9, 10];
+    progress.preys[2] = StoredPrey::default();
+    progress.bosses = [0, 300];
+    progress.experience = 98_800;
+    progress.virtue = 2;
+    progress.skills[4].tries = 33;
+    progress.blessings = [0, 1, 0, 0, 0, 0, 0, 0];
+    progress.skull = None;
+    progress.kills = vec![5, 5, 9];
+    progress.conditions = Some(serde_json::json!([{"kind": "Poison"}]));
+    progress.outfits = vec![(128, 3), (131, 0)];
+    progress.mounts = vec![1, 160];
+    progress.familiars = vec![991];
+    progress.friends.list[0].notify = false;
+    progress.friends.groups.push((4, "Rivals".into()));
+    progress.containers = vec![(30, 0, backpack.id)];
+    progress.scores = vec![(14, 70)];
+    progress.dust = 120;
+    progress.dust_limit = 140;
+    progress.forgings = [3_u16, 5]
+        .map(|tier| kinetix_db::StoredForging {
+            forged_at: 1_795_943_100 + u64::from(tier),
+            work: 1,
+            first_type: 3264,
+            second_type: 3265,
+            tier: 3,
+            worked: 1,
+            luck: 2,
+            cores: 5,
+            dust: 100,
+            gold: 300_000_000_000,
+            made: tier,
+        })
+        .to_vec();
+    progress.chronicle.falls.push(StoredFall {
+        at: 1_800_000_000,
+        level: 9,
+        by: "x".repeat(400),
+    });
+    progress.chronicle.victims.clear();
+    (progress.mount, progress.familiar) = (160, 991);
+    progress.mount_colors = [9, 8, 7, 6];
+    progress.any_mount = true;
+    progress.spell_waits = vec![(3, 1_800_000_500), (270, 1_800_000_900)];
+    storage.save(together(vec![save_of(&ana, true)]));
+    let again = storage.load(pass(1)).await.unwrap();
+    // Too long for its column: the beginning is kept.
+    ana.progress.chronicle.falls[1].by.truncate(255);
+    assert_eq!(again.progress, ana.progress);
+    for (measure, points) in [
+        (Measure::Experience, 98_800),
+        (Measure::Skill(3), 80),
+        (Measure::Score(14), 70),
+    ] {
+        let best = storage.rank(measure, Vec::new(), 5).await.unwrap();
+        assert_eq!((&*best[0].name, best[0].points), ("Ana", points));
+    }
+    let of_nobody = storage.rank(Measure::Experience, vec![9, 10], 5).await;
+    assert!(of_nobody.unwrap().is_empty());
+    assert_eq!(again.progress.position, ana.progress.position);
+    assert_eq!(order(&again.items), order(&ana.items));
+    assert_eq!(again.items.len(), ana.items.len());
+    for item in &ana.items {
+        assert!(again.items.contains(item));
+    }
+    let seen = "SELECT COUNT(*) FROM characters WHERE id = 1 AND last_login_at IS NOT NULL AND last_logout_at IS NOT NULL";
+    assert_eq!(fixture.count(seen).await, 1);
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+async fn an_exchange_is_saved_whole_and_a_duplicate_is_refused(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    let mut davi = storage.load(pass(6)).await.unwrap();
+    let mut beto = storage.load(pass(2)).await.unwrap();
+    let mut sword = find(&davi.items, 3264).clone();
+    davi.items.retain(|item| item.id != sword.id);
+    sword.place = ItemPlace::Body(6);
+    beto.items.push(sword.clone());
+    storage.save(together(vec![save_of(&davi, false), save_of(&beto, false)]));
+
+    // A defect somewhere else gives the same sword back to Davi as well.
+    let mut cheat = save_of(&davi, true);
+    cheat.items.push(sword.clone());
+    cheat.progress.position = Position::new(1, 1, 1);
+    storage.save(together(vec![cheat]));
+    assert!(matches!(
+        storage.load(pass(6)).await,
+        Err(LoadError::Unsaved)
+    ));
+    assert_eq!(
+        fixture
+            .count("SELECT COUNT(*) FROM items WHERE type_id = 3264 AND character_id IS NOT NULL")
+            .await,
+        1
+    );
+    // Nothing of a refused save is written.
+    assert_eq!(
+        fixture
+            .count("SELECT COUNT(*) FROM characters WHERE x = 1")
+            .await,
+        0
+    );
+
+    // Once a save works, the character is welcome again.
+    storage.save(together(vec![save_of(&davi, true)]));
+    assert_eq!(
+        storage.load(pass(6)).await.unwrap().items.len(),
+        davi.items.len()
+    );
+    storage.save(together(vec![save_of(&beto, true)]));
+    assert!(storage.load(pass(2)).await.unwrap().items.contains(&sword));
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+/// Somebody who is not in the world gets a parcel and gold in one go with
+/// whoever sent them.
+async fn a_delivery_waits_for_who_is_away(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    // Beto was never in this world, and is brought over with what he had.
+    let beto = storage.find("beto".into()).await.unwrap().unwrap();
+    assert_eq!((beto.character, beto.account, &*beto.name), (2, 2, "Beto"));
+    assert_eq!(storage.find("Nobody".into()).await.unwrap(), None);
+    let mut ana = storage.load(pass(1)).await.unwrap();
+    let is_kept = |item: &StoredItem| item.type_id == 3504;
+    let parcel = ana.items.iter().position(is_kept).unwrap();
+    let mut parcel = ana.items.remove(parcel);
+    parcel.place = ItemPlace::Kept(ItemPlace::INBOX);
+    let letter = StoredItem {
+        id: storage.first_item(),
+        place: ItemPlace::Inside(parcel.id),
+        type_id: 3505,
+        count: 1,
+        attributes: None,
+    };
+    let delivery = |items| Delivery {
+        character: 2,
+        gold: 50,
+        items,
+    };
+    storage.save(Save {
+        characters: vec![save_of(&ana, false)],
+        deliveries: vec![
+            delivery(vec![parcel.clone(), letter.clone()]),
+            delivery(vec![]),
+        ],
+        ..Save::default()
+    });
+    // The same item for two people is refused, whoever they are.
+    let stolen = ana.items[0].clone();
+    storage.save(Save {
+        characters: vec![save_of(&ana, false)],
+        deliveries: vec![delivery(vec![stolen.clone()])],
+        ..Save::default()
+    });
+    let owed = storage.load(pass(2)).await;
+    assert!(matches!(owed, Err(LoadError::Unsaved)));
+    // Who still has it keeps it, and the rest of what was held arrives.
+    storage.save(together(vec![save_of(&ana, false)]));
+    let beto = storage.load(pass(2)).await.unwrap();
+    assert!(beto.items.contains(&parcel) && beto.items.contains(&letter));
+    assert!(!beto.items.contains(&stolen));
+    assert_eq!(beto.progress.bank, 157);
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+async fn guilds_come_over_once_and_change_with_who_changes_them(fixture: &Fixture) {
+    let Opened {
+        storage,
+        task,
+        guilds,
+        wars,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    let knights = &guilds[0];
+    assert_eq!(
+        (guilds.len(), &*knights.name, knights.bank),
+        (2, "Knights", 900)
+    );
+    assert_eq!((&*knights.motto, knights.members), ("Hail!", 2));
+    let levels: Vec<_> = knights.ranks.iter().map(|rank| rank.level).collect();
+    assert_eq!(levels, [3, 2, 1]);
+    let war = wars[0];
+    assert_eq!((wars.len(), war.guilds, war.kills), (1, [1, 2], [1, 0]));
+    assert_eq!((war.kill_limit, war.ends_at), (2, 0));
+
+    let ana = storage.load(pass(1)).await.unwrap();
+    let membership = ana.guild.clone().unwrap();
+    assert_eq!((membership.seat.rank, &*membership.seat.nick), (1, "Chief"));
+    assert_eq!((&membership.guild, &membership.wars), (knights, &wars));
+
+    let mut save = save_of(&ana, false);
+    save.progress.bank += 100;
+    let change = |save, guilds| Save {
+        characters: vec![save],
+        guilds,
+        ..Save::default()
+    };
+    let bank = |gold| GuildChange::Bank { guild: 1, gold };
+    let motto = GuildChange::Motto {
+        guild: 1,
+        text: "Peace".into(),
+    };
+    let kill = GuildChange::Kill {
+        war: 1,
+        by: 1,
+        killer: "Ana".into(),
+        victim: "Beto".into(),
+        at: 1_800_000_000,
+    };
+    let over = GuildChange::WarOver {
+        war: 1,
+        at: 1_700_000_900,
+    };
+    // One that is refused changes nothing, and is written with the next.
+    let mut refused = save.clone();
+    refused.items.push(refused.items[0].clone());
+    storage.save(change(refused, vec![bank(850), kill]));
+    assert!(storage.load(pass(1)).await.is_err());
+    let read = "SELECT CAST(bank AS SIGNED) FROM guilds WHERE id = 1";
+    assert_eq!(fixture.count(read).await, 900);
+    storage.save(change(save, vec![bank(800), motto, over]));
+    let ana = storage.load(pass(1)).await.unwrap();
+    let membership = ana.guild.unwrap();
+    assert_eq!((membership.guild.bank, membership.wars), (800, Vec::new()));
+    assert_eq!(&*membership.guild.motto, "Peace");
+    let kills = "SELECT COUNT(*) FROM guild_war_kills WHERE war_id = 1";
+    assert_eq!(fixture.count(kills).await, 2);
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+async fn houses_are_kept_along_with_who_lives_there(fixture: &Fixture) {
+    // They came over with the first start; nobody had touched them.
+    let Opened {
+        storage,
+        task,
+        estate,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    let records: Vec<_> = estate.houses.iter().map(|house| &house.record).collect();
+    assert_eq!(records.len(), 4);
+    let eva = records[0].owner.clone().unwrap();
+    assert_eq!((eva.character, eva.account, &*eva.name), (5, 1, "Eva"));
+    assert_eq!(
+        (&*records[0].guests, &*records[0].subowners),
+        ("Beto", "Davi")
+    );
+    assert_eq!(records[0].doors, [(2, "Ana".into())]);
+    assert_eq!((records[0].paid_until, records[0].due), (1_900_000_000, 0));
+    let bid = records[1].offer.clone().unwrap();
+    assert_eq!((&*bid.by.name, bid.price, bid.limit), ("Davi", 50, 200));
+    assert_eq!((bid.accepted, records[1].due), (true, 1_800_009_999));
+    // Its owner does not exist, which the game deals with.
+    assert_eq!(&*records[2].owner.as_ref().unwrap().name, "");
+    assert_eq!((&records[3].owner, &*records[3].guests), (&None, ""));
+    assert_eq!(estate.funds[&5].bank, 7);
+    assert_eq!(&*estate.leaders[&1].name, "Ana");
+    assert!(estate.houses[3].items.is_empty());
+
+    // The bag, a coin inside it and the sword over it.
+    let mut house = estate.houses[0].clone();
+    let floor = ItemPlace::Tile(Position::new(10, 20, 7));
+    let shown: Vec<_> = house
+        .items
+        .iter()
+        .map(|it| (it.place, it.type_id))
+        .collect();
+    let bag = house.items.iter().find(|it| it.type_id == 2854).unwrap().id;
+    assert_eq!(shown.len(), 3);
+    assert_eq!(shown.iter().filter(|(place, _)| *place == floor).count(), 2);
+    assert!(shown.contains(&(ItemPlace::Inside(bag), 3031)));
+
+    // Eva takes the sword and leaves the backpack there.
+    let mut eva = save_of(&storage.load(pass(5)).await.unwrap(), false);
+    let sword = house
+        .items
+        .iter()
+        .position(|it| it.type_id == 3264)
+        .unwrap();
+    let mut sword = house.items.remove(sword);
+    let mut backpack = eva.items.remove(0);
+    let stolen = house.clone();
+    sword.place = ItemPlace::Body(6);
+    backpack.place = floor;
+    house.items.push(backpack);
+    eva.items.push(sword);
+    let group = |characters: Vec<CharacterSave>, houses: Vec<HouseState>| Save {
+        characters,
+        houses,
+        debts: vec![(7, 1_900_000_000)],
+        ..Save::default()
+    };
+    // Without the house, the sword would be in two places.
+    storage.save(group(vec![eva.clone()], Vec::new()));
+    assert!(matches!(
+        storage.load(pass(5)).await,
+        Err(LoadError::Unsaved)
+    ));
+    let bid = HouseOffer {
+        price: 80,
+        ..bid.clone()
+    };
+    let mut second = estate.houses[1].clone();
+    second.record.offer = Some(bid.clone());
+    house.record.doors = vec![(3, "Davi".into())];
+    storage.save(group(vec![eva], vec![stolen, house.clone(), second]));
+    let eva = storage.load(pass(5)).await.unwrap();
+    assert_eq!(eva.items.len(), 1);
+    assert_eq!(eva.items[0].type_id, 3264);
+    // Someone gone gets nothing, and stops nothing.
+    let gone = Delivery {
+        character: 99,
+        gold: 10,
+        items: Vec::new(),
+    };
+    let poorer = Delivery {
+        character: 5,
+        gold: -5,
+        ..Delivery::default()
+    };
+    storage.save(Save {
+        deliveries: vec![gone, poorer],
+        ..Save::default()
+    });
+    drop(storage);
+    task.await.unwrap().unwrap();
+
+    let Opened { task, estate, .. } = Storage::start(fixture.database().await).await.unwrap();
+    assert_eq!(estate.houses[0].record, house.record);
+    let kept = |items: &[StoredItem]| {
+        let mut items: Vec<_> = items.iter().map(|it| (it.id, it.place)).collect();
+        items.sort_unstable_by_key(|(id, _)| *id);
+        items
+    };
+    assert_eq!(kept(&estate.houses[0].items), kept(&house.items));
+    assert_eq!(estate.houses[1].record.offer, Some(bid));
+    assert_eq!(estate.debts, [(7, 1_900_000_000)]);
+    assert_eq!(estate.funds[&5].bank, 2);
+    task.await.unwrap().unwrap();
+}
+
+async fn the_market_goes_along_with_who_deals(fixture: &Fixture) {
+    let Opened {
+        storage,
+        task,
+        market,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    let mut offers = market.offers;
+    offers.sort_by_key(|offer| offer.key);
+    let shown = offers
+        .iter()
+        .map(|it| (it.key.number, &*it.by.name, it.price));
+    // Who does not exist offers nothing.
+    let expected = [(1, "Eva", 5), (2, "Davi", 999_999_999_999)];
+    assert_eq!(shown.collect::<Vec<_>>(), expected);
+    assert!(offers[0].sells && !offers[1].sells && offers[1].anonymous);
+    let ends: Vec<_> = market.deals.iter().map(|deal| deal.end).collect();
+    assert_eq!(ends, [DealEnd::Accepted, DealEnd::Taken]);
+
+    // Someone buys a part of one, and another ends.
+    let mut part = offers[0].clone();
+    part.amount = 20;
+    let deal = MarketDeal {
+        amount: 30,
+        ..market.deals[0].clone()
+    };
+    let changes = MarketChanges {
+        offers: vec![(part.key, Some(part.clone())), (offers[1].key, None)],
+        deals: vec![deal.clone()],
+    };
+    let paid = Delivery {
+        character: 5,
+        gold: 150,
+        items: Vec::new(),
+    };
+    storage.save(Save {
+        deliveries: vec![paid],
+        market: changes,
+        ..Save::default()
+    });
+    drop(storage);
+    task.await.unwrap().unwrap();
+    let Opened { task, market, .. } = Storage::start(fixture.database().await).await.unwrap();
+    assert_eq!(market.offers, [part]);
+    assert_eq!(market.deals.len(), 3);
+    assert_eq!(market.deals[2], deal);
+    task.await.unwrap().unwrap();
+}
+
+async fn what_is_not_understood_stays_in_the_old_database(fixture: &Fixture) {
+    let Opened {
+        storage,
+        task: _task,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    assert!(matches!(
+        storage.load(pass(3)).await,
+        Err(LoadError::Import(_))
+    ));
+    assert!(matches!(
+        storage.load(pass(4)).await,
+        Err(LoadError::Import(_))
+    ));
+    assert!(matches!(
+        storage.load(pass(9)).await,
+        Err(LoadError::Import(_))
+    ));
+    // Only the two who have to do with a house, and what is in it.
+    assert_eq!(fixture.count("SELECT COUNT(*) FROM characters").await, 2);
+    assert_eq!(fixture.count("SELECT COUNT(*) FROM items").await, 6);
+}
+
+async fn a_refused_save_does_not_harm_the_others_waiting(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    let mut eva = storage.load(pass(5)).await.unwrap();
+    let davi = storage.load(pass(6)).await.unwrap();
+    let stolen = find(&davi.items, 2854).clone();
+    // Three saves of Eva and a bad one of Davi, all waiting at once.
+    for x in 1..=3 {
+        eva.progress.position = Position::new(x, 5, 7);
+        storage.save(together(vec![save_of(&eva, x == 3)]));
+    }
+    let mut bad = save_of(&davi, false);
+    let copy = bad
+        .items
+        .iter_mut()
+        .find(|item| item.id == stolen.id)
+        .unwrap();
+    // Somebody else's item under a number the database already has.
+    copy.id = sqlx::query_scalar("SELECT MIN(id) FROM items WHERE character_id = 1")
+        .fetch_one(&fixture.game)
+        .await
+        .unwrap();
+    storage.save(together(vec![bad]));
+    assert_eq!(
+        storage.load(pass(5)).await.unwrap().progress.position,
+        eva.progress.position
+    );
+    assert!(matches!(
+        storage.load(pass(6)).await,
+        Err(LoadError::Unsaved)
+    ));
+    drop(storage);
+    // Whoever stops the server has to know.
+    assert!(matches!(task.await.unwrap(), Err(StorageError::Refused(1))));
+}
+
+async fn what_was_refused_is_written_once_when_it_can(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    let mut eva = storage.load(pass(5)).await.unwrap();
+    storage.save(together(vec![save_of(&eva, true)]));
+    let davi = storage.load(pass(6)).await.unwrap();
+    let mut bad = save_of(&davi, false);
+    let foreign: u64 = sqlx::query_scalar("SELECT MIN(id) FROM items WHERE character_id = 1")
+        .fetch_one(&fixture.game)
+        .await
+        .unwrap();
+    bad.items.last_mut().unwrap().id = foreign;
+    let gift = Delivery {
+        character: 5,
+        gold: 7,
+        items: Vec::new(),
+    };
+    storage.save(Save {
+        deliveries: vec![gift],
+        ..together(vec![bad])
+    });
+    // What Eva is owed is not in the database: she would play without it.
+    assert!(matches!(
+        storage.load(pass(5)).await,
+        Err(LoadError::Unsaved)
+    ));
+    // The state that comes later is good, and takes the gift along.
+    storage.save(together(vec![save_of(&davi, false)]));
+    storage.save(together(vec![save_of(&davi, true)]));
+    let known = eva.progress.bank;
+    eva = storage.load(pass(5)).await.unwrap();
+    assert_eq!(eva.progress.bank, known + 7);
+    // The website gave her the name of another, and moved her.
+    let renamed = Pass {
+        name: "Davi".into(),
+        account: 2,
+        ..pass(5)
+    };
+    storage.save(together(vec![save_of(&eva, true)]));
+    let eva = storage.load(renamed).await.unwrap();
+    assert_eq!((eva.name.as_str(), eva.account), ("Davi", 2));
+    let found = storage.find("Davi".into()).await.unwrap().unwrap();
+    assert_eq!((found.character, found.account), (5, 2));
+    // Everything as it was, for who comes next.
+    storage.save(together(vec![save_of(&eva, true)]));
+    for (id, name) in [(5, "Eva"), (6, "Davi")] {
+        let named = Pass {
+            name: name.into(),
+            ..pass(id)
+        };
+        let mut back = storage.load(named).await.unwrap();
+        if id == 5 {
+            back.progress.bank = known;
+        }
+        storage.save(together(vec![save_of(&back, true)]));
+    }
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+async fn what_scripts_keep_goes_with_the_items(fixture: &Fixture) {
+    let Opened {
+        storage,
+        data,
+        task,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    let world = [
+        ("raids.rats.done".to_owned(), Data::Flag(true)),
+        ("storage.14110".to_owned(), Data::Whole(1_795_943_100)),
+    ];
+    assert_eq!(data, world);
+    let mut ana = storage.load(pass(1)).await.unwrap();
+    let kept = [
+        ("boss.cooldown".to_owned(), Data::Whole(150)),
+        ("spell.light healing".to_owned(), Data::Whole(1)),
+        ("storage.30001".to_owned(), Data::Whole(2)),
+    ];
+    assert_eq!(ana.data, kept);
+
+    // A chest that was opened, but whose item cannot be saved.
+    let mut refused = save_of(&ana, false);
+    // The number of an item somebody else has.
+    refused.items[0].id = sqlx::query_scalar("SELECT MIN(id) FROM items WHERE character_id = 2")
+        .fetch_one(&fixture.game)
+        .await
+        .unwrap();
+    refused.data = vec![
+        ("boss.cooldown".into(), None),
+        ("Chest".into(), Some(Data::Whole(1))),
+        ("half".into(), Some(Data::Real(2.0))),
+    ];
+    storage.save(Save {
+        characters: vec![refused],
+        world: vec![("opened".into(), Some(Data::Text("\u{2764}".into())))],
+        ..Save::default()
+    });
+    assert!(storage.load(pass(1)).await.is_err());
+    let written = "SELECT COUNT(*) FROM character_data WHERE name = 'Chest'";
+    assert_eq!(fixture.count(written).await, 0);
+
+    // It goes with the next save, and newer values win.
+    let list = Data::List(vec![
+        Data::Flag(false),
+        Data::Map([("a".into(), Data::Whole(-1))].into()),
+    ]);
+    for (value, leaving) in [(Data::Whole(5), false), (list.clone(), true)] {
+        let mut good = save_of(&ana, leaving);
+        good.data = vec![("chest".into(), Some(value))];
+        storage.save(together(vec![good]));
+    }
+    ana.data = vec![
+        ("Chest".into(), Data::Whole(1)),
+        ("chest".into(), list),
+        ("half".into(), Data::Real(2.0)),
+        ("spell.light healing".into(), Data::Whole(1)),
+        ("storage.30001".into(), Data::Whole(2)),
+    ];
+    assert_eq!(storage.load(pass(1)).await.unwrap().data, ana.data);
+    drop(storage);
+    task.await.unwrap().unwrap();
+    let again = Storage::start(fixture.database().await).await.unwrap();
+    assert_eq!(again.data.len(), 3, "brought over only once");
+}
+
+async fn only_the_latest_server_of_the_right_world_writes(fixture: &Fixture) {
+    let Opened {
+        storage: old,
+        task: old_task,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    let mut ana = old.load(pass(1)).await.unwrap();
+    let Opened {
+        storage: new,
+        task: _task,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    assert!(new.first_item() > old.first_item());
+    ana.progress.position = Position::new(1, 1, 1);
+    old.save(together(vec![save_of(&ana, true)]));
+    assert!(matches!(
+        old_task.await.unwrap(),
+        Err(StorageError::Superseded)
+    ));
+    assert_ne!(
+        new.load(pass(1)).await.unwrap().progress.position,
+        ana.progress.position
+    );
+
+    let other = Database::from_pools(2, fixture.game.clone(), fixture.website.clone()).await;
+    assert!(matches!(
+        other,
+        Err(OpenError::AnotherWorld { owner: 1, asked: 2 })
+    ));
+}
+
+async fn only_the_right_session_opens_the_character(fixture: &Fixture) {
+    let database = fixture.database().await;
+    let run = async |sql: &'static str| {
+        sqlx::query(sql).execute(&fixture.website).await.unwrap();
+    };
+    sqlx::query("INSERT INTO account_sessions VALUES (SHA2(?, 256), 1, ?)")
+        .bind(TOKEN)
+        .bind(NOW)
+        .execute(&fixture.website)
+        .await
+        .unwrap();
+    let login = |token, name, now| database.authorize(token, name, now);
+
+    let fine = login(TOKEN, "Ana", NOW).await.unwrap();
+    assert_eq!((fine.character, fine.account), (1, 1));
+    assert_eq!(i64::from(fine.premium_until), NOW + 86_400);
+    let expired = login(TOKEN, "Ana", NOW + 1).await;
+    assert!(matches!(expired, Err(LoginError::InvalidSession)));
+    let invented = login("another token", "Ana", NOW).await;
+    assert!(matches!(invented, Err(LoginError::InvalidSession)));
+    let other = login(TOKEN, "Beto", NOW).await;
+    assert!(matches!(other, Err(LoginError::NoSuchCharacter)));
+    run("INSERT INTO player_namelocks VALUES (1)").await;
+    assert!(matches!(
+        login(TOKEN, "Ana", NOW).await,
+        Err(LoginError::NameLocked)
+    ));
+    run("INSERT INTO account_bans VALUES (1, 'testing', 0)").await;
+    let banned = login(TOKEN, "Ana", NOW).await;
+    assert!(matches!(banned, Err(LoginError::Banned { until: 0, .. })));
+}
+
+/// Brings every character of a real website database over, and reads it back.
+/// `KINETIX_TEST_COPY` names a copy of it on the test server, never the real one.
+#[tokio::test]
+#[ignore = "needs a copy of a real database"]
+async fn real_characters_come_over_whole() {
+    let Ok(copy) = env::var("KINETIX_TEST_COPY") else {
+        return;
+    };
+    let options: MySqlConnectOptions = env::var("KINETIX_TEST_DATABASE").unwrap().parse().unwrap();
+    let server = MySqlPool::connect_with(options.clone()).await.unwrap();
+    let game = format!("kinetix_test_real_{}", std::process::id());
+    let sql = format!("CREATE DATABASE {game}");
+    sqlx::query(AssertSqlSafe(sql))
+        .execute(&server)
+        .await
+        .unwrap();
+    let fixture = Fixture {
+        game: MySqlPool::connect_with(options.clone().database(&game))
+            .await
+            .unwrap(),
+        website: MySqlPool::connect_with(options.database(&copy))
+            .await
+            .unwrap(),
+    };
+    let everyone: Vec<(i64, i64, String, i64)> = sqlx::query_as(
+        "SELECT CAST(id AS SIGNED), CAST(account_id AS SIGNED), name, \
+         (SELECT COUNT(*) FROM player_items WHERE player_id = players.id) \
+         + (SELECT COUNT(*) FROM player_depotitems WHERE player_id = players.id) \
+         + (SELECT COUNT(*) FROM player_inboxitems WHERE player_id = players.id) \
+         + (SELECT COUNT(*) FROM player_rewards WHERE player_id = players.id) FROM players",
+    )
+    .fetch_all(&fixture.website)
+    .await
+    .unwrap();
+    assert!(!everyone.is_empty());
+    let Opened {
+        storage,
+        task: _task,
+        data,
+        estate,
+        market,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    println!("world: {} values", data.len());
+    let (offers, deals) = (market.offers.len(), market.deals.len());
+    println!("market: {offers} offers and {deals} deals");
+    let furniture: usize = estate.houses.iter().map(|house| house.items.len()).sum();
+    let owned = estate.houses.iter().filter(|it| it.record.owner.is_some());
+    println!(
+        "houses: {}, {} with an owner and {furniture} items",
+        estate.houses.len(),
+        owned.count()
+    );
+    for (id, account, name, items) in everyone {
+        let pass = Pass {
+            character: id.try_into().unwrap(),
+            account: account.try_into().unwrap(),
+            name,
+            premium_until: 0,
+            rank: 1,
+        };
+        let first = storage.load(pass.clone()).await.unwrap();
+        assert_eq!(i64::try_from(first.items.len()).unwrap(), items, "{id}");
+        storage.save(together(vec![CharacterSave {
+            character: first.id,
+            progress: first.progress.clone(),
+            items: first.items.clone(),
+            data: Vec::new(),
+            leaving: true,
+        }]));
+        let again = storage.load(pass).await.unwrap();
+        assert_eq!(again.progress, first.progress);
+        assert_eq!((&again.items, &again.data), (&first.items, &first.data));
+        println!("character {id}: {items} items, {} values", first.data.len());
+    }
+}

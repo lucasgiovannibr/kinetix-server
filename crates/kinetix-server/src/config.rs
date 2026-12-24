@@ -1,0 +1,208 @@
+use std::{fmt, fs, net::SocketAddr, path::Path, path::PathBuf};
+
+use anyhow::{Context, Result};
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub world: World,
+    pub network: Network,
+    pub database: Database,
+    pub data: Data,
+    pub scripts: Scripts,
+    #[serde(default)]
+    pub rates: Rates,
+}
+
+/// How clients tell this world from the others. The website must show the
+/// same values.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct World {
+    pub id: u32,
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Network {
+    pub listen: SocketAddr,
+    pub rsa_key: PathBuf,
+    pub max_connections: usize,
+    /// Of the same address.
+    #[serde(default = "most_per_address")]
+    pub max_per_address: usize,
+}
+
+/// Enough for a house full of players.
+const fn most_per_address() -> usize {
+    20
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Database {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub password: String,
+    /// Belongs to this world only; the server creates the tables.
+    pub name: String,
+    /// The database of the website, which is only read.
+    pub website: String,
+}
+
+/// Leaves the password out, so that printing the configuration is safe.
+impl fmt::Debug for Database {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}@{}:{}/{}", self.user, self.host, self.port, self.name)
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Data {
+    pub map: PathBuf,
+    /// Item types, from the client files.
+    pub appearances: PathBuf,
+    /// Item rules the client files do not have.
+    pub items: PathBuf,
+    /// Where monsters live. Without it, only scripts bring them.
+    pub monsters: Option<PathBuf>,
+    /// Where NPCs stay.
+    pub npcs: Option<PathBuf>,
+    /// Which houses there are. Without it, nobody owns any.
+    pub houses: Option<PathBuf>,
+    /// The list of raids. Without it, only scripts bring them.
+    pub raids: Option<PathBuf>,
+    /// The list of imbuements. Without it there are none.
+    pub imbuements: Option<PathBuf>,
+    /// Lists of outfits, mounts and familiars.
+    #[serde(default)]
+    pub looks: Vec<PathBuf>,
+}
+
+/// How much faster than usual players grow here.
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Rates {
+    /// From each level on.
+    pub experience: Vec<Stage>,
+    pub skill: f64,
+    pub magic: f64,
+    pub loot: f64,
+    /// What each monster killed counts for in the bestiary.
+    pub bestiary: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stage {
+    pub level: u32,
+    pub rate: f64,
+}
+
+impl Default for Rates {
+    fn default() -> Self {
+        Self {
+            experience: Vec::new(),
+            skill: 1.0,
+            magic: 1.0,
+            loot: 1.0,
+            bestiary: 1,
+        }
+    }
+}
+
+impl Rates {
+    /// The rates as the game uses them.
+    pub fn check(&self) -> Result<kinetix_game::Rates> {
+        let stages = self.experience.iter();
+        let mut experience: Vec<_> = stages.map(|stage| (stage.level, stage.rate)).collect();
+        experience.sort_by_key(|&(level, _)| level);
+        let all = experience.iter().map(|&(_, rate)| rate);
+        for rate in all.chain([self.skill, self.magic, self.loot]) {
+            anyhow::ensure!(
+                rate.is_finite() && rate >= 0.0,
+                "a rate cannot be {rate} in the configuration"
+            );
+        }
+        Ok(kinetix_game::Rates {
+            experience,
+            skill: self.skill,
+            magic: self.magic,
+            loot: self.loot,
+            bestiary: self.bestiary,
+        })
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scripts {
+    /// Scripts written for this server.
+    pub folder: PathBuf,
+    /// A folder of Canary whose scripts also run. It is only read.
+    pub canary: Option<PathBuf>,
+}
+
+impl Config {
+    pub fn load(path: &Path) -> Result<Self> {
+        let text = fs::read_to_string(path)
+            .with_context(|| format!("could not read {}", path.display()))?;
+        let mut config: Self = toml::from_str(&text)
+            .with_context(|| format!("invalid configuration in {}", path.display()))?;
+        config.start_paths_at(path.parent().unwrap_or(Path::new("")));
+        Ok(config)
+    }
+
+    /// Paths are relative to the configuration file, wherever the server is
+    /// started from.
+    fn start_paths_at(&mut self, folder: &Path) {
+        let paths = [
+            &mut self.network.rsa_key,
+            &mut self.data.map,
+            &mut self.data.appearances,
+            &mut self.data.items,
+            &mut self.scripts.folder,
+        ];
+        let optional = [
+            &mut self.scripts.canary,
+            &mut self.data.monsters,
+            &mut self.data.npcs,
+            &mut self.data.houses,
+            &mut self.data.raids,
+            &mut self.data.imbuements,
+        ];
+        for path in paths
+            .into_iter()
+            .chain(optional.into_iter().flatten())
+            .chain(&mut self.data.looks)
+        {
+            *path = folder.join(&*path);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_example_is_valid() {
+        let mut config: Config =
+            toml::from_str(include_str!("../../../config.example.toml")).unwrap();
+        assert_eq!(config.world.name, "Kinetix");
+        assert_eq!(config.scripts.canary, None);
+        let rates = config.rates.check().unwrap();
+        assert_eq!(rates.experience, [(1, 1.0)]);
+        config.rates.loot = f64::NAN;
+        assert!(config.rates.check().is_err());
+        assert!(!format!("{config:?}").contains(&config.database.password));
+        config.scripts.canary = Some("/elsewhere".into());
+        config.start_paths_at(Path::new("/server"));
+        assert_eq!(config.scripts.folder, Path::new("/server/data"));
+        assert_eq!(config.scripts.canary, Some("/elsewhere".into()));
+    }
+}

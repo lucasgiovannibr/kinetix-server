@@ -1,0 +1,24 @@
+[package]
+name = "kinetix-game"
+description = "World state and game rules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fastrand.workspace = true
+kinetix-core.workspace = true
+kinetix-data.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+slotmap.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

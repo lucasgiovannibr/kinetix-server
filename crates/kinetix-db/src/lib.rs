@@ -1,0 +1,122 @@
+//! The game's own database, and the little it reads from the website's.
+
+mod character;
+mod chronicle;
+mod data;
+mod friends;
+mod guild;
+mod house;
+mod item;
+mod legacy;
+mod login;
+mod market;
+mod progress;
+mod storage;
+
+use std::time::Duration;
+
+use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions};
+use thiserror::Error;
+
+pub use character::Character;
+pub use chronicle::{Measure, Ranked, StoredChronicle, StoredFall, StoredVictim};
+pub use data::Changes;
+pub use friends::{StoredFriend, StoredFriends};
+pub use guild::Membership;
+pub use house::Estate;
+pub use legacy::ImportError;
+pub use login::{LoginError, Pass};
+pub use market::MarketState;
+pub use progress::{Progress, Skill, StoredForging, StoredPrey};
+pub use storage::{
+    CharacterSave, Delivery, LoadError, Opened, Request, Save, Storage, StorageError,
+};
+
+/// Where the databases are and how to enter them.
+#[derive(Clone, Copy, Debug)]
+pub struct Address<'a> {
+    pub host: &'a str,
+    pub port: u16,
+    pub user: &'a str,
+    pub password: &'a str,
+    /// Id of the world, the same the website shows to the client.
+    pub world: u32,
+    /// The database of this world, shared with no other. Its tables are
+    /// created when missing.
+    pub name: &'a str,
+    /// The database of the website, only read.
+    pub website: &'a str,
+}
+
+#[derive(Debug, Error)]
+pub enum OpenError {
+    #[error(transparent)]
+    Connection(#[from] sqlx::Error),
+    #[error("could not update the tables: {0}")]
+    Migration(#[from] sqlx::migrate::MigrateError),
+    #[error("the database belongs to world {owner}, not to world {asked}")]
+    AnotherWorld { owner: u32, asked: u32 },
+}
+
+/// Both databases, ready for use.
+#[derive(Clone, Debug)]
+pub struct Database {
+    game: MySqlPool,
+    website: MySqlPool,
+}
+
+impl Database {
+    /// Connects to both and brings the tables of the game up to date.
+    ///
+    /// # Errors
+    /// Fails if a database cannot be reached or refuses the user.
+    pub async fn open(address: Address<'_>) -> Result<Self, OpenError> {
+        let options = MySqlConnectOptions::new()
+            .host(address.host)
+            .port(address.port)
+            .username(address.user)
+            .password(address.password);
+        let pool = |connections| {
+            MySqlPoolOptions::new()
+                .max_connections(connections)
+                .acquire_timeout(Duration::from_secs(5))
+        };
+        // Loads and saves go one after the other, and so do rankings: there
+        // is always a connection to spare.
+        let game = pool(3)
+            .connect_with(options.clone().database(address.name))
+            .await?;
+        let website = pool(8)
+            .connect_with(options.database(address.website))
+            .await?;
+        Self::from_pools(address.world, game, website).await
+    }
+
+    /// Uses connections opened elsewhere, as the tests do.
+    ///
+    /// # Errors
+    /// Fails if the tables cannot be brought up to date or belong to another
+    /// world.
+    pub async fn from_pools(
+        world: u32,
+        game: MySqlPool,
+        website: MySqlPool,
+    ) -> Result<Self, OpenError> {
+        sqlx::migrate!().run(&game).await?;
+        // Only the first server to open the database writes the row.
+        sqlx::query("INSERT IGNORE INTO world (id) VALUES (?)")
+            .bind(world)
+            .execute(&game)
+            .await?;
+        let owner: u32 = sqlx::query_scalar("SELECT id FROM world")
+            .fetch_one(&game)
+            .await?;
+        if owner != world {
+            return Err(OpenError::AnotherWorld {
+                owner,
+                asked: world,
+            });
+        }
+        Ok(Self { game, website })
+    }
+}
