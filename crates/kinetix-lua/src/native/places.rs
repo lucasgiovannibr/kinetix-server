@@ -69,6 +69,9 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             }
         },
     )?;
+    natives.ask("is_resting_area", |world, (x, y, z): (u16, u16, u8)| {
+        world.is_resting_area(position((x, y, z)))
+    })?;
     natives.ask("tile_flags", |world, (x, y, z): (u16, u16, u8)| {
         world.tile_flags(position((x, y, z)))
     })?;

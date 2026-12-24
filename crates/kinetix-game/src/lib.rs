@@ -7,6 +7,7 @@ mod agenda;
 mod area;
 mod barter;
 mod bestiary;
+mod boost;
 mod bosstiary;
 mod browse;
 mod chance;
@@ -55,10 +56,12 @@ mod presence;
 mod prey;
 mod proficiency;
 mod pvp;
+mod quarry;
 mod quirk;
 mod raid;
 mod refusal;
 mod region;
+mod rest;
 mod reward;
 mod search;
 mod shop;
@@ -82,6 +85,7 @@ mod world;
 
 pub use area::Area;
 pub use bestiary::{Beast, CharmOrder, Funds, Hunts, OwnCharm, Tally};
+pub use boost::{Boosts, Favor};
 pub use bosstiary::{
     BOOSTED_BOSS_BONUS, BOOSTED_BOSS_KILLS, Boosted, Boss, BossPlaces, BossRank, SECOND_PLACE,
     boss_bonus, points_for_bonus,
@@ -132,6 +136,7 @@ pub use proficiency::{
     MOST_SHAPED, Masteries, Mastery, Offer as PerkOffer, Shape, ShapeAct, ShapeOrder,
 };
 pub use pvp::{Skull, Tactics};
+pub use quarry::{Elite, Quarry, Talisman};
 pub use quirk::Icon;
 pub use raid::{RaidNews, RaidRefusal};
 pub use refusal::Refusal;

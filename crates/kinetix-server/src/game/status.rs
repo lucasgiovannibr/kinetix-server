@@ -8,7 +8,9 @@ use kinetix_game::{
     Ailment, Creature, CreatureId, Dealt, Player, Skull, Tactics, TierPower, Virtue, World,
     flat_bonus, level_progress,
 };
-use kinetix_protocol::{self as protocol, Counted, IconView, Monk, Skills, Stats, Writer};
+use kinetix_protocol::{
+    self as protocol, BoostView, Counted, IconView, Monk, Skills, Stats, Writer,
+};
 
 use super::session::Session;
 
@@ -19,6 +21,22 @@ fn small(value: u32) -> u16 {
 pub fn write_stats(session: &mut Session, world: &World, id: CreatureId) {
     if let Some(stats) = stats_of(world, id) {
         session.write(|writer| protocol::stats(writer, &stats));
+    }
+}
+
+/// The boosts of a player as the client shows them: with the rate of the world.
+pub fn boosts_of(player: &Player, rate: u16) -> BoostView {
+    let boosts = player.boosts();
+    let shown = |percent: u16| small(u32::from(percent) * u32::from(rate) / 100);
+    // One with time left and nothing in it is shown as waiting.
+    let timed = |(percent, seconds): (u16, u16)| {
+        let works = seconds > 0 && !boosts.paused;
+        (if works { shown(percent) } else { 0 }, seconds)
+    };
+    BoostView {
+        store: timed(boosts.store),
+        daily: timed(boosts.daily),
+        calendar: shown(boosts.calendar),
     }
 }
 
@@ -42,6 +60,7 @@ fn stats_of(world: &World, id: CreatureId) -> Option<Stats> {
         offline_training_minutes: player.offline_training_minutes,
         experience_rate,
         stamina_rate,
+        boosts: boosts_of(player, experience_rate),
         food_seconds: u16::try_from(food).unwrap_or(u16::MAX),
         shield: world.magic_shield(id).unwrap_or_default(),
     })
@@ -103,7 +122,7 @@ fn skills_of(world: &World, id: CreatureId, player: &Player) -> Skills {
     let (element, part) = facts.element.unwrap_or_default();
     let converted = u32::from(part) * 10_000 / u32::from(facts.attack.max(1));
     let edge = world.edge(id);
-    let tier = |power| small(world.tier_chance(id, power).1);
+    let tier = |power| small(world.whole_tier_chance(id, power));
     let powers = world.wheel(id).map(kinetix_game::Wheel::powers);
     Skills {
         magic,
@@ -186,6 +205,7 @@ pub fn write_states(session: &mut Session, world: &World, id: CreatureId) {
         }
     }
     let safe = world.is_safe_zone(creature.position());
+    let rests = world.is_resting_area(creature.position());
     if safe {
         states = states & !FIGHT | SAFE;
     }
@@ -194,8 +214,7 @@ pub fn write_states(session: &mut Session, world: &World, id: CreatureId) {
     }
     session.write(|writer| {
         protocol::player_states(writer, states);
-        // ASSUMED(15.40): everyone rests in a protection zone.
-        protocol::resting(writer, safe);
+        protocol::resting(writer, rests);
     });
 }
 
@@ -244,13 +263,21 @@ pub fn write_tactics(session: &mut Session, world: &World, id: CreatureId) {
     }
 }
 
-pub fn icons_of(creature: &Creature) -> Vec<IconView> {
-    let icons = creature.icons().map(|icon| IconView {
+pub fn icons_seen(world: &World, viewer: CreatureId, id: CreatureId) -> Vec<IconView> {
+    let icons = world.icons_seen(viewer, id).into_iter();
+    let icons = icons.map(|icon| IconView {
         icon: icon.icon,
         category: icon.category,
         count: icon.count,
     });
     icons.collect()
+}
+
+pub fn write_icons(session: &mut Session, world: &World, viewer: CreatureId, id: CreatureId) {
+    if let Some(number) = world.creature(id).map(Creature::number) {
+        let icons = icons_seen(world, viewer, id);
+        session.write(|writer| protocol::creature_icons(writer, number, &icons));
+    }
 }
 
 /// Where someone stands in what is told.

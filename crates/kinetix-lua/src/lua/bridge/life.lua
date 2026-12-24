@@ -343,7 +343,8 @@ function Player:reloadData()
 end
 
 function Player:getClient()
-	return { version = 1540, os = CLIENTOS_NEW_WINDOWS }
+	-- Scripts take the last one for "has the windows of 15.40", which all have.
+	return { version = 1540, os = CLIENTOS_NEW_WINDOWS, otcr = true }
 end
 
 function Player:isVip()
@@ -445,6 +446,10 @@ end
 
 function Vocation:getRequiredManaSpent(level)
 	return native.mana_for(self.id, level)
+end
+
+function Vocation:getSoulGainTicks()
+	return self:getMaxSoul() > 100 and 15000 or 120000
 end
 
 function Vocation:getMaxSoul()

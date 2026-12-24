@@ -132,6 +132,7 @@ fn write_general(session: &mut Session, world: &World, id: CreatureId) {
         level_progress: level_progress(player.level, player.experience),
         experience_rate,
         stamina_rate,
+        boosts: status::boosts_of(player, experience_rate),
         health: (creature.health(), creature.max_health()),
         mana: (player.mana, player.max_mana),
         soul: player.soul,
@@ -375,6 +376,11 @@ pub fn write_titles(session: &mut Session, world: &mut World, id: CreatureId) {
 }
 
 /// What a tier gives by itself and what amplification adds to it.
+/// What the calendar adds to it.
+fn tier_favor(world: &World, id: CreatureId, power: TierPower) -> i32 {
+    i32::try_from(world.tier_favor(id, power)).unwrap_or(0)
+}
+
 fn tier_parts(world: &World, id: CreatureId, power: TierPower) -> (i32, i32) {
     let (own, whole) = world.tier_chance(id, power);
     let part = |chance| i32::try_from(chance).unwrap_or(0);
@@ -407,6 +413,7 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
     let mana = parts(|edge| edge.mana_leech);
     let skill = facts.kind as usize;
     let onslaught = tier_parts(world, id, TierPower::Onslaught);
+    let calendar = tier_favor(world, id, TierPower::Onslaught);
     let page = OffencePage {
         critical_chance: [chance.0, chance.1, chance.2, chance.3, chance.4, 0, 0],
         critical_damage: [damage.0, damage.1, damage.2, damage.3, damage.4, 0],
@@ -421,7 +428,13 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
         ),
         element: status::client_element(Element::Physical),
         converted: (converted, status::client_element(element)),
-        onslaught: [onslaught.0 + onslaught.1, onslaught.0, onslaught.1, 0, 0],
+        onslaught: [
+            onslaught.0 + onslaught.1 + calendar,
+            onslaught.0,
+            onslaught.1,
+            0,
+            calendar,
+        ],
         perfect_shot: std::array::from_fn(|far| {
             small(world.perfect_shot_at(id, u8::try_from(far + 1).unwrap_or(0)))
         }),
@@ -530,12 +543,20 @@ fn write_defence(session: &mut Session, world: &World, id: CreatureId) {
     let more = powers.map_or(0, |powers| i32::try_from(powers.mitigation).unwrap_or(0));
     let dodge = powers.map_or(0, |powers| i32::from(powers.dodge));
     let ruse = tier_parts(world, id, TierPower::Ruse);
+    let calendar = tier_favor(world, id, TierPower::Ruse);
     let page = DefencePage {
         armor: small(world.armor(id)),
         defense: (defense, defense),
         skill: (6, i16::try_from(skill).unwrap_or(i16::MAX), 0),
         mitigation: [mitigation, NEUTRAL, 0, 0, NEUTRAL + more],
-        dodge: [ruse.0 + ruse.1 + dodge, ruse.0, ruse.1, 0, dodge, 0],
+        dodge: [
+            ruse.0 + ruse.1 + dodge + calendar,
+            ruse.0,
+            ruse.1,
+            0,
+            dodge,
+            calendar,
+        ],
         resistances: resistances.collect(),
         ..DefencePage::default()
     };
@@ -549,17 +570,29 @@ fn write_misc(session: &mut Session, world: &World, id: CreatureId) {
     let momentum = tier_parts(world, id, TierPower::Momentum);
     let forged = tier_parts(world, id, TierPower::Transcendence);
     let boots = tier_parts(world, id, TierPower::Amplification).0;
+    let calendar = [
+        TierPower::Momentum,
+        TierPower::Transcendence,
+        TierPower::Amplification,
+    ]
+    .map(|power| tier_favor(world, id, power));
     let page = MiscPage {
         momentum: [
-            momentum.0 + momentum.1 + wheel,
+            momentum.0 + momentum.1 + wheel + calendar[0],
             momentum.0,
             momentum.1,
             wheel,
             0,
-            0,
+            calendar[0],
         ],
-        transcendence: [forged.0 + forged.1, forged.0, forged.1, 0, 0],
-        amplification: [boots, boots, 0, 0],
+        transcendence: [
+            forged.0 + forged.1 + calendar[1],
+            forged.0,
+            forged.1,
+            0,
+            calendar[1],
+        ],
+        amplification: [boots + calendar[2], boots, 0, calendar[2]],
         augments: [mastery_augments(world, id), Vec::new(), Vec::new()],
         blessings: (player.map_or(0, |player| player.protections()), BLESSINGS),
     };

@@ -22,7 +22,7 @@ use super::{
 
 /// Farthest a tile can be from a player who sees it: 9 tiles, plus one for
 /// each of the 7 floors between them.
-const FARTHEST_VIEW: u16 = 9 + 7;
+pub const FARTHEST_VIEW: u16 = 9 + 7;
 
 /// The clients, shared by the game and the scripts it runs. They are borrowed
 /// only while messages are written, which runs no script.
@@ -757,10 +757,14 @@ impl Sessions {
                 });
             }
             GameEvent::IconsChanged { id } => {
-                self.tell_about(world, id, |writer, creature| {
-                    let icons = status::icons_of(creature);
-                    protocol::creature_icons(writer, creature.number(), &icons);
-                });
+                if let Some(position) = world.creature(id).map(Creature::position) {
+                    self.tell_viewers(world, position, |session, world, viewer| {
+                        status::write_icons(session, world, viewer, id);
+                    });
+                }
+            }
+            GameEvent::MarksChanged { id } => {
+                self.tell_self(world, id, view::write_marks);
             }
             GameEvent::SkullChanged { id } => {
                 if let Some(creature) = world.creature(id) {

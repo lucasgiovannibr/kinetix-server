@@ -527,6 +527,7 @@ impl World {
         let rest = player.restedness(unix);
         let rate = self.rates.experience_at(player.level) * rest;
         let rate = rate * f64::from(100 + prey) / 100.0;
+        let rate = rate * f64::from(100 + player.boosts().percent()) / 100.0;
         let gained = times(amount, if boosted { rate * 2.0 } else { rate });
         // Earning as much as the level brings the soul back for a while.
         const SOUL_MS: u64 = 4 * 60_000;
@@ -558,6 +559,7 @@ impl World {
             before => u16::try_from((now - before) / MINUTE).map_or(2, |passed| passed.min(2)),
         };
         player.hunted_at = now.max(1);
+        player.pass_boosts(minutes);
         player.stamina_minutes = player.stamina_minutes.saturating_sub(minutes);
         self.tell_once(GameEvent::StatsChanged { id });
         self.pass_prey_time(id, minutes * 60);

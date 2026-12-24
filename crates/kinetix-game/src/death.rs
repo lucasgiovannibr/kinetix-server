@@ -144,7 +144,9 @@ impl World {
             }
         }
         for &hunter in &hunters {
-            self.count_kills(hunter, &kind, self.rates.bestiary);
+            let twice = kind.boss.is_none() && self.learns_twice(hunter);
+            let times = self.rates.bestiary * if twice { 2 } else { 1 };
+            self.count_kills(hunter, &kind, times);
             self.study_kill(hunter, id, &kind);
         }
         let race = kind.beast.as_deref().map_or(0, |beast| beast.race);

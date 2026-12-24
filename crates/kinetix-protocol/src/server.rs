@@ -118,6 +118,14 @@ pub fn creature_light(writer: &mut Writer, creature: u32, level: u8, color: u8) 
     writer.u8(0x8D).u32(creature).u8(level).u8(color);
 }
 
+/// What adds to the experience, in hundredths, and its seconds left.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BoostView {
+    pub store: (u16, u16),
+    pub daily: (u16, u16),
+    pub calendar: u16,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
     pub health: u32,
@@ -138,6 +146,7 @@ pub struct Stats {
     pub experience_rate: u16,
     /// What is left of it after a long hunt, or more when rested.
     pub stamina_rate: u16,
+    pub boosts: BoostView,
     pub food_seconds: u16,
     /// What is left of the magic shield, and all it had.
     pub shield: (u32, u32),
@@ -148,7 +157,8 @@ pub fn stats(writer: &mut Writer, stats: &Stats) {
     writer.u32(stats.free_capacity).u64(stats.experience);
     writer.u16(stats.level).u16(stats.level_progress);
     // Experience rates: base, low level, store and stamina.
-    writer.u16(stats.experience_rate).u16(0).u16(0);
+    let boosts = &stats.boosts;
+    writer.u16(stats.experience_rate).u16(0).u16(boosts.store.0);
     writer.u16(stats.stamina_rate);
     writer.u32(stats.mana).u32(stats.max_mana).u8(stats.soul);
     writer.u16(stats.stamina_minutes).u16(stats.base_speed);
@@ -157,11 +167,12 @@ pub fn stats(writer: &mut Writer, stats: &Stats) {
         .u16(stats.food_seconds)
         .u16(stats.offline_training_minutes);
     // Store boost: seconds left, and whether it can be bought.
-    writer.u16(0).bool(false);
+    writer.u16(boosts.store.1).bool(false);
     // Mana shield: left and total.
     writer.u32(stats.shield.0).u32(stats.shield.1);
     // Daily reward boost, its seconds and the calendar bonus.
-    writer.u16(0).u16(0).u16(0);
+    writer.u16(boosts.daily.0).u16(boosts.daily.1);
+    writer.u16(boosts.calendar);
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

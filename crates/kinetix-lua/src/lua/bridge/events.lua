@@ -549,6 +549,12 @@ function parts.store(owner, scope)
 	return setmetatable({ owner = owner, scope = scope }, store_meta)
 end
 
+local function keep(owner, name, value)
+	local done = native.set_data(owner, name, value)
+	parts.on_kept(owner, name)
+	return done
+end
+
 function KV:scoped(name)
 	return parts.store(self.owner, self.scope .. tostring(name) .. ".")
 end
@@ -558,11 +564,11 @@ function KV:get(name)
 end
 
 function KV:set(name, value)
-	return native.set_data(self.owner, self.scope .. tostring(name), value)
+	return keep(self.owner, self.scope .. tostring(name), value)
 end
 
 function KV:remove(name)
-	return native.set_data(self.owner, self.scope .. tostring(name), nil)
+	return keep(self.owner, self.scope .. tostring(name), nil)
 end
 
 function KV:keys(prefix)

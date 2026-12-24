@@ -7,8 +7,8 @@ use kinetix_core::Outfit;
 use kinetix_data::{gear::Arm, items::ItemTypes, items::Wear};
 
 use crate::{
-    Affliction, Ailment, Creature, CreatureId, GameEvent, MessageKind, Vocation, Work, World,
-    spell::Wait,
+    Affliction, Ailment, Creature, CreatureId, Favor, GameEvent, MessageKind, Vocation, Work,
+    World, spell::Wait,
 };
 
 /// What a tier gives, by where the item is worn.
@@ -129,11 +129,26 @@ impl World {
         if own == 0.0 {
             return (0, 0);
         }
+        let amplified = TierPower::Amplification;
         let more = match power {
             TierPower::Amplification => 0.0,
-            _ => self.tier_percent(id, TierPower::Amplification),
+            _ => self.tier_percent(id, amplified) + self.favor(id, Favor::Tier(amplified)),
         };
         (hundredths(own), hundredths(own * (1.0 + more / 100.0)))
+    }
+
+    /// Chance of the same that the calendar gives, even without a tier.
+    ///
+    /// ASSUMED(15.40): it is not amplified, as in Canary.
+    #[must_use]
+    pub fn tier_favor(&self, id: CreatureId, power: TierPower) -> u32 {
+        hundredths(self.favor(id, Favor::Tier(power)))
+    }
+
+    /// All the chance of what a tier does.
+    #[must_use]
+    pub fn whole_tier_chance(&self, id: CreatureId, power: TierPower) -> u32 {
+        self.tier_chance(id, power).1 + self.tier_favor(id, power)
     }
 
     fn tier_percent(&self, id: CreatureId, power: TierPower) -> f64 {
@@ -165,14 +180,14 @@ impl World {
             return false;
         };
         player.tiers.struck_at = now;
-        let (_, chance) = self.tier_chance(by, TierPower::Onslaught);
+        let chance = self.whole_tier_chance(by, TierPower::Onslaught);
         self.tier_happens(chance)
     }
 
     /// Whether a creature avoids an attack, with its armor or its wheel.
     pub(crate) fn dodges(&mut self, id: CreatureId) -> bool {
         let wheel = self.powers(id).map_or(0, |powers| powers.dodge);
-        let (_, ruse) = self.tier_chance(id, TierPower::Ruse);
+        let ruse = self.whole_tier_chance(id, TierPower::Ruse);
         if !self.tier_happens(ruse + u32::from(wheel)) {
             return false;
         }
@@ -215,13 +230,13 @@ impl World {
             return;
         }
         let wheel = self.powers(id).map_or(0, |powers| powers.momentum);
-        let (_, momentum) = self.tier_chance(id, TierPower::Momentum);
+        let momentum = self.whole_tier_chance(id, TierPower::Momentum);
         if self.tier_happens(momentum + u32::from(wheel)) {
             self.gain_momentum(id);
         }
         // ASSUMED(15.40): who already is an avatar does not become another.
         if attacks && self.transcends(id) == 0 && self.avatar_left(id) == 0 {
-            let (_, chance) = self.tier_chance(id, TierPower::Transcendence);
+            let chance = self.whole_tier_chance(id, TierPower::Transcendence);
             if self.tier_happens(chance) {
                 self.transcend(id);
             }

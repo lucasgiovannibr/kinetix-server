@@ -4,6 +4,7 @@
 //! The functions Lua is given. They check their values and leave the rules to
 //! the world; names and conveniences are made in Lua, on top of them.
 
+mod boards;
 mod combat;
 mod creatures;
 mod files;
@@ -111,6 +112,7 @@ pub fn table(lua: &Lua) -> mlua::Result<Table> {
     wardrobe::add(&natives)?;
     wheel::add(&natives)?;
     proficiency::add(&natives)?;
+    boards::add(&natives)?;
     forge::add(&natives)?;
     regions::add(&natives)?;
     items::add(&natives)?;

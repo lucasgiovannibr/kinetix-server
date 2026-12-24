@@ -216,6 +216,7 @@ impl World {
         // as players tell.
         let stacks = f64::from(self.forge_stacks(victim)) / 10.0;
         let mut amount = f64::from(worth(kind)) * self.rates.proficiency * (1.0 + stacks);
+        amount *= 1.0 + self.favor(id, crate::Favor::Mastery) / 100.0;
         if self.chance.percent(self.reward_streak(id)) {
             amount *= 2.0;
         }

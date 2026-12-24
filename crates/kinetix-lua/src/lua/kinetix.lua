@@ -619,12 +619,14 @@ function kinetix.load(folder)
 end
 
 -- For tests and tools.
-function kinetix.run_source(name, source)
+function kinetix.run_source(name, source, for_canary)
 	local chunk, reason = loadstring(source, "@" .. name)
 	if not chunk then
 		error(reason, 0)
 	end
-	setfenv(chunk, setmetatable({}, environment))
+	if not for_canary then
+		setfenv(chunk, setmetatable({}, environment))
+	end
 	chunk()
 end
 

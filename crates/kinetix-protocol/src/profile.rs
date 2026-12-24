@@ -157,6 +157,7 @@ pub struct GeneralPage {
     pub level_progress: u16,
     pub experience_rate: u16,
     pub stamina_rate: u16,
+    pub boosts: crate::BoostView,
     pub health: (u32, u32),
     pub mana: (u32, u32),
     pub soul: u8,
@@ -182,9 +183,10 @@ pub fn profile_general(writer: &mut Writer, page: &GeneralPage) {
     writer.u64(page.experience).u16(page.level);
     writer.u16(page.level_progress).u16(page.experience_rate);
     // Bonus of low levels and boost of the store.
-    writer.u16(0).u16(0).u16(page.stamina_rate);
+    let boosts = &page.boosts;
+    writer.u16(0).u16(boosts.store.0).u16(page.stamina_rate);
     // Seconds left of the boost and whether it can be bought.
-    writer.u16(0).bool(false);
+    writer.u16(boosts.store.1).bool(false);
     writer.u32(page.health.0).u32(page.health.1);
     writer.u32(page.mana.0).u32(page.mana.1).u8(page.soul);
     writer.u16(page.stamina_minutes).u16(page.food_seconds);
@@ -206,7 +208,8 @@ pub fn profile_general(writer: &mut Writer, page: &GeneralPage) {
         writer.u8(element).i16(more);
     });
     // Daily reward boost, its time, and the calendar bonus.
-    writer.u16(0).u16(0).u16(0);
+    writer.u16(boosts.daily.0).u16(boosts.daily.1);
+    writer.u16(boosts.calendar);
 }
 
 /// Deaths, with their unix time.

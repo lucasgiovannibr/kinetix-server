@@ -114,6 +114,7 @@ pub struct World {
     pub(crate) field_owners: FxHashMap<u64, CreatureId>,
     pub(crate) fallen: Vec<CreatureId>,
     pub(crate) harvests: Vec<crate::death::Harvest>,
+    pub(crate) rests: crate::rest::Known,
     /// Monsters the forge made stronger.
     pub(crate) touched: crate::influence::Touched,
     /// Players to be sent away, and to be saved soon.

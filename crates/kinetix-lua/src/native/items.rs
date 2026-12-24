@@ -200,6 +200,11 @@ fn add_types(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.ask("type_named", |world, name: String| {
         world.item_types().find_by_name(&name)
     })?;
+    natives.ask("types_ending", |world, end: String| {
+        let types = world.item_types();
+        let ends = |&id: &u16| types.name(id).ends_with(&end);
+        (0..=u16::MAX).filter(ends).collect::<Vec<_>>()
+    })?;
     natives.ask("types_with_role", |world, name: String| {
         let types = world.item_types();
         let has_role = |&id: &u16| types.get(id).is_some_and(|kind| role(kind.role) == name);

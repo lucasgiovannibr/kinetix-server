@@ -835,7 +835,7 @@ fn a_changed_wound_may_heal() {
             assert(player:addTaskHuntingPoints(5) == 5 and not player:removeTaskHuntingPoints(900))
             assert(player:removeTaskHuntingPoints(2) and not pcall(player.addTaskHuntingPoints, player, -3))
             assert(player:getTaskHuntingPoints() % 3 == 0 and player:getTaskHuntingPoints() > 0)
-            assert(type(player.setRaceIconOverlay) == 'nil')
+            assert(type(player.setSomethingNobodyKnows) == 'nil')
             assert(player:say('hi', TALKTYPE_MONSTER_YELL) and player:say('hi', TALKTYPE_SAY, false, 0))
             assert(#Game.getSpectators(player:getPosition(), false, true) == 1)
             local tile = player:getTile()

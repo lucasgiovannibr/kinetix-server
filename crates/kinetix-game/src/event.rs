@@ -519,6 +519,10 @@ pub enum GameEvent {
     IconsChanged {
         id: CreatureId,
     },
+    /// What a player hunts is marked in another way.
+    MarksChanged {
+        id: CreatureId,
+    },
     /// A player no longer attacks or follows anyone.
     TargetLost {
         id: CreatureId,

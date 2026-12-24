@@ -150,11 +150,6 @@ function Player:removeTaskHuntingPoints(amount, invested)
 	return true
 end
 
--- Scripts look whether these exist before they mark the creatures of a task.
-for _, name in ipairs({ "setRaceIconOverlay", "clearRaceIconOverlays", "refreshVisibleCreatureIcons" }) do
-	parts.classes.known.Player[name] = nil
-end
-
 local money = { amount_of = amount_of }
 
 -- The library of Canary takes from the purse and from the bank in two steps;

@@ -50,6 +50,7 @@ local function replace()
 		return native.feed(player, seconds)
 	end
 	classes.own(Player.feed)
+	parts.boards.after_library()
 end
 
 return function(folder)
@@ -165,6 +166,7 @@ return function(folder)
 	run_folder(core .. "/scripts/lib", true)
 	run_folder(core .. "/scripts")
 	parts.load_modules(core .. "/modules", run)
+	parts.boards.after_modules()
 	run_folder(pack .. "/scripts/lib", true)
 	run_folder(pack .. "/scripts")
 	parts.monsters.take_over()

@@ -649,9 +649,20 @@ impl World {
         let now = self.now;
         let (mut harm, mut given) = (Vec::new(), (0_u32, 0_u32));
         let mut dimmed = false;
-        let safe = self
-            .creature(id)
-            .is_some_and(|creature| self.is_safe_zone(creature.position()));
+        let unix = self.unix_time();
+        let here = self.creature(id).map(|creature| {
+            let premium = creature
+                .player()
+                .map(|it| u64::from(it.premium_until) > unix);
+            (creature.position(), premium)
+        });
+        // Nobody recovers from food in a protection zone, unless it is one to
+        // rest in.
+        let food = match here {
+            Some((at, _)) if !self.is_safe_zone(at) => 1,
+            Some((at, Some(premium))) if self.is_resting_area(at) => 1 + u32::from(premium),
+            _ => 0,
+        };
         let Some(creature) = self.creatures.get_mut(id) else {
             return;
         };
@@ -687,11 +698,10 @@ impl World {
                 }
                 State::Regeneration { health, mana } => {
                     let (more_health, more_mana) = (health.take(now), mana.take(now));
-                    // Nobody recovers from food in a protection zone.
-                    if !(safe && condition.kind == Ailment::Regeneration && condition.slot == 0) {
-                        given.0 = given.0.saturating_add(more_health);
-                        given.1 = given.1.saturating_add(more_mana);
-                    }
+                    let is_food = condition.kind == Ailment::Regeneration && condition.slot == 0;
+                    let times = if is_food { food } else { 1 };
+                    given.0 = given.0.saturating_add(more_health * times);
+                    given.1 = given.1.saturating_add(more_mana * times);
                 }
                 _ => {}
             }

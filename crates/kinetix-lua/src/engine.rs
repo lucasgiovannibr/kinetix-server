@@ -57,7 +57,7 @@ pub struct Engine {
 const KINETIX: &str = include_str!("lua/kinetix.lua");
 const CHECK: &str = include_str!("lua/check.lua");
 /// In the order they run; each receives what the first one returned.
-const BRIDGE: [(&str, &str); 25] = [
+const BRIDGE: [(&str, &str); 26] = [
     ("constants", include_str!("lua/bridge/constants.lua")),
     ("settings", include_str!("lua/bridge/settings.lua")),
     ("names", include_str!("lua/bridge/names.lua")),
@@ -81,6 +81,7 @@ const BRIDGE: [(&str, &str); 25] = [
     ("events", include_str!("lua/bridge/events.lua")),
     ("zones", include_str!("lua/bridge/zones.lua")),
     ("signals", include_str!("lua/bridge/signals.lua")),
+    ("boards", include_str!("lua/bridge/boards.lua")),
     ("arrival", include_str!("lua/bridge/arrival.lua")),
     ("loading", include_str!("lua/bridge/loading.lua")),
 ];
@@ -256,8 +257,20 @@ impl Engine {
     /// # Errors
     /// Fails with the error of the script.
     pub fn run(&self, name: &str, source: &str) -> Result<(), ScriptError> {
+        self.run_in(name, source, false)
+    }
+
+    /// The same, for a piece written as the scripts of Canary are.
+    ///
+    /// # Errors
+    /// Fails if the script does.
+    pub fn run_old(&self, name: &str, source: &str) -> Result<(), ScriptError> {
+        self.run_in(name, source, true)
+    }
+
+    fn run_in(&self, name: &str, source: &str, for_canary: bool) -> Result<(), ScriptError> {
         let run: Function = self.kinetix.get("run_source")?;
-        run.call::<()>((name, source))?;
+        run.call::<()>((name, source, for_canary))?;
         self.context.tidy();
         self.context.settle(&self.lua);
         Ok(())

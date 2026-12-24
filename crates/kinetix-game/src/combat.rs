@@ -534,9 +534,11 @@ impl World {
         let fatal = if force.onslaught { ONSLAUGHT } else { 0 };
         let percent = share(percent, 100 + force.critical + fatal);
         let percent = by.map_or(percent, |by| share(percent, self.prey_damage(by, target)));
+        let (quarry, leech) = by.map_or((10_000, 0), |by| self.quarry_fight(by, target));
+        force.life += leech;
         let mut parts = [(blow.element, amount), second.unwrap_or_default()];
         for (_, amount) in &mut parts {
-            *amount = share(*amount, percent);
+            *amount = share(share(*amount, percent), quarry) / 100;
             if by.is_some_and(|by| by != target && self.is_pvp(by, target)) {
                 *amount /= 2;
             }

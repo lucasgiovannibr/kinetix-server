@@ -559,6 +559,20 @@ pub fn write_again(session: &mut Session, world: &World, viewer: CreatureId, id:
     }
 }
 
+/// Shows again the icons of every monster a player knows of.
+pub fn write_marks(session: &mut Session, world: &World, viewer: CreatureId) {
+    let Some(here) = world.creature(viewer).map(Creature::position) else {
+        return;
+    };
+    let near = world.creatures_around(here, super::clients::FARTHEST_VIEW, 0..=MAX_FLOOR);
+    for id in near {
+        let monster = world.creature(id).filter(|it| it.monster().is_some());
+        if monster.is_some_and(|it| session.known.has(it.number())) {
+            status::write_icons(session, world, viewer, id);
+        }
+    }
+}
+
 /// Tells about a companion, who may be too far to be on the screen.
 pub fn write_companion(
     session: &mut Session,
@@ -632,7 +646,7 @@ fn creature_view<'a>(
         outfit: creature.shown_outfit(),
         speed: creature.pace(),
         light: creature.light(),
-        icons: status::icons_of(creature),
+        icons: status::icons_seen(world, viewer, id),
         skull: world.skull_seen(viewer, id) as u8,
         shield: world.shield_seen(viewer, id) as u8,
         emblem: world.emblem_seen(viewer, id) as u8,

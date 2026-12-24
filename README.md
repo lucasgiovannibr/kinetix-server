@@ -27,8 +27,8 @@ O [Canary](https://github.com/opentibiabr/canary) serve de referência para o pr
 |---|---|
 | Mundo e personagem | Mapa completo, itens, mochilas, roupas, títulos e rankings |
 | Combate e caça | Armas, magias, runas, monstros, chefes, PvP, morte e analisadores de caçada |
-| Evolução | Forja, Roda do Destino, proficiência de armas, prey, bestiário e imbuements |
-| Cidade e economia | NPCs, lojas, banco, depósito, correio, market, casas e troca segura |
+| Evolução | Forja, Roda do Destino, proficiência de armas, prey, bestiário, tarefas e imbuements |
+| Cidade e economia | NPCs, loja, recompensa diária, banco, depósito, correio, market, casas e troca segura |
 | Grupos e conversa | Party, guildas, procurar grupo, canais e lista de amigos |
 
 Cada item tem um nível de teste diferente. A página de [funcionalidades](https://lucasgiovannibr.github.io/kinetix-server/funcionalidades.html) mostra o que foi provado em jogo, o que só passou por teste automático e o que falta.

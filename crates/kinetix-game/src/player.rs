@@ -78,6 +78,10 @@ pub struct Player {
     pub wheel: crate::Wheel,
     pub masteries: crate::Masteries,
     pub(crate) tiers: crate::tier::Moment,
+    /// What the calendar adds to its experience, in a hundred.
+    pub(crate) calendar_percent: u16,
+    /// Monsters it hunts for the task board.
+    pub(crate) quarries: Vec<crate::Quarry>,
     /// Tiles it looks into.
     pub(crate) fields: crate::browse::Fields,
     /// What it looks for in the depot.
