@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<!-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+     SPDX-License-Identifier: GPL-2.0-only -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regras - Kinetix Server</title>
+<meta name="description" content="As regras do jogo no Kinetix Server e o que é diferente do Canary e do jogo oficial.">
+<meta property="og:title" content="Regras - Kinetix Server">
+<meta property="og:description" content="As regras do jogo no Kinetix Server e o que é diferente do Canary e do jogo oficial.">
+<meta property="og:image" content="https://lucasgiovannibr.github.io/kinetix-server/img/capa.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Jersey+20&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top ">
+<canvas data-seed="33" aria-hidden="true"></canvas>
+<nav aria-label="Páginas">
+<a href="index.html">Início</a>
+<a href="funcionalidades.html">Funcionalidades</a>
+<a href="regras.html" aria-current="page">Regras</a>
+<a href="changelog.html">Changelog</a>
+<a href="https://github.com/lucasgiovannibr/kinetix-server">GitHub</a>
+</nav>
+<div class="say">
+<h1>Regras do jogo</h1>
+<p>Como cada sistema se comporta aqui e onde ele é diferente do Canary ou do jogo oficial.</p>
+</div>
+</header>
+<main class="band">
+<div class="in">
+<p>A meta é seguir o jogo oficial na versão 15.40. Cada regra diz de onde veio:</p>
+<ul class="plain" style="list-style:none;padding:0;margin-bottom:26px">
+<li><span class="s full">Oficial</span>: confirmada no cliente 15.40 ou em anúncio da CipSoft.</li>
+<li><span class="s half">A conferir</span>: vem do Canary ou de medições de jogadores, e ainda pode mudar.</li>
+<li><span class="s own">Nossa</span>: decisão deste projeto.</li>
+</ul>
+<div class="find">
+<input id="find" type="search" placeholder="Buscar regra" aria-label="Buscar regra">
+<button type="button" data-state="" aria-pressed="true">Todas</button>
+<button type="button" data-state="full" aria-pressed="false">Oficial</button>
+<button type="button" data-state="half" aria-pressed="false">A conferir</button>
+<button type="button" data-state="own" aria-pressed="false">Nossa</button>
+</div>
+<nav class="scroll" aria-label="Assuntos"><a href="#diferente">O que é diferente</a><a href="#luta">Combate</a><a href="#pvp">PvP</a><a href="#morte">Morte</a><a href="#crescer">Experiência</a><a href="#party">Party</a><a href="#loot">Loot e chefes</a><a href="#forja">Forja</a><a href="#proficiencia">Proficiência</a><a href="#roda">Roda do Destino</a><a href="#prey">Prey e charms</a><a href="#desgaste">Itens que se gastam</a><a href="#casas">Casas</a><a href="#market">Market e NPCs</a><a href="#chat">Conversa</a><a href="#mundo">Mundo</a></nav>
+<p id="none" hidden>Nada encontrado. Tente outra palavra ou escolha “Todas”.</p>
+<section class="group diff" id="diferente"><h2>O que é diferente</h2>
+<p>Pontos em que o Kinetix não age como o Canary ou ainda não age como o jogo oficial.</p>
+<table class="stack"><thead><tr><th>Assunto</th><th>No Kinetix</th><th>A diferença</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Onslaught com crítico</td><td>Os dois bônus se somam: crítico de 10% e Onslaught de 60% dão 70%.</td><td>O Canary multiplica. Um relato de jogador do oficial indica soma, mas não há prova.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Ruse</td><td>Evita golpes, mas não o dano contínuo de veneno, fogo e parecidos.</td><td>No Canary evita também o dano contínuo. Nenhuma fonte oficial diz qual é o certo.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Dono do corpo</td><td>O loot é só de quem matou por 10 segundos.</td><td>No Canary fica reservado até o corpo apodrecer.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Recompensa de chefe</td><td>Conta o dano feito e o dano sofrido. Quem saiu do jogo não recebe.</td><td>No Canary, curar os outros também conta.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Proficiência na caça</td><td>Todos que feriram o monstro aprendem com a arma.</td><td>No Canary só uma pessoa aprende. O anúncio oficial confirma que são todos.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Loot nos analisadores</td><td>Cada item conta uma vez só, e o que se pega com a mão também conta.</td><td>No Canary, o loot pego com a mão fica de fora.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Janela da forja e do altar</td><td>Fecha quando o jogador se afasta mais de um passo.</td><td>No Canary continua valendo à distância.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Monstros influenciados</td><td>No máximo 1 a cada 10 monstros, até 300 no mundo.</td><td>O Canary só usa o limite de 300, o que enche um mundo pequeno.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Colar que piora um elemento</td><td>Não gasta carga com o elemento que ele piora.</td><td>No Canary gasta.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Monstro longe de casa</td><td>Sem ninguém por perto, volta direto para o lugar dele.</td><td>No Canary volta andando.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Fechar portas</td><td>A porta fica aberta se o que está nela não tiver para onde ir.</td><td>No Canary o item pode sumir ou ser empurrado.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Comprar e transferir casas</td><td>Só pela Cyclopedia, inclusive para quem está fora do jogo.</td><td>Os comandos <i>!buyhouse</i>, <i>!sellhouse</i> e <i>!leavehouse</i> não existem.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Transferência no banco</td><td>Só para quem está no jogo.</td><td>Ainda falta transferir para quem está fora.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Tibia Coins no market</td><td>Recusadas.</td><td>As moedas são da conta, que pertence ao site.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Tamanho do grupo anunciado</td><td>Até 200 pessoas.</td><td>O limite oficial não é conhecido.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="luta"><h2>Combate</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Dano corpo a corpo</td><td>Máximo: 0,085 × ataque × habilidade × fator da vocação, mais nível ÷ 5. Mínimo: nível ÷ 5. Sem arma, o ataque é 7.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Dano à distância</td><td>A mesma conta, com 0,09 no lugar de 0,085.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Sorteio do dano</td><td>Valores do meio da faixa saem mais que os extremos.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Defesa</td><td>O dano passa, nesta ordem, por escudo ou arma, armadura, mitigação e resistência ao elemento.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Bloqueios</td><td>O escudo defende até dois golpes a cada turno.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Crítico de base</td><td>Todo personagem tem 5% de chance de causar 10% a mais.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Modos de luta</td><td>Não há mais ofensivo, equilibrado e defensivo. Restam perseguir, modo seguro e modo PvP.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Tempo em luta</td><td>60 segundos depois do último golpe. Não dá para sair do jogo antes disso, a não ser em zona de proteção.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Fechar o cliente lutando</td><td>O personagem continua no mundo e pode morrer.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="pvp"><h2>PvP e skulls</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Nível mínimo</td><td>Abaixo do nível 8 ninguém ataca nem é atacado por jogadores.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Dano entre jogadores</td><td>Metade do normal.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Modo seguro</td><td>Impede atacar quem não tem skull.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Morte justa</td><td>Contra quem tem skull, quem atacou primeiro, membro da mesma party ou guilda, ou guilda em guerra.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Skull vermelha</td><td>3 mortes injustas em 1 dia, 5 em 7 dias ou 10 em 30 dias. Dura 30 dias.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Skull preta</td><td>O dobro desses números. Dura 45 dias.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Depois de matar um jogador</td><td>15 minutos em luta.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Arena</td><td>Quem morre para outro jogador numa arena não perde nada.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="morte"><h2>Morte</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Até o nível 23</td><td>Perde 10% da experiência e das habilidades. Quem já tem vocação e está abaixo do nível 8 não perde nada.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Do nível 24 em diante</td><td>A parte perdida diminui conforme o nível sobe.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Reduções</td><td>30% a menos para quem é promovido e 8% a menos por bênção.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Mochila</td><td>Cai em 100% das mortes sem bênção, 70% com uma, 45% com duas, 25% com três, 10% com quatro e nunca com cinco ou mais.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Outros itens</td><td>Um décimo da chance da mochila para cada item vestido.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Amulet of loss</td><td>Salva todos os itens e se gasta. Não funciona com skull vermelha ou preta.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Com skull vermelha ou preta</td><td>Todos os itens vestidos caem.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="crescer"><h2>Experiência</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Taxas</td><td>O padrão é 1x em tudo. Quem administra o servidor pode mudar, inclusive por faixa de nível.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Stamina alta</td><td>Acima de 39 horas, conta premium ganha 50% mais experiência.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Stamina baixa</td><td>Com 14 horas ou menos, a experiência cai pela metade e os monstros não deixam loot.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Criatura do dia</td><td>Dá o dobro de experiência.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Subir de nível</td><td>Enche a vida e a mana.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Comida</td><td>Dá para acumular até 20 minutos.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="party"><h2>Party</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Dividir experiência</td><td>O menor nível precisa ter pelo menos dois terços do maior.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Distância</td><td>Até 30 passos do líder e um andar de diferença.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Participação</td><td>Quem fica 2 minutos sem lutar nem curar interrompe a divisão para todos.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Bônus</td><td>20% com uma vocação no grupo, 35% com duas, 70% com três e 100% com quatro ou mais.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Procurar grupo</td><td>Só contas premium veem, entram e anunciam. O anúncio sai quando o líder sai do jogo ou 30 minutos depois do início marcado.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Sessão de caçada</td><td>Só o líder reinicia a sessão e escolhe os preços.</td><td><span class="s full">Oficial</span></td></tr>
+</tbody></table></section>
+<section class="group" id="loot"><h2>Loot e chefes</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Sorteio do loot</td><td>Cada item é sorteado separado dos outros.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Coleta rápida</td><td>Até 30 corpos por vez no mesmo lugar.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Baú de recompensa</td><td>Os itens de chefe esperam 7 dias.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Chefe do dia</td><td>Dá 250% de bônus de loot e cada morte conta como quatro.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Segundo chefe escolhido</td><td>Abre com 1.500 pontos de chefe.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="forja"><h2>Forja</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Limite de dust</td><td>Começa em 100 e pode chegar a 4.600, de 20 em 20.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Conversões</td><td>60 de dust viram 3 slivers. 50 slivers viram 1 core.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Fusão</td><td>Custa 100 de dust. A chance é de 50%, ou 65% com um core.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Quando a fusão falha</td><td>O segundo item perde um nível, ou some se não tinha nenhum. Um core a mais dá 50% de chance de não perder nada.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Transferência</td><td>O item que recebe fica um nível abaixo do que deu. O item que deu é destruído.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Convergência</td><td>Só para itens da classe 4. A fusão sempre dá certo e a transferência mantém o nível.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Monstros influenciados</td><td>Têm de 1 a 5 acúmulos. Cada acúmulo aumenta a vida e o ataque.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Monstros fiendish</td><td>Até 3 no mundo, por uma hora cada. Dão o dobro de experiência e deixam de 3 a 7 slivers.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Onslaught (arma)</td><td>60% a mais de dano em todos os alvos do golpe. No nível 4, 2,45% de chance.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Ruse (armadura)</td><td>Evita o golpe inteiro. No nível 10, 7,51% de chance.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Momentum (capacete)</td><td>Em luta, a cada 2 segundos, pode tirar 2 segundos da espera das magias.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Transcendence (calça)</td><td>Transforma em avatar por 7 segundos: 15% menos dano recebido e todo golpe é crítico.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Amplification (botas)</td><td>Aumenta a chance dos outros quatro efeitos.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="proficiencia"><h2>Proficiência de armas</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Aprender</td><td>Todos que feriram o monstro aprendem com a arma que seguram. Invocações não ensinam nada.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Quanto vale</td><td>De 1 a 240 por criatura, conforme as estrelas no bestiário. Chefes valem 500, 5.000 ou 15.000.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Escolher perks</td><td>O primeiro pode ser escolhido em qualquer lugar. Trocar ou tirar, só em zona de proteção.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Transformar</td><td>O primeiro perk pede 250 de dust e nível 3. O segundo pede 1.000 e a arma dominada.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Refinar</td><td>De 125 a 800 de dust por grau, até o grau 10.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Trocar por outro</td><td>250 de dust por três ofertas. Há 5% de chance de vir um grau acima.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="roda"><h2>Roda do Destino</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Quem pode usar</td><td>Vocação promovida, conta premium e nível acima de 50.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Pontos</td><td>Um por nível acima de 50, mais os extras de pergaminhos, missão e loja de caça.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Mudar pontos</td><td>Somar pode em qualquer lugar. Tirar, só em zona de proteção.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Estágios</td><td>Cada domínio tem três, com 250, 500 e 1.000 pontos. Somam 4, 9 e 20 ao dano e à cura.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Gemas</td><td>Até 600. Cada encaixe aceita só gemas da mesma qualidade.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Resistência das gemas</td><td>No máximo 30% por elemento.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Gift of Life</td><td>Só age em luta e fora da zona de proteção. Não protege contra dano agony.</td><td><span class="s full">Oficial</span></td></tr>
+</tbody></table></section>
+<section class="group" id="prey"><h2>Prey, charms e imbuements</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Espaços de prey</td><td>O primeiro é de todos, o segundo é de contas premium e o terceiro é comprado.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Duração da prey</td><td>2 horas de caça. Uma lista nova é grátis a cada 20 horas; antes disso custa 200 de ouro por nível.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Bônus da prey</td><td>De 1 a 10 estrelas. No máximo: 25% de dano, 30% de defesa, 40% de experiência ou 40% de loot.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Charms</td><td>São 25, com três níveis. Cada criatura pode ter um maior e um menor.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Imbuements</td><td>O tempo só corre em luta, menos nos que ajudam o tempo todo, como o de capacidade.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Pergaminhos de imbuement</td><td>Só dos dois níveis mais fortes.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="desgaste"><h2>Itens que se gastam</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Vestir e tirar</td><td>O tempo corre com o item vestido e para quando ele é tirado.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Fora do jogo</td><td>O tempo para. Em zona de proteção ele continua correndo.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Colares com carga</td><td>Gastam uma carga por golpe do elemento que protegem, se o golpe passou da armadura.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Sem nível ou vocação</td><td>O item não dá o efeito, mas gasta mesmo assim.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="casas"><h2>Casas</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Limite</td><td>3 casas e 1 guildhall por conta.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Leilão</td><td>Dura 7 dias a partir do primeiro lance. O lance e o primeiro aluguel ficam reservados e voltam para quem é superado.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Aluguel</td><td>A cada 30 dias. Quem não paga recebe sete cartas, uma por dia, e depois perde a casa e fica 30 dias sem poder ter outra.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Datas</td><td>Leilões e aluguéis vencidos são resolvidos quando o servidor abre.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Convidados</td><td>Quem sai da lista de convidados é tirado da casa na hora.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="market"><h2>Market, NPCs e banco</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Taxa do market</td><td>2,5% do valor da oferta, de 20 de ouro até 2,5 milhões. Não volta se a oferta for cancelada.</td><td><span class="s full">Oficial</span></td></tr>
+<tr><td>Ofertas</td><td>Até 100 por personagem, só para contas premium. Valem por 30 dias.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Histórico do market</td><td>Guarda 30 dias.</td><td><span class="s own">Nossa</span></td></tr>
+<tr><td>Conversar com NPC</td><td>Até 4 passos de distância e no mesmo andar.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Compras em NPC</td><td>Até 10.000 itens empilháveis ou 100 dos outros por vez.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Pagamento</td><td>Usa primeiro as moedas que o personagem carrega e depois o banco.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Preços de NPC</td><td>Nenhuma loja paga por um item mais do que cobra por ele.</td><td><span class="s own">Nossa</span></td></tr>
+</tbody></table></section>
+<section class="group" id="chat"><h2>Conversa</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Alcance da fala</td><td>8 passos para os lados e 6 para cima e para baixo. O grito chega a 18 e 14.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Excesso de mensagens</td><td>Quatro seguidas. A quinta silencia o jogador por 5 segundos, e o tempo cresce a cada vez.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Intervalos</td><td>30 segundos entre gritos e 2 minutos entre anúncios.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Nível 1</td><td>Não grita nem fala nos canais.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Lista de amigos</td><td>20 nomes na conta grátis e 100 na premium, em até 5 grupos próprios.</td><td><span class="s half">A conferir</span></td></tr>
+</tbody></table></section>
+<section class="group" id="mundo"><h2>Mundo</h2>
+<table class="stack"><thead><tr><th>Regra</th><th>Como é</th><th>Origem</th></tr></thead><tbody>
+<tr><td>Dia e noite</td><td>O dia do mundo dura 1 hora. O sol nasce às 6h e se põe às 17h30, no relógio do jogo.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Andar na diagonal</td><td>Custa o tempo de três passos. Trocar de andar custa dois.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Subir em itens</td><td>Três itens altos empilhados permitem subir um andar.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Jogador parado</td><td>Recebe um aviso aos 15 minutos e sai do jogo no minuto seguinte.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Itens no chão</td><td>Somem quando o servidor reinicia, a não ser dentro de casas com dono.</td><td><span class="s half">A conferir</span></td></tr>
+<tr><td>Limite de itens</td><td>Até 1.000 itens no mesmo lugar do chão.</td><td><span class="s own">Nossa</span></td></tr>
+</tbody></table></section>
+</div></main>
+<footer>
+<div class="in">
+<p>Criado e mantido por <a href="https://github.com/lucasgiovannibr">Lucas Giovanni</a>. Código aberto sob a licença <a href="https://github.com/lucasgiovannibr/kinetix-server/blob/main/LICENSE">GPL-2.0</a>. O <a href="https://github.com/opentibiabr/canary">Canary</a>, da OpenTibiaBR, é a referência de protocolo e regras.</p>
+<p>Projeto independente, sem vínculo com a CipSoft. Tibia é marca registrada da CipSoft GmbH. Este site não usa nenhuma arte do jogo.</p>
+</div>
+</footer>
+<script src="js/map.js"></script>
+<script src="js/find.js"></script>
+</body>
+</html>

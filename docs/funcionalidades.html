@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<!-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+     SPDX-License-Identifier: GPL-2.0-only -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funcionalidades - Kinetix Server</title>
+<meta name="description" content="Tudo o que o Kinetix Server já faz, o que foi provado em jogo e o que ainda falta.">
+<meta property="og:title" content="Funcionalidades - Kinetix Server">
+<meta property="og:description" content="Tudo o que o Kinetix Server já faz, o que foi provado em jogo e o que ainda falta.">
+<meta property="og:image" content="https://lucasgiovannibr.github.io/kinetix-server/img/capa.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Jersey+20&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top ">
+<canvas data-seed="9" aria-hidden="true"></canvas>
+<nav aria-label="Páginas">
+<a href="index.html">Início</a>
+<a href="funcionalidades.html" aria-current="page">Funcionalidades</a>
+<a href="regras.html">Regras</a>
+<a href="changelog.html">Changelog</a>
+<a href="https://github.com/lucasgiovannibr/kinetix-server">GitHub</a>
+</nav>
+<div class="say">
+<h1>Funcionalidades</h1>
+<p>O que o servidor já faz, até onde foi testado e o que ainda falta em cada parte.</p>
+</div>
+</header>
+<main class="band">
+<div class="in">
+<p><b>Provado em jogo</b> quer dizer que o principal foi testado com dois clientes OTClient ligados ao servidor. <b>Teste automático</b> quer dizer que as regras passam nos testes, mas ninguém ainda usou aquilo jogando. Nada foi conferido com o cliente oficial até agora.</p>
+<div class="find">
+<input id="find" type="search" placeholder="Buscar funcionalidade" aria-label="Buscar funcionalidade">
+<button type="button" data-state="" aria-pressed="true">Todas</button>
+<button type="button" data-state="full" aria-pressed="false">Provado em jogo</button>
+<button type="button" data-state="half" aria-pressed="false">Teste automático</button>
+<button type="button" data-state="none" aria-pressed="false">Falta fazer</button>
+</div>
+<nav class="scroll" aria-label="Assuntos"><a href="#mundo">Mundo e personagem</a><a href="#combate">Combate e caça</a><a href="#evolucao">Evolução</a><a href="#economia">Cidade e economia</a><a href="#pessoas">Grupos e conversa</a><a href="#conteudo">Conteúdo</a><a href="#base">Servidor</a><a href="#falta">O que falta</a></nav>
+<p id="none" hidden>Nada encontrado. Tente outra palavra ou escolha “Todas”.</p>
+<section class="group" id="mundo"><h2>Mundo e personagem</h2>
+<article><div><h3>Entrar e andar</h3><span class="s full">Provado em jogo</span></div><div><p>O jogador entra com um personagem do site, vê o mapa e os outros jogadores, anda em todas as direções, segue caminhos longos e usa escadas.</p>
+</div></article>
+<article><div><h3>Itens e mochilas</h3><span class="s full">Provado em jogo</span></div><div><p>Pegar, largar, empilhar, dividir e vestir itens, abrir mochilas dentro de mochilas e ver o que os outros mexem no chão. Peso, armas de duas mãos e aljava são respeitados.</p>
+</div></article>
+<article><div><h3>Anéis, colares e botas que se gastam</h3><span class="s full">Provado em jogo</span></div><div><p>Esses itens dão o efeito só enquanto vestidos e acabam por tempo ou por golpes. O tempo que resta fica no item, mesmo depois de sair do jogo.</p>
+<p class="note">Falta: itens acesos que gastam dentro da mochila, como tochas.</p>
+</div></article>
+<article><div><h3>Salvamento</h3><span class="s full">Provado em jogo</span></div><div><p>Posição, vida, itens, experiência, missões e tudo o mais voltam iguais depois de sair ou de reiniciar o servidor.</p>
+</div></article>
+<article><div><h3>Roupas, montarias e familiares</h3><span class="s half">Teste automático</span></div><div><p>Cada personagem vê só o que serve no sexo e na vocação dele, com cores e acessórios. A montaria desce sozinha em zona de proteção.</p>
+<p class="note">Falta: contratados (hirelings) e pódios.</p>
+</div></article>
+<article><div><h3>Atalhos, ordenação e coleta rápida</h3><span class="s half">Teste automático</span></div><div><p>Equipar por tecla, ordenar mochilas, recolher o loot com um clique para a mochila escolhida de cada categoria e buscar itens no depósito.</p>
+</div></article>
+<article><div><h3>Página do personagem e rankings</h3><span class="s half">Teste automático</span></div><div><p>Resumo, mortes, conquistas, itens, títulos, inspeção, bênçãos e rankings.</p>
+<p class="note">Falta: página da Roda do Destino, página de outro personagem, insígnias e lealdade.</p>
+</div></article>
+<article><div><h3>Treino offline e inatividade</h3><span class="s half">Teste automático</span></div><div><p>O personagem treina enquanto está fora. Quem fica parado recebe um aviso e depois sai do jogo.</p>
+</div></article>
+</section><section class="group" id="combate"><h2>Combate e caça</h2>
+<article><div><h3>Armas, magias e runas</h3><span class="s full">Provado em jogo</span></div><div><p>Combate corpo a corpo, à distância e com varinha, com munição da aljava. Magias e runas têm espera própria e por grupo. Há fogo, veneno, pressa, paralisia, invisibilidade, escudo de mana e outras condições.</p>
+</div></article>
+<article><div><h3>Monstros</h3><span class="s full">Provado em jogo</span></div><div><p>Nascem nos seus lugares, perseguem, atacam, usam magias e deixam loot. Monstros sem ninguém por perto dormem e não gastam processamento.</p>
+<p class="note">Falta: facções, em que monstros lutam entre si.</p>
+</div></article>
+<article><div><h3>Morte e bênçãos</h3><span class="s full">Provado em jogo</span></div><div><p>Quem morre perde experiência e habilidade, pode deixar itens no corpo e volta no templo com a vida cheia. Bênçãos reduzem a perda.</p>
+</div></article>
+<article><div><h3>PvP e skulls</h3><span class="s half">Teste automático</span></div><div><p>Modo seguro, zonas de proteção, skulls branca, amarela, verde, vermelha e preta, e contagem de mortes injustas.</p>
+</div></article>
+<article><div><h3>Analisadores de caçada</h3><span class="s full">Provado em jogo</span></div><div><p>Somam loot, suprimentos, dano e cura de cada um e da party. O líder pode reiniciar a sessão e escolher os preços.</p>
+</div></article>
+<article><div><h3>Chefes e baú de recompensa</h3><span class="s half">Teste automático</span></div><div><p>Cada pessoa que lutou contra o chefe recebe a própria parte no baú de recompensa, conforme o que fez na luta.</p>
+</div></article>
+<article><div><h3>Raids</h3><span class="s half">Teste automático</span></div><div><p>Invasões de monstros com avisos e ondas.</p>
+</div></article>
+</section><section class="group" id="evolucao"><h2>Evolução</h2>
+<article><div><h3>Roda do Destino e gemas</h3><span class="s full">Provado em jogo</span></div><div><p>As 36 fatias, os quatro domínios, as gemas e as melhorias de magia das cinco vocações. Aplicar pontos, revelar, trocar bônus, melhorar grau e desmontar gemas foi testado com o cliente.</p>
+<p class="note">Falta: ver cada bônus agindo numa caçada real e a página da Roda no Cyclopedia.</p>
+</div></article>
+<article><div><h3>Proficiência de armas</h3><span class="s full">Provado em jogo</span></div><div><p>Caçar ensina o personagem sobre a arma que ele usa. Cada nível libera um perk, e até dois deles podem ser transformados com dust. Os 36 tipos de perk existem, mas o efeito deles na luta só passou por teste automático.</p>
+<p class="note">Falta: a oferta de troca já paga se perde se o jogador sair antes de escolher.</p>
+</div></article>
+<article><div><h3>Efeitos da forja em combate</h3><span class="s full">Provado em jogo</span></div><div><p>Onslaught, Ruse, Momentum, Transcendence e Amplification acontecem na luta e aparecem na janela de habilidades.</p>
+</div></article>
+<article><div><h3>Janela da forja</h3><span class="s half">Teste automático</span></div><div><p>Fusão, transferência, convergência, conversão de dust em slivers e cores, histórico, e monstros influenciados e fiendish.</p>
+</div></article>
+<article><div><h3>Bestiário, charms e bosstiário</h3><span class="s half">Teste automático</span></div><div><p>Progresso por criatura, 25 charms com três níveis, chefes escolhidos e a criatura e o chefe do dia.</p>
+<p class="note">Falta: Animus Mastery e alguns avisos na tela.</p>
+</div></article>
+<article><div><h3>Prey</h3><span class="s half">Teste automático</span></div><div><p>Três espaços com bônus de dano, defesa, experiência ou loot contra um monstro escolhido.</p>
+</div></article>
+<article><div><h3>Imbuements</h3><span class="s half">Teste automático</span></div><div><p>Melhorias temporárias no equipamento, feitas no altar ou com pergaminho.</p>
+</div></article>
+</section><section class="group" id="economia"><h2>Cidade e economia</h2>
+<article><div><h3>NPCs e lojas</h3><span class="s full">Provado em jogo</span></div><div><p>Conversa em janela própria, compra e venda. Dos 915 nomes de NPC do Canary, 894 já respondem.</p>
+<p class="note">Falta: olhar um item da loja e os contratados (hirelings).</p>
+</div></article>
+<article><div><h3>Banco</h3><span class="s full">Provado em jogo</span></div><div><p>Depositar, sacar e trocar moedas. O saldo volta igual depois de reiniciar o servidor.</p>
+</div></article>
+<article><div><h3>Depósito, stash e correio</h3><span class="s half">Teste automático</span></div><div><p>Guardar itens nas cidades, juntar material no supply stash e mandar cartas e pacotes, mesmo para quem está fora do jogo.</p>
+</div></article>
+<article><div><h3>Market</h3><span class="s half">Teste automático</span></div><div><p>Ofertas de compra e venda que se completam mesmo com o outro jogador fora do jogo.</p>
+<p class="note">Falta: Tibia Coins e parte das estatísticas.</p>
+</div></article>
+<article><div><h3>Casas e guildhalls</h3><span class="s half">Teste automático</span></div><div><p>Leilão, aluguel, convidados, decoração, saída e transferência. As 993 casas do mapa passaram no teste do banco.</p>
+<p class="note">Falta: dormir nas camas.</p>
+</div></article>
+<article><div><h3>Troca segura</h3><span class="s half">Teste automático</span></div><div><p>Dois jogadores oferecem itens e a troca só acontece se os dois aceitarem o que viram. Mudar a oferta encerra a troca.</p>
+</div></article>
+</section><section class="group" id="pessoas"><h2>Grupos e conversa</h2>
+<article><div><h3>Conversa</h3><span class="s full">Provado em jogo</span></div><div><p>Falar, sussurrar, gritar, mensagem privada e canais públicos, com limite contra excesso de mensagens.</p>
+<p class="note">Falta: silenciar e denunciar jogadores.</p>
+</div></article>
+<article><div><h3>Party</h3><span class="s full">Provado em jogo</span></div><div><p>Convidar, entrar, ver a vida dos companheiros e conversar no canal do grupo. A experiência dividida, com bônus por variedade de vocações, só passou por teste automático.</p>
+<p class="note">Falta: invocações na lista do grupo.</p>
+</div></article>
+<article><div><h3>Procurar grupo</h3><span class="s full">Provado em jogo</span></div><div><p>Anunciar um grupo com níveis, vocações, vagas e horário, receber pedidos e conversar no canal do grupo.</p>
+</div></article>
+<article><div><h3>Guildas</h3><span class="s half">Teste automático</span></div><div><p>Emblemas, canal, mensagem do dia, banco da guilda e guerras. Criar a guilda e mudar membros é feito no site.</p>
+<p class="note">Falta: canal dos líderes.</p>
+</div></article>
+<article><div><h3>Amigos e canais privados</h3><span class="s half">Teste automático</span></div><div><p>Lista de amigos com grupos e aviso de entrada e saída, válida para a conta inteira, e canal próprio com convidados.</p>
+</div></article>
+</section><section class="group" id="conteudo"><h2>Conteúdo</h2>
+<article><div><h3>Scripts do jogo</h3><span class="s full">Provado em jogo</span></div><div><p>Alavancas, baús, comandos e acontecimentos do mundo ficam em Lua. O servidor também roda os scripts do Canary sem alterar nada neles: 5.124 arquivos carregados e só 3 com erro.</p>
+<p class="note">Falta: 112 funções que alguns desses scripts pedem e uma trava contra script que nunca termina.</p>
+</div></article>
+<article><div><h3>Portas</h3><span class="s full">Provado em jogo</span></div><div><p>Portas comuns, trancadas com chave, de nível e de missão, já escritas na linguagem de scripts do próprio Kinetix. As de nível e de missão só passaram por teste automático.</p>
+</div></article>
+<article><div><h3>Missões</h3><span class="s half">Teste automático</span></div><div><p>Diário de missões e o progresso de cada personagem.</p>
+<p class="note">Falta: provar uma missão longa do começo ao fim com o cliente.</p>
+</div></article>
+<article><div><h3>Cartas, placas e livros</h3><span class="s half">Teste automático</span></div><div><p>Ler e escrever em itens de texto.</p>
+</div></article>
+</section><section class="group" id="base"><h2>Servidor</h2>
+<article><div><h3>Vários mundos</h3><span class="s half">Teste automático</span></div><div><p>Cada mundo é um servidor com banco próprio. Contas, senhas e premium são do site e valem para todos.</p>
+<p class="note">Falta: recusar personagem de outro mundo, o que depende do site.</p>
+</div></article>
+<article><div><h3>Personagens vindos do Canary</h3><span class="s half">Teste automático</span></div><div><p>O servidor lê o banco antigo sem alterar nada nele e copia itens, missões, bestiário, casas e guildas para o banco novo.</p>
+</div></article>
+<article><div><h3>Proteções da conexão</h3><span class="s half">Teste automático</span></div><div><p>Limite de conexões por endereço, tempo máximo de envio e corte de quem não acompanha o ritmo das mensagens.</p>
+</div></article>
+<article><div><h3>Taxas do servidor</h3><span class="s half">Teste automático</span></div><div><p>Experiência por faixa de nível, habilidade, magia, loot, bestiário e proficiência podem ser ajustados na configuração.</p>
+</div></article>
+</section><section class="group" id="falta"><h2>O que falta</h2>
+<article><div><h3>Loja, recompensa diária, quadro de tarefas e calendário</h3><span class="s none">Falta fazer</span></div><div><p>Parte vem dos scripts do Canary e ainda precisa ser conferida em jogo.</p>
+</div></article>
+<article><div><h3>Denúncias, pódios e opções do exiva</h3><span class="s none">Falta fazer</span></div><div><p>Pedidos menores do cliente que o servidor ainda não atende.</p>
+</div></article>
+<article><div><h3>Preparação para abrir ao público</h3><span class="s none">Falta fazer</span></div><div><p>Medições durante o jogo, teste com muitos jogadores, cópia de segurança e conferência final de cada sistema com o cliente oficial.</p>
+</div></article>
+</section></div></main>
+<footer>
+<div class="in">
+<p>Criado e mantido por <a href="https://github.com/lucasgiovannibr">Lucas Giovanni</a>. Código aberto sob a licença <a href="https://github.com/lucasgiovannibr/kinetix-server/blob/main/LICENSE">GPL-2.0</a>. O <a href="https://github.com/opentibiabr/canary">Canary</a>, da OpenTibiaBR, é a referência de protocolo e regras.</p>
+<p>Projeto independente, sem vínculo com a CipSoft. Tibia é marca registrada da CipSoft GmbH. Este site não usa nenhuma arte do jogo.</p>
+</div>
+</footer>
+<script src="js/map.js"></script>
+<script src="js/find.js"></script>
+</body>
+</html>

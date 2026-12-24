@@ -1,29 +1,67 @@
+<p align="center">
+  <a href="https://lucasgiovannibr.github.io/kinetix-server/"><img src="docs/img/capa.png" alt="Kinetix Server: servidor de MMORPG de código aberto em Rust, para o protocolo 15.40" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://lucasgiovannibr.github.io/kinetix-server/"><b>Site</b></a> ·
+  <a href="https://lucasgiovannibr.github.io/kinetix-server/funcionalidades.html">Funcionalidades</a> ·
+  <a href="https://lucasgiovannibr.github.io/kinetix-server/regras.html">Regras do jogo</a> ·
+  <a href="https://lucasgiovannibr.github.io/kinetix-server/changelog.html">Changelog</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/lucasgiovannibr/kinetix-server/actions/workflows/ci.yml"><img src="https://github.com/lucasgiovannibr/kinetix-server/actions/workflows/ci.yml/badge.svg" alt="Situação dos testes automáticos"></a>
+</p>
+
 # Kinetix Server
 
-Servidor de MMORPG em Rust para o protocolo 15.40, com conteúdo de jogo em Lua.
+Servidor de MMORPG de código aberto para o protocolo 15.40. O motor é novo, feito em Rust, e o conteúdo do jogo fica em scripts Lua.
 
-O motor tem projeto próprio. O [Canary](https://github.com/opentibiabr/canary) serve de referência para protocolo e regras, e parte dos scripts Lua dele já funciona por uma camada de compatibilidade.
+O [Canary](https://github.com/opentibiabr/canary) serve de referência para o protocolo e as regras, e a maior parte dos scripts dele já roda aqui sem alteração.
 
-## Situação
+> **Em desenvolvimento.** Já dá para jogar, mas o Kinetix ainda não está pronto para um servidor aberto ao público.
 
-Em desenvolvimento. Já funcionam mapa, itens, monstros, combate, magias, NPCs, grupos, guildas, casas, market, bestiário, prey, forja, Roda do Destino e proficiência de armas, com os personagens salvos em banco próprio. Boa parte dos scripts Lua do Canary já roda. Ainda não está pronto para um servidor aberto ao público.
+## O que já funciona
 
-Para compilar é preciso o [Rust](https://rustup.rs) e um compilador C. Copie `config.example.toml` para `config.toml`, informe a chave RSA, o mundo, os bancos, o mapa, os arquivos de itens e os scripts, e execute `cargo run --release`.
+| Parte | O que tem |
+|---|---|
+| Mundo e personagem | Mapa completo, itens, mochilas, roupas, títulos e rankings |
+| Combate e caça | Armas, magias, runas, monstros, chefes, PvP, morte e analisadores de caçada |
+| Evolução | Forja, Roda do Destino, proficiência de armas, prey, bestiário e imbuements |
+| Cidade e economia | NPCs, lojas, banco, depósito, correio, market, casas e troca segura |
+| Grupos e conversa | Party, guildas, procurar grupo, canais e lista de amigos |
 
-## Objetivos
+Cada item tem um nível de teste diferente. A página de [funcionalidades](https://lucasgiovannibr.github.io/kinetix-server/funcionalidades.html) mostra o que foi provado em jogo, o que só passou por teste automático e o que falta.
 
-- Consumir bem menos memória que o Canary, com medições publicadas.
-- Motor organizado em módulos com responsabilidades claras.
-- Estado do jogo em uma única thread, sem disputa entre threads.
-- API Lua mais segura, com caminho de migração para os scripts do Canary.
-- Cada funcionalidade entregue com testes.
+## Memória e tempo de início
 
-## Autoria e créditos
+| Medida | Canary | Kinetix |
+|---|---|---|
+| Memória depois de iniciar, sem jogadores | 1.566 MB | **307 MB** |
+| Tempo até aceitar jogadores | 51,8 s | **até 2,5 s** |
+
+Medido em 24 de dezembro de 2026, no mesmo computador, com o mesmo mapa e os mesmos scripts. A comparação ainda não é completa: o Kinetix não tem todas as funções do Canary e nenhum dos dois foi medido com muitos jogadores.
+
+## Como executar
+
+Você precisa do [Rust](https://rustup.rs), de um compilador C e de um banco MySQL. O mapa, os arquivos do cliente e o site com as contas não vêm no repositório.
+
+1. Copie `config.example.toml` para `config.toml`.
+2. Informe no arquivo a chave RSA, o mundo, os bancos, o mapa, os arquivos de itens e os scripts. Cada opção tem uma explicação ao lado.
+3. Execute:
+
+```sh
+cargo run --release
+```
+
+## Como ajudar
+
+Achou um erro ou uma regra diferente do jogo oficial? [Abra uma issue](https://github.com/lucasgiovannibr/kinetix-server/issues/new/choose) e escolha o formulário. Nas regras, um vídeo ou uma página oficial ajuda muito, porque várias ainda estão marcadas como “a conferir”.
+
+## Autoria e licença
 
 Criado e mantido por **Lucas Giovanni** ([@lucasgiovannibr](https://github.com/lucasgiovannibr)). Copyright (C) 2026 Lucas Giovanni. Veja [AUTHORS](AUTHORS).
 
-O [Canary](https://github.com/opentibiabr/canary), da OpenTibiaBR, é a referência de protocolo e regras.
+A licença é a [GPL-2.0](LICENSE), a mesma do Canary, projeto do qual este deriva. Você pode usar, alterar e redistribuir o Kinetix Server; ao redistribuir, mantenha os avisos de autoria dos arquivos e publique o código sob a mesma licença.
 
-## Licença
-
-[GPL-2.0](LICENSE), a mesma do Canary, projeto do qual este deriva. Você pode usar, alterar e redistribuir o Kinetix Server; ao redistribuir, mantenha os avisos de autoria dos arquivos e publique o código sob a mesma licença.
+Projeto independente, sem vínculo com a CipSoft. Tibia é marca registrada da CipSoft GmbH.

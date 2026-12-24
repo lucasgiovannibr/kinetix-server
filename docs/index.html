@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+     SPDX-License-Identifier: GPL-2.0-only -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinetix Server</title>
+<meta name="description" content="Servidor de MMORPG de código aberto em Rust, para o protocolo 15.40. Funcionalidades, regras do jogo e changelog.">
+<meta property="og:title" content="Kinetix Server">
+<meta property="og:description" content="Servidor de MMORPG de código aberto em Rust, para o protocolo 15.40. Funcionalidades, regras do jogo e changelog.">
+<meta property="og:image" content="https://lucasgiovannibr.github.io/kinetix-server/img/capa.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Jersey+20&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top home">
+<canvas data-seed="21" aria-hidden="true"></canvas>
+<nav aria-label="Páginas">
+<a href="index.html" aria-current="page">Início</a>
+<a href="funcionalidades.html">Funcionalidades</a>
+<a href="regras.html">Regras</a>
+<a href="changelog.html">Changelog</a>
+<a href="https://github.com/lucasgiovannibr/kinetix-server">GitHub</a>
+</nav>
+<div class="say">
+<h1>Kinetix Server</h1>
+<p>Um servidor de MMORPG de código aberto para o protocolo 15.40. O motor é novo, feito em Rust, e o conteúdo do jogo fica em scripts Lua.</p>
+<div class="go"><a href="funcionalidades.html">Ver funcionalidades</a><a href="regras.html">Regras do jogo</a></div>
+</div>
+</header>
+<main>
+<section class="band">
+<div class="in">
+<h2>Um quinto da memória do Canary</h2>
+<p>Medido no mesmo computador, com o mesmo mapa e os mesmos scripts, sem jogadores conectados.</p>
+<div class="two">
+<div>
+<h3>Memória depois de iniciar</h3>
+<div class="bar ours"><span>Kinetix</span><i style="--w:19.6%"></i><b>307 MB, já com 82.999 monstros no mapa</b></div>
+<div class="bar"><span>Canary</span><i style="--w:100%"></i><b>1.566 MB</b></div>
+</div>
+<div>
+<h3>Tempo até aceitar jogadores</h3>
+<div class="bar ours"><span>Kinetix</span><i style="--w:4.8%"></i><b>até 2,5 segundos</b></div>
+<div class="bar"><span>Canary</span><i style="--w:100%"></i><b>51,8 segundos</b></div>
+</div>
+</div>
+<p class="note" style="margin-top:24px">Medição de 24 de dezembro de 2026. A comparação ainda não é completa: o Canary foi medido uma vez só, o Kinetix ainda não tem todas as funções dele e nenhum dos dois foi medido com muitos jogadores.</p>
+</div>
+</section>
+
+<section class="band sea">
+<div class="in">
+<h2>O que já funciona</h2>
+<ul class="areas">
+<li><h3><a href="funcionalidades.html#mundo">Mundo e personagem</a></h3><p>Mapa completo, dia e noite, inventário, mochilas, roupas, títulos e rankings.</p></li>
+<li><h3><a href="funcionalidades.html#combate">Combate e caça</a></h3><p>Armas, magias, runas, monstros, chefes, PvP com skulls e morte com perda.</p></li>
+<li><h3><a href="funcionalidades.html#evolucao">Evolução</a></h3><p>Forja, Roda do Destino, proficiência de armas, prey, bestiário e imbuements.</p></li>
+<li><h3><a href="funcionalidades.html#economia">Cidade e economia</a></h3><p>NPCs, lojas, banco, depósito, correio, market, casas e troca segura.</p></li>
+<li><h3><a href="funcionalidades.html#pessoas">Grupos e conversa</a></h3><p>Party, guildas com guerra, procurar grupo, canais e lista de amigos.</p></li>
+<li><h3><a href="funcionalidades.html#conteudo">Conteúdo em scripts</a></h3><p>Portas, alavancas, baús, missões e raids. A maior parte dos scripts do Canary já roda.</p></li>
+</ul>
+</div>
+</section>
+
+<section class="band">
+<div class="in two">
+<div>
+<h2>Nada se perde, nada se duplica</h2>
+<ul class="plain">
+<li>Quem trocou itens é salvo junto: a troca vale para os dois lados ou para nenhum.</li>
+<li>Cada item tem um número único. O banco recusa o mesmo item em dois lugares.</li>
+<li>Compras, forja, market e casas conferem tudo antes de cobrar.</li>
+<li>O progresso é salvo ao sair, a cada 5 minutos e ao fechar o servidor.</li>
+<li>Se o banco cair, o servidor guarda a gravação e tenta de novo.</li>
+</ul>
+<p class="note">Uma queda brusca, como falta de energia, ainda pode perder até 5 minutos.</p>
+</div>
+<div>
+<h2>Ainda em desenvolvimento</h2>
+<p>O Kinetix ainda não está pronto para um servidor aberto ao público. Antes disso faltam:</p>
+<ul class="plain">
+<li>provar uma missão longa do começo ao fim;</li>
+<li>conferir cada sistema com o cliente oficial, porque até aqui os testes em jogo usaram o OTClient;</li>
+<li>testar com muitos jogadores ao mesmo tempo;</li>
+<li>terminar os <a href="funcionalidades.html#falta">sistemas que faltam</a>.</li>
+</ul>
+<p>O que entrou por último está no <a href="changelog.html">changelog</a>.</p>
+</div>
+</div>
+</section>
+</main>
+<footer>
+<div class="in">
+<p>Criado e mantido por <a href="https://github.com/lucasgiovannibr">Lucas Giovanni</a>. Código aberto sob a licença <a href="https://github.com/lucasgiovannibr/kinetix-server/blob/main/LICENSE">GPL-2.0</a>. O <a href="https://github.com/opentibiabr/canary">Canary</a>, da OpenTibiaBR, é a referência de protocolo e regras.</p>
+<p>Projeto independente, sem vínculo com a CipSoft. Tibia é marca registrada da CipSoft GmbH. Este site não usa nenhuma arte do jogo.</p>
+</div>
+</footer>
+<script src="js/map.js"></script>
+
+</body>
+</html>

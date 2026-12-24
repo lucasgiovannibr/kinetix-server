@@ -1,0 +1,31 @@
+name: Regra diferente do oficial
+description: O jogo se comporta de um jeito aqui e de outro no jogo oficial.
+title: "Regra: "
+labels: [enhancement]
+body:
+  - type: input
+    id: system
+    attributes:
+      label: Sistema
+      placeholder: Combate, forja, casas...
+    validations:
+      required: true
+  - type: textarea
+    id: here
+    attributes:
+      label: Como é no Kinetix
+    validations:
+      required: true
+  - type: textarea
+    id: official
+    attributes:
+      label: Como é no jogo oficial
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: De onde vem a informação
+      description: Vídeo, anúncio da CipSoft, manual ou teste seu no jogo oficial. Página de servidor privado não serve de prova.
+    validations:
+      required: true

@@ -1,0 +1,38 @@
+name: Erro
+description: Algo não funciona, trava ou se perde.
+title: "Erro: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu?
+      description: Conte também o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como repetir
+      placeholder: |
+        1. Entrar com um knight
+        2. Abrir a mochila
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit do servidor
+      description: O resultado de `git rev-parse --short HEAD`.
+  - type: input
+    id: client
+    attributes:
+      label: Cliente usado
+      placeholder: Oficial 15.40, OTClient...
+  - type: textarea
+    id: log
+    attributes:
+      label: Mensagens do servidor
+      description: Antes de colar, apague senhas, chaves e endereços.
+      render: text
