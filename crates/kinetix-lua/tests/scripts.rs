@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What scripts can do, in the API of this server and in the one of Canary.
 #![allow(clippy::unwrap_used)]
 

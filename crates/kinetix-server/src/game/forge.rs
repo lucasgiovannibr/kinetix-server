@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The Exaltation Forge, as its window shows it.
 
 use std::collections::BTreeMap;

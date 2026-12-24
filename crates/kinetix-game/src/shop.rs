@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Buying from NPCs and selling to them. Paying and receiving are one
 //! operation: either both happen or none.
 

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Regions of the map, for scripts. They are known by number.
 
 use kinetix_game::World;

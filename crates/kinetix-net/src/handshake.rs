@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use kinetix_protocol::{

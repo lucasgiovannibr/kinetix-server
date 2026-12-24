@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What changes about a character while it plays, apart from items and data
 //! of scripts.
 
@@ -81,6 +84,7 @@ pub struct Progress {
     pub dust_limit: u16,
     /// The latest last.
     pub forgings: Vec<StoredForging>,
+    pub wheel: crate::StoredWheel,
     pub chronicle: crate::StoredChronicle,
     /// What only the game can work out for rankings, by the number of each.
     pub scores: Vec<(u8, u64)>,
@@ -126,7 +130,7 @@ pub const COLUMNS: &str = "sex, vocation, virtue, town_id, experience, health, m
     look_feet, look_addons, mount, mount_head, mount_body, mount_legs, mount_feet, any_mount, \
     familiar, charm_points, charm_echoes, charm_expansion, \
     prey_cards, all_preys, boss_one, boss_two, boss_removals, \
-    loot_to_backpack, is_staff, dust, dust_limit";
+    loot_to_backpack, is_staff, dust, dust_limit, wheel_scrolls, wheel_began, gift_left";
 
 /// Companions of each kind.
 const MOUNT: u8 = 1;
@@ -178,12 +182,18 @@ impl Progress {
             is_staff: number::<u8>(row, "is_staff")? != 0,
             dust: number(row, "dust")?,
             dust_limit: number(row, "dust_limit")?,
+            wheel: crate::StoredWheel {
+                scrolls: number(row, "wheel_scrolls")?,
+                began: number::<u8>(row, "wheel_began")? != 0,
+                gift_left: number(row, "gift_left")?,
+                ..crate::StoredWheel::default()
+            },
             ..Self::default()
         })
     }
 
     /// The values of [`COLUMNS`], in the same order.
-    pub(crate) fn columns(&self) -> [u64; 38] {
+    pub(crate) fn columns(&self) -> [u64; 41] {
         let [head, body, legs, feet] = self.outfit.colors;
         let [boss_one, boss_two] = self.bosses;
         let [mount_head, mount_body, mount_legs, mount_feet] = self.mount_colors;
@@ -226,6 +236,9 @@ impl Progress {
             self.is_staff.into(),
             self.dust.into(),
             self.dust_limit.into(),
+            self.wheel.scrolls.into(),
+            self.wheel.began.into(),
+            self.wheel.gift_left.into(),
         ]
     }
 
@@ -340,6 +353,7 @@ impl Progress {
         .fetch_all(&mut *connection)
         .await?;
         self.friends = crate::friends::read(&mut *connection, id).await?;
+        crate::wheel::read(&mut self.wheel, &mut *connection, id).await?;
         self.chronicle = crate::chronicle::read(&mut *connection, id).await?;
         self.forgings = sqlx::query_as(
             "SELECT forged_at, work, first_type, second_type, tier, worked, luck, cores, dust, \
@@ -456,6 +470,8 @@ impl Progress {
                 replace(connection, table, columns, id, &part(self)).await?;
             }
         }
+        let wheel = before.map(|old| &old.wheel);
+        crate::wheel::write(&self.wheel, wheel, &mut *connection, id).await?;
         let chronicle = before.map(|old| &old.chronicle);
         crate::chronicle::write(&mut *connection, id, &self.chronicle, chronicle).await?;
         if before.map_or(!self.forgings.is_empty(), |old| {

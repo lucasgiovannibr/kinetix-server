@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Keys and buttons that handle many things at once.
 #![allow(
     clippy::unwrap_used,

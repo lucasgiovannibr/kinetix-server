@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Lists of who may come in, as players write them: a name on each line,
 //! `@Guild`, `Rank@Guild` or `*` for everyone. Lines with `#` are notes.
 

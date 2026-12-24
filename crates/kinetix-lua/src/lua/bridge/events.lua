@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- How Canary's scripts register themselves, keep values and write to the log.
 local kinetix, parts = ...
 local native, classes = kinetix.native, parts.classes

@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Houses as Canary's scripts know them. An object holds only the number of
 -- the house. They change hands in the Cyclopedia, so the ways Canary has to
 -- sell them by command are not here.

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Using things. What happens is up to scripts, so the world only checks what
 //! the player may reach and asks; see [`Trigger`].
 

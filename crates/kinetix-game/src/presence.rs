@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Players who stop playing without leaving.
 
 use crate::{Creature, CreatureId, MessageKind, World, combat::zone};

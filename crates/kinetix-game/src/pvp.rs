@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Fights between players: who may start one, and what it costs.
 
 use crate::{Affliction, Ailment, Creature, CreatureId, GameEvent, MessageKind, Refusal, World};

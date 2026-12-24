@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Item types of doors: { closed, open } and, for those with a lock, the locked one.
 return {
 	plain = {

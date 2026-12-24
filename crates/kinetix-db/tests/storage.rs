@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Loads and saves on a real server, in databases created for the test and
 //! removed at the end:
 //! `KINETIX_TEST_DATABASE=mysql://user:password@host cargo test -p kinetix-db -- --ignored`
@@ -11,7 +14,8 @@ use kinetix_core::{
 };
 use kinetix_db::{
     Character, CharacterSave, Database, Delivery, LoadError, LoginError, Measure, OpenError,
-    Opened, Pass, Save, Skill, Storage, StorageError, StoredFall, StoredPrey,
+    Opened, Pass, Save, Skill, Storage, StorageError, StoredFall, StoredGem, StoredPrey,
+    StoredWheel,
 };
 use sqlx::{AssertSqlSafe, MySqlPool, mysql::MySqlConnectOptions};
 
@@ -115,6 +119,13 @@ INSERT INTO market_offers (player_id, sale, itemtype, amount, created, anonymous
 INSERT INTO market_history (player_id, sale, itemtype, amount, price, expires_at, inserted, state, tier) VALUES
   (1, 1, 3031, 9, 4, 0, UNIX_TIMESTAMP() - 60, 3, 0), (6, 0, 3031, 9, 4, 0, UNIX_TIMESTAMP() - 60, 255, 0),
   (1, 1, 3031, 9, 4, 0, 1000, 3, 0);
+CREATE TABLE player_wheeldata (player_id INT PRIMARY KEY, slot BLOB NOT NULL);
+INSERT INTO player_wheeldata VALUES (1, X'0F3200160A00010000');
+INSERT INTO player_storage VALUES (1, 43200, 600);
+INSERT INTO kv_store VALUES ('player.1.wheel-of-destiny.scrolls.basic', 0, X'3001'),
+  ('player.1.wheel-of-destiny.gems.initialGems', 0, X'3001'), ('player.1.wheel-of-destiny.gems.Lesser.31.grade', 0, X'1002'),
+  ('player.1.wheel-of-destiny.gems.active.vessel1', 0, X'0A026232'),
+  ('player.1.wheel-of-destiny.gems.revealed.b2', 0, X'2A7E0A0C0A047575696412040A0262320A0C0A066C6F636B6564120230010A0E0A08616666696E697479120210020A0D0A077175616C697479120210010A140A0E62617369634D6F64696669657231120210050A140A0E62617369634D6F64696669657232120210070A150A0F73757072656D654D6F64696669657212021009');
 CREATE TABLE player_spells (player_id INT, name VARCHAR(255));
 INSERT INTO player_spells VALUES (1, 'Light Healing'), (1, 'light healing');
 INSERT INTO accounts (id, lastday) VALUES (1, 1800086400), (2, 0);
@@ -264,6 +275,25 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
         (1_795_943_100, 2)
     );
     assert_eq!((ana.progress.dust, ana.progress.dust_limit), (90, 140));
+    let gem = StoredGem {
+        number: 1,
+        quality: 1,
+        first_mod: 5,
+        second_mod: 7,
+        supreme_mod: 0,
+        is_locked: 1,
+        vessel: 2,
+    };
+    let wheel = StoredWheel {
+        scrolls: 2,
+        began: true,
+        gift_left: 600,
+        points: vec![(15, 50), (22, 10)],
+        gems: vec![gem],
+        grades: vec![(0, 31, 2)],
+    };
+    assert_eq!(ana.progress.wheel, wheel);
+    assert!(!ana.data.iter().any(|it| it.0.contains("wheel")));
     assert_eq!((ana.progress.prey_cards, ana.progress.all_preys), (7, true));
     assert_eq!(
         (ana.progress.bosses, ana.progress.boss_removals),
@@ -353,6 +383,16 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     progress.friends.groups.push((4, "Rivals".into()));
     progress.containers = vec![(30, 0, backpack.id)];
     progress.scores = vec![(14, 70)];
+    progress.wheel.points = vec![(15, 40)];
+    progress.wheel.grades = vec![(0, 31, 3), (1, 5, 1)];
+    progress.wheel.gems = [4_u16, 9]
+        .map(|number| StoredGem {
+            number,
+            quality: 2,
+            supreme_mod: 113,
+            ..StoredGem::default()
+        })
+        .to_vec();
     progress.dust = 120;
     progress.dust_limit = 140;
     progress.forgings = [3_u16, 5]

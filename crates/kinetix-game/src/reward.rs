@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What strong bosses leave: instead of one corpse, something for everyone
 //! who fought, waiting in the reward chest of each one.
 

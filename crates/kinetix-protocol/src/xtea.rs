@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use std::fmt;
 
 const DELTA: u32 = 0x9E37_79B9;

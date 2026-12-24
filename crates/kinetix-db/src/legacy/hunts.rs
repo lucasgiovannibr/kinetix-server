@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Kills and charms, which the old server kept among the values of scripts
 //! and packed in bytes.
 

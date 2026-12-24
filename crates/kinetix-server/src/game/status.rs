@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What a client is shown about bodies: health, conditions, skills and blows.
 
 use kinetix_core::Element;

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Builds small OTBM files by hand, and checks the real map when it is available.
 #![allow(clippy::unwrap_used)]
 

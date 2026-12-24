@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Prey: monsters a player chose to be better at hunting for a while.
 
 use crate::{Creature, CreatureId, GameEvent, MessageKind, Refusal, World};

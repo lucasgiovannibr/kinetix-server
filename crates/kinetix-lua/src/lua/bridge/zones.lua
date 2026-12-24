@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Zones and callbacks of whole systems, with the names of Canary.
 local kinetix, parts = ...
 local native, classes = kinetix.native, parts.classes

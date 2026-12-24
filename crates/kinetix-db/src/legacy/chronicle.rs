@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Deaths, from the table the old server keeps for its website.
 
 use sqlx::{MySqlPool, Row};

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Fusions, transfers and conversions, with what they take and give.
 #![allow(
     clippy::unwrap_used,

@@ -1,6 +1,9 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Icons, immunity, monks and stances, with the names of Canary.
 local kinetix, parts = ...
-local native, classes = kinetix.native, parts.classes
+local native, classes, combat = kinetix.native, parts.classes, parts.combat
 
 ---------------------------------------------------------------- all creatures
 
@@ -209,6 +212,9 @@ function parts.magic_for(player, kind)
 	elseif mine and mine.defiance and (kind == COMBAT_HOLYDAMAGE or kind == COMBAT_HEALING) then
 		level = level + math.floor(player:getEffectiveSkillLevel(SKILL_DISTANCE) * 6 / 100)
 	end
+	if combat.runic then
+		level = math.floor(level * combat.runic / 100)
+	end
 	return level
 end
 
@@ -236,19 +242,85 @@ end
 
 ------------------------------------------------------- the Wheel of Destiny
 
--- Nobody has a wheel yet, so these are its true answers.
-for name, answer in pairs({
-	instantSkillWOD = false, revelationStageWOD = 0, upgradeSpellsWOD = 0, avatarTimer = 0,
-	getWheelSpellAdditionalArea = false, getWheelSpellAdditionalRange = 0,
-	getWheelSpellAdditionalTarget = 0, getWheelSpellAdditionalDuration = 0,
+-- The names scripts give to stages, by a spell that each of them teaches.
+local taught = {
+	["Divine Grenade"] = 258, ["Great Death Beam"] = 260, ["Beam Mastery"] = 260,
+	["Executioner's Throw"] = 261, ["Twin Burst"] = 262, ["Avatar of Steel"] = 264,
+	["Avatar of Light"] = 265, ["Avatar of Storm"] = 266, ["Avatar of Nature"] = 267,
+	["Divine Empowerment"] = 268, ["Avatar of Balance"] = 283, ["Spiritual Outburst"] = 295,
+}
+
+local function facts_of(player, spell)
+	return native.spell_wheel(player, spell) or { 0, 0, 0, 0, 0, 0 }
+end
+
+function Player:revelationStageWOD(name)
+	return facts_of(self, taught[name] or error("the wheel has no stage called " .. tostring(name), 2))[2]
+end
+
+function Player:instantSkillWOD(name, value)
+	if value ~= nil then
+		error("scripts do not change the wheel", 2)
+	end
+	return self:revelationStageWOD(name) > 0
+end
+
+function Player:upgradeSpellsWOD(name, value)
+	if value ~= nil then
+		error("scripts do not change the wheel", 2)
+	end
+	if name == "Divine Grenade" then
+		-- The engine already makes its later stages stronger, by what the
+		-- official client tells. The script would do it once more.
+		return WHEEL_GRADE_NONE
+	elseif taught[name] then
+		return self:revelationStageWOD(name)
+	end
+	local spell = parts.spell_number(name)
+	return spell and facts_of(self, spell)[1] or 0
+end
+
+for name, place in pairs({
+	getWheelSpellAdditionalTarget = 4, getWheelSpellAdditionalRange = 5, getWheelSpellAdditionalDuration = 6,
 }) do
-	Player[name] = function(_, _, value)
-		if value ~= nil then
-			error("Player." .. name .. " to change the wheel does not exist in Kinetix yet", 2)
-		end
-		return answer
+	Player[name] = function(self, spell)
+		local number = parts.spell_number(spell)
+		return number and facts_of(self, number)[place] or 0
 	end
 end
+
+function Player:getWheelSpellAdditionalArea(spell)
+	local number = parts.spell_number(spell)
+	return number ~= nil and facts_of(self, number)[3] > 0
+end
+
+-- Until when a player is an avatar, in milliseconds of the unix time.
+function Player:avatarTimer(value)
+	if value then
+		native.become_avatar(self, math.max(0, math.floor(value - os.time() * 1000)))
+		return true
+	end
+	local left = native.avatar_left(self)
+	return left > 0 and os.time() * 1000 + left or 0
+end
+
+-- What it would load again is never out of date here.
+function Player:reloadData()
+	return true
+end
+
+-- Scripts call it only after putting the field of Divine Empowerment.
+function Player:onThinkWheelOfDestiny()
+	native.call_field(self)
+	return true
+end
+
+function Player:wheelUnlockScroll(name)
+	return native.read_scroll(self, type(name) == "string" and name or "")
+end
+
+-- Monks that saw the eleven shrines get more points.
+native.set_shrines("storage.49102", 11)
 
 -- The aim that came with the words: nothing until the client sends one.
 function Player:getSpellAim()

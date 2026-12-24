@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Guilds of the old database, all brought over at once.
 
 use sqlx::{MySqlConnection, MySqlPool, Row};

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Day and night. A day of the world lasts an hour, and everything about it
 //! comes from the clock: nothing is kept or saved.
 

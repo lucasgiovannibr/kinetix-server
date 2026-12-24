@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Letters and parcels. What is put on a mailbox waits, stamped, in the inbox
 //! of who sends it until whoever knows every character finds the receiver: if
 //! anything goes wrong in between, the sender still has it.

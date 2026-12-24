@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The scripts of Canary on the real map. Needs its folder:
 //!
 //! `KINETIX_CANARY=<folder> cargo test --release -p kinetix-lua --test datapack -- --ignored`

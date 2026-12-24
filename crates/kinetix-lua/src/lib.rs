@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Lua scripting on top of the game world.
 //!
 //! The engine calls scripts and scripts call the engine back, so the world is

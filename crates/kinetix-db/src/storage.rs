@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Loads and saves characters, one request after the other.
 //!
 //! The order is what keeps items safe: a character that leaves and comes back

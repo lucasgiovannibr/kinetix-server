@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What lies on each tile: the base map plus what changed since.
 
 use kinetix_core::{Attribute, Attributes, Position};

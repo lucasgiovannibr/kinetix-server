@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Guilds, their members and their wars.
 
 use std::collections::{BTreeMap, HashMap};

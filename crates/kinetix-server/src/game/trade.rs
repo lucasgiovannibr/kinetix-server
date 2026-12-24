@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What a client is shown about NPCs, shops and money.
 
 use kinetix_data::items::Extra;

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The list of friends of an account.
 
 use sqlx::{MySql, MySqlConnection, QueryBuilder};

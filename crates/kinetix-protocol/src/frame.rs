@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Framing of the current protocol:
 //!
 //! `u16 blocks | u32 check | u8 padding | payload | padding bytes`

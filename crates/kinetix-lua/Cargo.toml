@@ -2,6 +2,7 @@
 name = "kinetix-lua"
 description = "Lua scripting on top of the game world"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

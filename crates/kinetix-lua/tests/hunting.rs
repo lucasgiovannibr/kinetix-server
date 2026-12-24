@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Spells, runes and monsters of Canary, cast and hunted on the real map.
 //! Needs its folder, as `datapack.rs` does.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
@@ -349,4 +352,160 @@ fn every_spell_of_canary_can_be_cast() {
             game.place(place);
         }
     }
+}
+
+/// Every slice full.
+fn full_wheel() -> kinetix_game::Points {
+    let quarter = |numbers: [usize; 9]| {
+        numbers
+            .into_iter()
+            .zip([200, 150, 150, 100, 100, 100, 75, 75, 50])
+    };
+    let mut points = [0; kinetix_game::SLICES];
+    for quarter in [
+        quarter([1, 2, 7, 3, 8, 13, 9, 14, 15]),
+        quarter([6, 5, 12, 4, 11, 18, 10, 17, 16]),
+        quarter([31, 25, 32, 19, 26, 33, 20, 27, 21]),
+        quarter([36, 30, 35, 24, 29, 34, 23, 28, 22]),
+    ] {
+        for (number, most) in quarter {
+            points[number - 1] = most;
+        }
+    }
+    points
+}
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn the_wheel_teaches_spells_of_canary() {
+    const TWO_HANDED: u16 = 3265;
+    const BOW: u16 = 3350;
+    const FISTS: u16 = 17_828;
+    let mut game = start();
+    let place = game.position();
+    let slot = |item: u16, slot| kinetix_core::StoredItem {
+        id: 900 + u64::from(item),
+        place: kinetix_core::ItemPlace::Body(slot),
+        type_id: item,
+        count: 1,
+        attributes: None,
+    };
+    for (vocation, weapon, spells) in [
+        (
+            8,
+            TWO_HANDED,
+            vec![(261, "exori amp kor"), (264, "uteta res eq")],
+        ),
+        (
+            7,
+            BOW,
+            vec![
+                (268, "utevo grav san"),
+                (258, "exevo tempo mas san"),
+                (265, "uteta res sac"),
+            ],
+        ),
+        (
+            5,
+            3265,
+            vec![(260, "exevo max mort"), (266, "uteta res ven")],
+        ),
+        (
+            6,
+            3265,
+            vec![
+                (263, "exevo ulus frigo"),
+                (262, "exevo ulus tera"),
+                (267, "uteta res dru"),
+            ],
+        ),
+        (
+            10,
+            FISTS,
+            vec![(295, "exori gran mas nia"), (283, "uteta res tio")],
+        ),
+    ] {
+        game.become_hunter(vocation, 6_000);
+        game.world
+            .borrow_mut()
+            .equip(game.player, vec![slot(weapon, 6)]);
+        let known = |game: &Game, spell| {
+            let world = game.world.borrow();
+            world.known_spells(game.player).contains(&spell)
+        };
+        for (_, words) in &spells {
+            game.told();
+            game.say(words);
+            assert_eq!(game.told(), ["You need to learn this spell first."]);
+        }
+        let points = full_wheel();
+        game.world
+            .borrow_mut()
+            .apply_wheel(game.player, &points, [None; 8]);
+        game.engine.settle(game.now);
+        for (spell, words) in spells {
+            assert!(known(&game, spell), "{words}");
+            game.place(place);
+            game.world.borrow_mut().set_health(game.player, 100_000);
+            game.world
+                .borrow_mut()
+                .turn(game.player, kinetix_core::Direction::East);
+            // Some of them share a wait.
+            game.now += 60_000;
+            let ox = game.monster("Dragon Lord", 2, 0);
+            let whole = game.health(ox).unwrap();
+            game.world.borrow_mut().set_target(game.player, Some(ox));
+            game.told();
+            let mana = game.mana();
+            game.say(words);
+            assert!(game.mana() < mana, "{words}: {:?}", game.told());
+            game.live(3_500);
+            let left = game.health(ox).unwrap_or(0);
+            let world = &game.world;
+            match spell {
+                264..=267 | 283 => {
+                    assert!(world.borrow().avatar_left(game.player) > 0);
+                    game.live(15_000);
+                    assert_eq!(game.world.borrow().avatar_left(game.player), 0);
+                }
+                268 => {}
+                _ => assert!(left < whole, "{words} did nothing"),
+            }
+            game.world.borrow_mut().remove_creature(ox);
+            game.engine.settle(game.now);
+        }
+        game.world
+            .borrow_mut()
+            .set_time(game.now + 10 * 3600 * 1000);
+        game.now += 10 * 3600 * 1000;
+        // Everything given back for the next one, which can be done anywhere
+        // only like this.
+        game.change(|player| {
+            player.wheel = kinetix_game::Wheel::default();
+        });
+    }
+}
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn a_scroll_of_canary_gives_points_once() {
+    const SCROLL: u16 = 43_947;
+    let mut game = start();
+    game.become_hunter(KNIGHT, 100);
+    for item in [BACKPACK, SCROLL, SCROLL] {
+        game.run(&format!("assert(world.players()[1]:give({item}, 1))"));
+    }
+    game.use_from(Spot::Body(3), 0, BACKPACK, UseOn::Itself { window: 0 });
+    let from = Spot::Window {
+        window: 0,
+        index: 0,
+    };
+    for _ in 0..2 {
+        game.now += 5_000;
+        game.world.borrow_mut().set_time(game.now);
+        game.use_from(from, 0, SCROLL, UseOn::Itself { window: 1 });
+    }
+    let world = game.world.borrow();
+    assert_eq!(world.wheel_points(game.player), (50, 5));
+    assert_eq!(world.count_carried(game.player, SCROLL, None), 1);
 }

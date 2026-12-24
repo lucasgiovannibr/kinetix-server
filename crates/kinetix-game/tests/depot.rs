@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The depot, the supply stash and the mail: whatever goes in comes out.
 #![allow(
     clippy::unwrap_used,

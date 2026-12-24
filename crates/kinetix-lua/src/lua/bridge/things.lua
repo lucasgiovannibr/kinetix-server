@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Players, items and item types, with the names of Canary.
 local kinetix, parts = ...
 local native, classes = kinetix.native, parts.classes

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Channels of the chat that players open for whom they invite.
 
 use std::collections::BTreeMap;

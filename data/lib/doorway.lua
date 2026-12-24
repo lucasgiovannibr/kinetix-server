@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- What all doors do: open, close and let no one be caught in between.
 local OPEN_SOUND, CLOSE_SOUND = 2674, 2675
 

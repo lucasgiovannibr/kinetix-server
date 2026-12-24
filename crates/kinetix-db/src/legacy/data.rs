@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What scripts kept in the old database: numbered values and named ones,
 //! these as Protocol Buffers.
 

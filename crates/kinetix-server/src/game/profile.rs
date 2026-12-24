@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Pages about a character in the Cyclopedia.
 
 use kinetix_core::Element;
@@ -375,14 +378,20 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
     let Some(player) = world.creature(id).and_then(Creature::player) else {
         return;
     };
-    let [base, gear, imbued] = world.edge_sources(id);
+    let [base, gear, imbued, wheel] = world.edge_sources(id);
     let whole = world.edge(id);
     let facts = world.weapon_facts(id);
     let (element, part) = facts.element.unwrap_or_default();
     let converted = i32::from(part) * 10_000 / i32::from(facts.attack.max(1));
     let parts = |of: fn(kinetix_data::gear::Edge) -> u16| {
         let part = |edge| i32::from(of(edge));
-        (part(whole), part(base), part(gear), part(imbued))
+        (
+            part(whole),
+            part(base),
+            part(gear),
+            part(imbued),
+            part(wheel),
+        )
     };
     let chance = parts(|edge| edge.critical_chance);
     let damage = parts(|edge| edge.critical_damage);
@@ -390,10 +399,10 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
     let mana = parts(|edge| edge.mana_leech);
     let skill = facts.kind as usize;
     let page = OffencePage {
-        critical_chance: [chance.0, chance.1, chance.2, chance.3, 0, 0, 0],
-        critical_damage: [damage.0, damage.1, damage.2, damage.3, 0, 0],
-        life_leech: [life.0, life.2, life.3, 0, 0],
-        mana_leech: [mana.0, mana.2, mana.3, 0, 0],
+        critical_chance: [chance.0, chance.1, chance.2, chance.3, chance.4, 0, 0],
+        critical_damage: [damage.0, damage.1, damage.2, damage.3, damage.4, 0],
+        life_leech: [life.0, life.2, life.3, life.4, 0],
+        mana_leech: [mana.0, mana.2, mana.3, mana.4, 0],
         flat_bonus: small(flat_bonus(player.level)),
         damage: small(world.weapon_damage(id)),
         attack: facts.attack,
@@ -411,8 +420,11 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
 fn write_defence(session: &mut Session, world: &World, id: CreatureId) {
     const SHIELDING: usize = 5;
     let resistances = Element::ALL.into_iter().filter_map(|element| {
-        let value = world.resistance(id, element);
-        (value != 0).then(|| (status::client_element(element), value * 100))
+        let wheel = world
+            .wheel(id)
+            .map(|wheel| wheel.powers().resistance(element));
+        let value = world.resistance(id, element) * 100 + i32::from(wheel.unwrap_or(0));
+        (value != 0).then(|| (status::client_element(element), value))
     });
     let defense = small(world.defense(id));
     let skill = world.skill_level(id, SHIELDING);
@@ -420,11 +432,15 @@ fn write_defence(session: &mut Session, world: &World, id: CreatureId) {
     #[allow(clippy::cast_possible_truncation)]
     let mitigation = (world.mitigation(id) * 100.0).round() as i32;
     const NEUTRAL: i32 = 10_000;
+    let powers = world.wheel(id).map(kinetix_game::Wheel::powers);
+    let more = powers.map_or(0, |powers| i32::try_from(powers.mitigation).unwrap_or(0));
+    let dodge = powers.map_or(0, |powers| i32::from(powers.dodge));
     let page = DefencePage {
         armor: small(world.armor(id)),
         defense: (defense, defense),
         skill: (6, i16::try_from(skill).unwrap_or(i16::MAX), 0),
-        mitigation: [mitigation, NEUTRAL, 0, 0, NEUTRAL],
+        mitigation: [mitigation, NEUTRAL, 0, 0, NEUTRAL + more],
+        dodge: [dodge, 0, 0, 0, dodge, 0],
         resistances: resistances.collect(),
         ..DefencePage::default()
     };

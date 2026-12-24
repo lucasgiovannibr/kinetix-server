@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The market, as its window shows it.
 
 use kinetix_core::{DealEnd, MarketDeal, MarketOffer, OfferKey};

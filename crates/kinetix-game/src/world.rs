@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BinaryHeap, HashMap, HashSet, VecDeque},
@@ -114,6 +117,11 @@ pub struct World {
     /// Those that serve each master.
     pub(crate) summons: FxHashMap<CreatureId, Vec<CreatureId>>,
     pub(crate) regions: Vec<Region>,
+    /// What there is to know of each spell, by its number.
+    pub(crate) spells: std::collections::BTreeMap<u16, crate::SpellFacts>,
+    /// The value scripts keep about the shrines of monks, and how much of it
+    /// means that all were seen.
+    pub(crate) shrines: Option<(Box<str>, i64)>,
     /// Weapons and ammunition whose effect is up to a script.
     pub scripted_weapons: HashSet<u16>,
 }
@@ -177,6 +185,7 @@ impl World {
         let is_player = creature.player().is_some();
         let id = self.place(creature);
         if is_player {
+            self.refresh_wheel(id);
             self.refresh_speed(id);
             self.wake(id);
             self.stir(id);
@@ -358,7 +367,7 @@ impl World {
     }
 
     /// Tells something that only matters once however many times it happens.
-    pub(crate) fn tell_once(&mut self, event: GameEvent) {
+    pub fn tell_once(&mut self, event: GameEvent) {
         if !self.events.contains(&event) {
             self.events.push(event);
         }

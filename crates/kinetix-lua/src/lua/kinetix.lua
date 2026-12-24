@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- The API of this server. Scripts see what `environment` holds and nothing
 -- else; the bridge builds the old names on top of the same functions.
 local native, check = ...

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What creatures do by themselves, once a second while someone is around.
 
 use kinetix_core::{Direction, Element, Position};
@@ -61,6 +64,7 @@ impl World {
             self.mind_idleness(id);
             self.review_target(id);
             self.review_party(id);
+            self.review_wheel(id);
             if self
                 .creature(id)
                 .is_some_and(|it| it.heeds.has(Heeds::THINKS))

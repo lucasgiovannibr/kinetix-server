@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use std::{fmt, fs, net::SocketAddr, path::Path, path::PathBuf};
 
 use anyhow::{Context, Result};

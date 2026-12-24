@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The bosstiary: how well a player knows each boss, what this gives and the
 //! bosses that leave more for it.
 

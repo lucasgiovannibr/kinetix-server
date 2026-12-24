@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What only monks have: harmony, gathered and spent by their spells, and
 //! the virtue they follow.
 
@@ -96,6 +99,7 @@ impl World {
             self.build_harmony(id, 1);
         }
         self.tell_once(GameEvent::MonkChanged { id });
+        self.begin_sanctuary(id, spent);
         spent
     }
 
@@ -105,7 +109,7 @@ impl World {
         let Some(player) = self.creature(id).and_then(Creature::player) else {
             return 1.0;
         };
-        let each = 7.0 + 0.005 * f64::from(player.level);
+        let each = 7.0 + f64::from(self.ascetic(id)) + 0.005 * f64::from(player.level);
         let each = match player.virtue {
             Virtue::Harmony if self.is_serene(id) => each * 2.0,
             Virtue::Harmony => each * 1.5,
@@ -131,6 +135,10 @@ impl World {
 
     /// Makes a spell wait this long, whatever it says by itself.
     pub fn wait_spell(&mut self, id: CreatureId, spell: u16, time: u32) {
+        // Those of the wheel wait as it says, once they are paid for.
+        if crate::Powers::lesson(spell).is_some() {
+            return;
+        }
         let now = self.now;
         self.make_wait(id, Wait::Spell(spell), time, now);
     }

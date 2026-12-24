@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Moving items between the ground, the body and containers.
 
 use kinetix_core::{GROUND_FLOOR, Position, Spot};

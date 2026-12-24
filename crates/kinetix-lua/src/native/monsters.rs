@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Kinds of monster, read once from the tables scripts describe them with.
 
 use std::sync::Arc;

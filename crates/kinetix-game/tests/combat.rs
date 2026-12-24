@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Hunts, grows, dies and comes back on a small hand-made map.
 #![allow(clippy::unwrap_used, clippy::field_reassign_with_default)]
 

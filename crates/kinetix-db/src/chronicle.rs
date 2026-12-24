@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What happened to characters and how they compare to each other.
 
 use sqlx::{MySql, MySqlConnection, MySqlPool, QueryBuilder};

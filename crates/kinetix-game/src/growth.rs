@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What a player can do with its level, skills and equipment, and how they
 //! grow.
 
@@ -205,6 +208,7 @@ impl World {
             let extra = strength.skills.get(skill).copied().unwrap_or(0);
             level += i64::from(extra) + i64::from(base) * (i64::from(percent) - 100) / 100;
         }
+        level += self.wheel_skill(id, skill);
         u16::try_from(level.max(0)).unwrap_or(u16::MAX)
     }
 
@@ -221,6 +225,7 @@ impl World {
             level += i64::from(strength.magic)
                 + i64::from(base) * (i64::from(strength.magic_percent) - 100) / 100;
         }
+        level += self.wheel_magic(id);
         u16::try_from(level.max(0)).unwrap_or(u16::MAX)
     }
 
@@ -231,7 +236,7 @@ impl World {
         let extra: i32 = worn
             .map(|gear| i32::from(gear.element_magic.get(element)))
             .sum();
-        let whole = i32::from(self.magic_level(id)) + extra;
+        let whole = i32::from(self.magic_level(id)) + extra + self.wheel_magic_of(id, element);
         u16::try_from(whole.max(0)).unwrap_or(u16::MAX)
     }
 
@@ -241,10 +246,10 @@ impl World {
         self.weapon(id).and_then(|(_, _, gear)| gear.bond)
     }
 
-    /// Where the edge of a player comes from: itself, what it wears and the
-    /// imbuements and conditions it has.
+    /// Where the edge of a player comes from: itself, what it wears, the
+    /// imbuements it has and its wheel.
     #[must_use]
-    pub fn edge_sources(&self, id: CreatureId) -> [Edge; 3] {
+    pub fn edge_sources(&self, id: CreatureId) -> [Edge; 4] {
         let gear = self.bare_gear(id).map(|gear| gear.edge);
         let mut worn = Edge::default();
         for more in gear {
@@ -254,7 +259,7 @@ impl World {
         for more in self.worn_imbuements(id) {
             imbued.add(more.gear.edge);
         }
-        [Self::OWN_EDGE, worn, imbued]
+        [Self::OWN_EDGE, worn, imbued, self.wheel_edge(id)]
     }
 
     /// ASSUMED(15.40): every character has 5% for 10% more.
@@ -282,6 +287,7 @@ impl World {
         for more in worn.chain(self.strengths(id).map(|strength| strength.edge)) {
             edge.add(more);
         }
+        edge.add(self.wheel_edge(id));
         edge
     }
 
@@ -412,7 +418,10 @@ impl World {
         let skill =
             f64::from(self.skill_level(id, FightSkill::Shielding as usize)) * rules.skill / 100.0;
         let distance = if ranged { rules.weapon } else { 1.0 };
-        ((skill + factor * defense / 100.0) * FIGHTING * distance * 100.0).ceil() / 100.0
+        let more = self.powers(id).map_or(0, |powers| powers.mitigation);
+        let whole = (skill + factor * defense / 100.0) * FIGHTING * distance;
+        let whole = whole * (1.0 + f64::from(more) / 10_000.0);
+        (whole * 100.0).ceil() / 100.0
     }
 
     /// Percentage of an element that does nothing to a creature.
@@ -582,6 +591,12 @@ impl World {
             mana.0 += i64::from(strength.max_mana);
             mana.1 += i64::from(strength.max_mana_percent) - 100;
         }
+        let mut capacity = 0;
+        if let Some(powers) = self.powers(id) {
+            health.0 += i64::from(powers.health);
+            mana.0 += i64::from(powers.mana);
+            capacity = powers.capacity;
+        }
         let Some(creature) = self.creatures.get_mut(id) else {
             return;
         };
@@ -595,7 +610,7 @@ impl World {
         };
         player.max_mana = changed(vocation.max_mana(player.level), mana);
         player.mana = player.mana.min(player.max_mana);
-        player.capacity = vocation.capacity(player.level).saturating_mul(100);
+        player.capacity = (vocation.capacity(player.level) + capacity).saturating_mul(100);
         let max_health = changed(vocation.max_health(player.level), health);
         creature.set_max_health(max_health);
         self.tell_once(GameEvent::StatsChanged { id });

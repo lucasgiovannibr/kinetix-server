@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use kinetix_core::Direction;
 use kinetix_game::{Creature, CreatureKind, GameEvent, MessageKind, Player, World};
 use mlua::{Lua, Value};

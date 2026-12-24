@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Just enough of the protobuf wire format to walk through a file.
 //!
 //! The appearances file is mostly sprite data the server never uses. Walking it

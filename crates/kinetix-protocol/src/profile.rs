@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What the Cyclopedia tells about a character, one page at a time, and the
 //! rankings of the world.
 

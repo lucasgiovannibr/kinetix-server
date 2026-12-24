@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- The Exaltation Forge and the monsters it touches, with the names of Canary.
 local kinetix, parts = ...
 local native, old = kinetix.native, parts.classes.old

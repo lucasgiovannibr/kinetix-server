@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What is written on things: letters, books, signs and blackboards.
 
 use kinetix_core::{Attribute, Attributes, Spot};

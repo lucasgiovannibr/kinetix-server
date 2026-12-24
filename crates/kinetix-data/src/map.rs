@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The base map: compact, contiguous and never changed after loading.
 //!
 //! Most tiles repeat the same contents (a grass tile, a wall), so each distinct

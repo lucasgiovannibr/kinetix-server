@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Luck. Every draw of the world comes from here, so that a test can repeat
 //! one by choosing the seed.
 

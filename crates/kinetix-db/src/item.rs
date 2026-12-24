@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use kinetix_core::{Attribute, Attributes, ItemPlace, Position, StoredItem};
 use serde_json::{Map, Number, Value};
 use sqlx::{Row, mysql::MySqlRow};

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Dying: what is lost, what is left behind and who gains from it.
 
 use std::sync::Arc;

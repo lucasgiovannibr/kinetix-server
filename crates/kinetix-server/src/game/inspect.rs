@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Windows that tell about one thing: an item or the blessings.
 
 use kinetix_game::{Creature, CreatureId, Look, Profession, Sheet, Skull, Vocation, World};
@@ -63,6 +66,7 @@ impl Game {
     pub(super) fn tell_resource(&mut self, id: CreatureId, number: u8) {
         const PREY_CARDS: u8 = 0x0A;
         const FORGE: std::ops::RangeInclusive<u8> = 0x46..=0x48;
+        const GEMS: std::ops::RangeInclusive<u8> = 0x51..=0x55;
         const CHARMS: std::ops::RangeInclusive<u8> = 0x1E..=0x21;
         {
             let world = self.world.borrow();
@@ -83,6 +87,9 @@ impl Game {
                 PREY_CARDS => return prey::write_cards(session, &world, id),
                 number if FORGE.contains(&number) => {
                     return super::forge::write_parts(session, &world, id);
+                }
+                number if GEMS.contains(&number) => {
+                    return super::wheel::write_parts(session, &world, id);
                 }
                 number if CHARMS.contains(&number) => {
                     return bestiary::write_funds(session, &world, id);

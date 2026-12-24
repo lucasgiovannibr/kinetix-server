@@ -2,6 +2,7 @@
 name = "kinetix-game"
 description = "World state and game rules"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

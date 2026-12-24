@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Those who talk and trade. What they say is up to scripts; who talks to
 //! whom, and until when, is kept here.
 

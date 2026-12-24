@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Item types: what the client file says about each item, plus the rules the
 //! community `items.xml` adds.
 

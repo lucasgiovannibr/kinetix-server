@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Wire format of the 15.40 client protocol: bytes in, typed messages out.
 //! No sockets and no game rules here.
 
@@ -25,6 +28,7 @@ mod server;
 mod thing;
 mod trade;
 mod wardrobe;
+mod wheel;
 mod wire;
 mod xtea;
 
@@ -104,5 +108,9 @@ pub use trade::{
     trade_closed, trade_offer,
 };
 pub use wardrobe::{Choice, Chosen, WardrobeView, wardrobe};
+pub use wheel::{
+    GemRequest, GemView, WHEEL_SLICES, WHEEL_VESSELS, WheelAccess, WheelSetup, WheelView,
+    altered_spells, gem_offered, gem_revealed, gift_of_life, known_spells, wheel,
+};
 pub use wire::{Reader, WireError, Writer};
 pub use xtea::XteaKey;

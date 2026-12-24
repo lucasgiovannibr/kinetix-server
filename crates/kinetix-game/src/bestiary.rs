@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The bestiary: how many monsters of each kind a player killed, what this
 //! teaches and the charms bought with it.
 

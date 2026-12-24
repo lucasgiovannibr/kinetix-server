@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Loads the folders of Canary in the order it does.
 local kinetix, parts = ...
 local native, classes = kinetix.native, parts.classes

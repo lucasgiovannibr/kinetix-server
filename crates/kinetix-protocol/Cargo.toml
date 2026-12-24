@@ -2,6 +2,7 @@
 name = "kinetix-protocol"
 description = "Wire format of the 15.40 client protocol"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

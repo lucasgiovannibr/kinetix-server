@@ -2,6 +2,7 @@
 name = "kinetix-core"
 description = "Basic types shared by every Kinetix crate"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

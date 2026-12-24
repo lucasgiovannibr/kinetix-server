@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Items and creatures as the client reads them, on the map or elsewhere.
 
 use kinetix_core::{Direction, Outfit};

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Guilds as the world knows them. Who belongs to one is decided on the
 //! website; here they talk, fight and share a bank.
 

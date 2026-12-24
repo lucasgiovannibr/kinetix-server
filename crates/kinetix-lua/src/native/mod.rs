@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The functions Lua is given. They check their values and leave the rules to
 //! the world; names and conveniences are made in Lua, on top of them.
 
@@ -17,6 +20,7 @@ mod powers;
 mod regions;
 mod values;
 mod wardrobe;
+mod wheel;
 
 use kinetix_core::Position;
 use kinetix_game::{Refusal, World};
@@ -104,6 +108,7 @@ pub fn table(lua: &Lua) -> mlua::Result<Table> {
     growth::add(&natives)?;
     powers::add(&natives)?;
     wardrobe::add(&natives)?;
+    wheel::add(&natives)?;
     forge::add(&natives)?;
     regions::add(&natives)?;
     items::add(&natives)?;

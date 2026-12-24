@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! A world with one player and someone who writes down what players are told.
 #![allow(
     clippy::unwrap_used,

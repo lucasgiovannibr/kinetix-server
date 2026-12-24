@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What each client is shown: the world translated into protocol messages.
 
 use std::{collections::BTreeMap, ops::RangeInclusive};
@@ -16,7 +19,7 @@ use kinetix_protocol::{
 use super::{
     bestiary, friends, handling, houses, inspect, is_kept, market, prey,
     session::{Known, Session},
-    status, trade,
+    status, trade, wheel,
 };
 
 /// The clock of the world and the light outside.
@@ -109,15 +112,8 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     let (light, color) = creature.light();
     session.write(|writer| {
         protocol::creature_light(writer, number, light, color);
-        protocol::basic_data(
-            writer,
-            Basics {
-                premium_until: player.premium_until,
-                vocation: client_vocation(player.vocation),
-                magic_shield: has_magic_shield(player.vocation),
-            },
-        );
     });
+    write_basics(session, world, id);
     write_places(session, world, id);
     houses::write_limits(session, world, id);
     inspect::write_blessings(session, world, id);
@@ -133,6 +129,27 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     if is_monk(player.vocation) {
         status::write_monk(session, world, id);
     }
+    if world.wheel_path(id).is_some() {
+        wheel::write_gift(session, world, id);
+        wheel::write_altered(session, world, id);
+    }
+}
+
+/// What a player is and the spells it knows.
+pub fn write_basics(session: &mut Session, world: &World, id: CreatureId) {
+    let Some(player) = world.creature(id).and_then(Creature::player) else {
+        return;
+    };
+    let basics = Basics {
+        premium_until: player.premium_until,
+        vocation: client_vocation(player.vocation),
+        magic_shield: has_magic_shield(player.vocation),
+    };
+    let spells = world.known_spells(id);
+    session.write(|writer| {
+        protocol::basic_data(writer, basics, &spells);
+        protocol::known_spells(writer, &spells);
+    });
 }
 
 /// What a player wears in a slot.

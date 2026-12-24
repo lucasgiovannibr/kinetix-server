@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The doors of the server's own scripts.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 

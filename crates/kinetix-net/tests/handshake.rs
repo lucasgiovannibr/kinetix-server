@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! A simulated client going through the login handshake.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 

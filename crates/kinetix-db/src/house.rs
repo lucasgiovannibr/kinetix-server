@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Houses and who has to do with them.
 
 use std::collections::{BTreeMap, HashMap};

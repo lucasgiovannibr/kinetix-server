@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Houses: who comes in, what stays there, and how they change hands.
 #![allow(clippy::unwrap_used, clippy::field_reassign_with_default)]
 

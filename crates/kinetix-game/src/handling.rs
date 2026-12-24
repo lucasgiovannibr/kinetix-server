@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Shortcuts of the client for handling items: to put something on with a key,
 //! to turn furniture and to sort a container.
 

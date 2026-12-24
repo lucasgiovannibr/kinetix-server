@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Messages about items: on tiles, on the body and in container windows.
 
 use kinetix_core::Position;

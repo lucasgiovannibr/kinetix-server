@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What scripts do to the world. Each function does one whole thing and
 //! checks its own values, so that no script can leave an item half given.
 

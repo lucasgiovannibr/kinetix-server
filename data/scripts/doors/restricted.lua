@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Doors that let through only who has the level or did the quest. They open
 -- for one player, who is taken in, and close behind.
 local doorway = include("doorway")

@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Finds out what a function needs before it runs, from the names in its
 -- compiled code. A script that stops halfway may already have taken an item or
 -- marked a quest as done, so it is better not to start it.

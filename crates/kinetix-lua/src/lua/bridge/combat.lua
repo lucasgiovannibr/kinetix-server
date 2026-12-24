@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Blows and conditions, as Canary's scripts describe them. Each is turned once
 -- into something of the engine; casting only gives it the amounts.
 local kinetix, parts = ...
@@ -442,6 +445,7 @@ local function whole(value)
 end
 
 local function hit(self, creature, target, x, y, z)
+	local cast = combat.cast
 	local least, most, element, share = amounts(self, creature)
 	local kind = self.given[COMBAT_PARAM_TYPE]
 	local heals = kind == COMBAT_HEALING or least ~= nil and least + most > 0
@@ -453,8 +457,10 @@ local function hit(self, creature, target, x, y, z)
 		elseif least and kind == COMBAT_FIREDAMAGE and casting.fiery then
 			-- The part that comes from the level stays as it is.
 			local level = creature:getLevel() / 5
-			least = least - math.max(0, math.abs(least) - level) * 0.04
-			most = most - math.max(0, math.abs(most) - level) * 0.04
+			local stage = native.destruction(creature)
+			local more = 0.04 + (stage > 0 and (stage + 1) / 100 or 0)
+			least = least - math.max(0, math.abs(least) - level) * more
+			most = most - math.max(0, math.abs(most) - level) * more
 		end
 		if casting.halves and least and not heals then
 			least, most = least / 2, most / 2
@@ -467,7 +473,8 @@ local function hit(self, creature, target, x, y, z)
 		extra_least, extra_most = whole(least * share), whole(most * share)
 		first_least, first_most = first_least - extra_least, first_most - extra_most
 	end
-	return native.hit(creature, strike, target, x, y, z, first_least, first_most, extra_least and element, extra_least, extra_most)
+	return native.hit(creature, strike, target, x, y, z, first_least, first_most, extra_least and element, extra_least, extra_most,
+		cast and cast.spell, cast and cast.rune)
 end
 
 ------------------------------------------------------------ from one to another
@@ -533,7 +540,24 @@ function parts.trace(from, to, effect)
 	end
 end
 
+-- What is cast now, or was when what comes later was planned: the variant goes
+-- with it, or says the name of the spell.
+local function cast_of(variant)
+	return variant.cast or combat.cast or parts.cast_named(variant.instantName)
+end
+
 function Combat:execute(creature, variant)
+	local before = combat.cast
+	combat.cast = type(variant) == "table" and cast_of(variant) or before
+	local ok, done = pcall(self.carry_out, self, creature, variant)
+	combat.cast = before
+	if not ok then
+		error(done, 0)
+	end
+	return done
+end
+
+function Combat:carry_out(creature, variant)
 	creature = Creature(creature)
 	if not creature or not variant then
 		return false
@@ -602,7 +626,8 @@ function doTargetCombatHealth(by, target, kind, least, most, effect, origin)
 		return false
 	end
 	local heals = kind == COMBAT_HEALING or least + most > 0
-	native.hit(attacker(by), simple(kind, heals, effect ~= CONST_ME_NONE and effect or nil, origin), target, nil, nil, nil, whole(least), whole(most))
+	native.hit(attacker(by), simple(kind, heals, effect ~= CONST_ME_NONE and effect or nil, origin), target, nil, nil, nil, whole(least), whole(most), nil, nil, nil,
+		combat.cast and combat.cast.spell, combat.cast and combat.cast.rune)
 	return true
 end
 doTargetCombat = doTargetCombatHealth
@@ -618,7 +643,8 @@ function doAreaCombatHealth(by, kind, position, area, least, most, effect)
 		element = kind, heals = heals, effect = effect, aggressive = not heals,
 		area = type(area) == "userdata" and area or nil,
 	})
-	native.hit(attacker(by), strike, nil, x, y, z, whole(least), whole(most))
+	native.hit(attacker(by), strike, nil, x, y, z, whole(least), whole(most), nil, nil, nil,
+		combat.cast and combat.cast.spell, combat.cast and combat.cast.rune)
 	return true
 end
 

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What scripts know about parties and change in them.
 
 use kinetix_game::{Party, PartyId, World};

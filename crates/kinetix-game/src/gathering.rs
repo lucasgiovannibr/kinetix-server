@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Taking what monsters leave with one click, each kind of thing to the
 //! container the player chose for it.
 

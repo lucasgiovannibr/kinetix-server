@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Imbuements: paid once, never for nothing, and gone when their time ends.
 #![allow(clippy::unwrap_used, clippy::field_reassign_with_default)]
 

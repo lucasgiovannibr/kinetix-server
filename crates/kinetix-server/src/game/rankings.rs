@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Who is the best at each thing. The database is asked from time to time,
 //! not every time someone looks.
 

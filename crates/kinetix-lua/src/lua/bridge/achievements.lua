@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Achievements are values kept about a player, under the names Canary uses.
 local kinetix, parts = ...
 local native = kinetix.native

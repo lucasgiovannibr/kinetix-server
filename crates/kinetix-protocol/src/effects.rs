@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What is seen and heard for a moment on a tile. The message is a list of
 //! effects that ends with a zero.
 

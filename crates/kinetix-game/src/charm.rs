@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Charms: small powers a player buys and turns against one kind of monster.
 
 use kinetix_core::Element;

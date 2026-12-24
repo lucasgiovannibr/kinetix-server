@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The list of friends of a player and the windows of chat it opens itself.
 
 use kinetix_game::{COMMON_GROUPS, Channel, CreatureId, Friend, World};

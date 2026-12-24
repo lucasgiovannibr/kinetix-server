@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What scripts set directly about a creature, always within its limits.
 
 use kinetix_core::{Element, Outfit};

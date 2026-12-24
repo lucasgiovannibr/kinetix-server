@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Life, strength and conditions of creatures and players, with the names of
 -- Canary.
 local kinetix, parts = ...
@@ -372,11 +375,18 @@ function Player:isPromoted()
 end
 
 function Player:hasLearnedSpell(name)
+	local spell = parts.spell_number(name)
+	local taught = spell and native.taught_by_wheel(self, spell)
+	if taught ~= nil then
+		return taught
+	end
 	return native.data(self, "spell." .. name:lower()) ~= nil
 end
 
 function Player:learnSpell(name)
-	return native.set_data(self, "spell." .. name:lower(), 1)
+	local done = native.set_data(self, "spell." .. name:lower(), 1)
+	native.tell_spells(self)
+	return done
 end
 
 function Player:forgetSpell(name)

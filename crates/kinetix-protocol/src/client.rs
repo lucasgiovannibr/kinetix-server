@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use kinetix_core::{Direction, Position, Spot};
 
 use crate::{
@@ -142,6 +145,10 @@ pub enum ClientMessage {
     Prey(crate::PreyAction),
     Imbuing(crate::ImbuingRequest),
     Forge(crate::ForgeRequest),
+    /// Shows the wheel of destiny of a player.
+    OpenWheel(u32),
+    ApplyWheel(Box<crate::WheelSetup>),
+    Gems(crate::GemRequest),
     /// A page of what was done at the forge, the first being zero.
     AskForgeHistory(u16),
     /// Offers something to another player.
@@ -258,6 +265,8 @@ impl ClientMessage {
                     }
                 }
             }
+            0x61 => Self::OpenWheel(reader.u32()?),
+            0x62 => Self::ApplyWheel(Box::new(crate::WheelSetup::read(&mut reader)?)),
             0x64 => {
                 let steps = reader.u8()?;
                 let path = (0..steps)
@@ -421,6 +430,7 @@ impl ClientMessage {
                 reader.u8()?;
                 Self::ShowTitle(reader.u8()?)
             }
+            0xE7 => Self::Gems(crate::GemRequest::read(&mut reader)?),
             0xE5 => Self::AskProfile(crate::ProfileRequest::read(&mut reader)?),
             0xB1 => Self::AskRanking(crate::RankingRequest::read(&mut reader)?),
             0xF3 => {

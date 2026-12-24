@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Icons, being held or immune, and what only monks have, for scripts.
 
 use kinetix_core::{Direction, Element};

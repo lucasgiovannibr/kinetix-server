@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Finding the way to something close by.
 
 use std::{cmp::Reverse, collections::BinaryHeap};

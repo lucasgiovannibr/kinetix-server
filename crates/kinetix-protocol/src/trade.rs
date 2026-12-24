@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Conversations with NPCs and their shops.
 
 use kinetix_core::Position;
@@ -121,6 +124,11 @@ pub enum Resource {
     Dust = 0x46,
     Slivers = 0x47,
     Cores = 0x48,
+    LesserGems = 0x51,
+    RegularGems = 0x52,
+    GreaterGems = 0x53,
+    LesserFragments = 0x54,
+    GreaterFragments = 0x55,
 }
 
 pub fn resource(writer: &mut Writer, resource: Resource, amount: u64) {

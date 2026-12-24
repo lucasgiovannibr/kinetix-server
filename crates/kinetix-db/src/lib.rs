@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The game's own database, and the little it reads from the website's.
 
 mod character;
@@ -12,6 +15,7 @@ mod login;
 mod market;
 mod progress;
 mod storage;
+mod wheel;
 
 use std::time::Duration;
 
@@ -31,6 +35,7 @@ pub use progress::{Progress, Skill, StoredForging, StoredPrey};
 pub use storage::{
     CharacterSave, Delivery, LoadError, Opened, Request, Save, Storage, StorageError,
 };
+pub use wheel::{StoredGem, StoredWheel};
 
 /// Where the databases are and how to enter them.
 #[derive(Clone, Copy, Debug)]

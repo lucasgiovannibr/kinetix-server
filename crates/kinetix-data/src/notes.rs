@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What is only told about a type to whoever looks at it, or asks the market.
 
 use crate::items::parse;

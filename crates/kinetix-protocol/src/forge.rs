@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The window of the Exaltation Forge.
 
 use crate::wire::{Reader, WireError, Writer};

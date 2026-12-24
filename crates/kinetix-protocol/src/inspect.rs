@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Windows that tell about one thing: an item, or the blessings of a player.
 
 use kinetix_core::Spot;

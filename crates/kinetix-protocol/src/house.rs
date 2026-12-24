@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Houses: the lists of who may come in, and the auctions of the Cyclopedia.
 
 use crate::wire::{Reader, WireError, Writer};

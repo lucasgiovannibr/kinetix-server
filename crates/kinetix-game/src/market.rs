@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The market: offers of everyone to sell or buy common things. What is
 //! offered leaves whoever offers it at once, and what comes of it goes to the
 //! inbox or the bank, whether they are in the world or not.

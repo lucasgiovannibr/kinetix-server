@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! How houses change hands: bids, transfers and rents. Players ask while the
 //! world runs; what is due happens when it starts, as after a server save.
 //!

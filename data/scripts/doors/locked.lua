@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Doors with a lock. The door and its key have the same action id.
 local doorway = include("doorway")
 local doors = include("doors")

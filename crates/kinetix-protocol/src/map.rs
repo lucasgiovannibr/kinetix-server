@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! How a piece of the map is laid out in a message.
 //!
 //! Tiles go floor by floor, column by column, with no coordinates: the client

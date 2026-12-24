@@ -1,14 +1,17 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! A character going from the database to the world and back.
 
 use kinetix_db::{
     Character, CharacterSave, Progress, StoredChronicle, StoredFall, StoredForging, StoredFriend,
-    StoredFriends, StoredPrey, StoredVictim,
+    StoredFriends, StoredGem, StoredPrey, StoredVictim, StoredWheel,
 };
 use kinetix_game::{
     Affliction, BossPlaces, Charm, Chronicle, Closet, Creature, CreatureId, CreatureKind, Fall,
-    Forge, ForgeWork, Forging, Friend, Friends, Luck, OwnCharm, Player, Prey, PreyBonus,
-    PreyRenewal, Purpose, Ranking, Skill, Skull, Store, Tally, Victim, Virtue, Vocation, World,
-    level_for_experience,
+    Forge, ForgeWork, Forging, Friend, Friends, Gem, Luck, OwnCharm, Player, Prey, PreyBonus,
+    PreyRenewal, Purpose, Quality, Ranking, Skill, Skull, Store, Tally, Victim, Virtue, Vocation,
+    Wheel, World, level_for_experience,
 };
 use tracing::{error, warn};
 
@@ -24,8 +27,10 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     };
     let level = level_for_experience(stored.experience);
     let vocation = Vocation::get(stored.vocation);
-    let max_health = vocation.max_health(level);
-    let max_mana = vocation.max_mana(level);
+    // The wheel gives more, but only once the player is in the world; see
+    // [`resume`].
+    let max_health = vocation.max_health(level).max(stored.health);
+    let max_mana = vocation.max_mana(level).max(stored.mana);
     let mut creature = Creature::new(character.name.clone(), stored.position, max_health);
     if stored.health > 0 {
         let missing = max_health.saturating_sub(stored.health);
@@ -49,7 +54,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     player.town = stored.town;
     player.level = level;
     player.experience = stored.experience;
-    player.mana = stored.mana.min(max_mana);
+    player.mana = stored.mana;
     player.max_mana = max_mana;
     player.soul = stored.soul;
     player.capacity = vocation.capacity(level).saturating_mul(100);
@@ -86,6 +91,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     player.friends = friends_from(&stored.friends);
     player.chronicle = chronicle_from(&stored.chronicle);
     player.forge = forge_from(stored);
+    player.wheel = wheel_from(&stored.wheel);
     player.preys.cards = stored.prey_cards;
     player.preys.all_open = stored.all_preys;
     for (prey, stored) in player.preys.slots.iter_mut().zip(&stored.preys) {
@@ -142,6 +148,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
 /// already knows the character.
 pub fn resume(world: &mut World, id: CreatureId, character: &Character) {
     let stored = &character.progress;
+    world.refresh_limits(id);
     if let Some(membership) = &character.guild {
         world.refresh_guild(membership.guild.clone(), &membership.wars);
         world.set_guild(id, Some(membership.seat.clone()));
@@ -229,6 +236,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             dust: player.forge.dust,
             dust_limit: player.forge.limit,
             forgings: player.forge.history.iter().map(stored_forging).collect(),
+            wheel: stored_wheel(&player.wheel),
             is_staff: profile::is_staff(player.rank),
             scores: [(Ranking::BossPoints as u8, score.into())]
                 .into_iter()
@@ -254,6 +262,77 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
         data,
         leaving,
     })
+}
+
+fn wheel_from(stored: &StoredWheel) -> Wheel {
+    let mut wheel = Wheel::default();
+    wheel.scrolls = stored.scrolls;
+    wheel.began = stored.began;
+    wheel.gift_left = stored.gift_left;
+    for &(slice, points) in &stored.points {
+        let place = usize::from(slice).checked_sub(1);
+        if let Some(there) = place.and_then(|place| wheel.points.get_mut(place)) {
+            *there = points;
+        }
+    }
+    wheel.gems = stored
+        .gems
+        .iter()
+        .filter_map(|gem| {
+            Some(Gem {
+                number: gem.number,
+                quality: Quality::numbered(gem.quality)?,
+                mods: [gem.first_mod, gem.second_mod, gem.supreme_mod],
+                locked: gem.is_locked != 0,
+                vessel: gem.vessel.checked_sub(1),
+            })
+        })
+        .collect();
+    for &(supreme, number, grade) in &stored.grades {
+        let grades: &mut [u8] = match supreme {
+            0 => &mut wheel.basic_grades,
+            _ => &mut wheel.supreme_grades,
+        };
+        if let Some(there) = grades.get_mut(usize::from(number)) {
+            *there = grade;
+        }
+    }
+    wheel.check_loaded();
+    wheel
+}
+
+fn stored_wheel(wheel: &Wheel) -> StoredWheel {
+    let grades = [&wheel.basic_grades[..], &wheel.supreme_grades];
+    let grades = (0..).zip(grades).flat_map(|(supreme, grades)| {
+        let grades = (0..).zip(grades);
+        grades.map(move |(number, &grade)| (supreme, number, grade))
+    });
+    let mut gems: Vec<_> = wheel.gems.iter().map(stored_gem).collect();
+    gems.sort_unstable_by_key(|gem| gem.number);
+    StoredWheel {
+        scrolls: wheel.scrolls,
+        began: wheel.began,
+        gift_left: wheel.gift_left,
+        points: (1..)
+            .zip(wheel.points)
+            .filter(|&(_, points)| points > 0)
+            .collect(),
+        gems,
+        grades: grades.filter(|&(_, _, grade)| grade > 0).collect(),
+    }
+}
+
+fn stored_gem(gem: &Gem) -> StoredGem {
+    let [first_mod, second_mod, supreme_mod] = gem.mods;
+    StoredGem {
+        number: gem.number,
+        quality: gem.quality as u8,
+        first_mod,
+        second_mod,
+        supreme_mod,
+        is_locked: gem.locked.into(),
+        vessel: gem.vessel.map_or(0, |vessel| vessel + 1),
+    }
 }
 
 fn forge_from(stored: &Progress) -> Forge {

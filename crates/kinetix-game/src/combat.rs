@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Blows: everything that hurts or heals goes through here, whether it comes
 //! from a weapon, a monster, a spell or a script.
 
@@ -15,6 +18,7 @@ use crate::{
     heed::{Heeds, Hurt, Origin},
     monster::Race,
     pvp::PROTECTION_LEVEL,
+    wheel::Fervor,
 };
 
 /// What happens to each creature that is hit.
@@ -39,6 +43,9 @@ pub struct Blow {
     pub aggressive: bool,
     /// A spell with its own element, which a stance may make better.
     pub natural: bool,
+    /// Number of the spell or rune it comes from; zero for none.
+    pub spell: u16,
+    pub rune: bool,
     pub origin: Origin,
 }
 
@@ -56,6 +63,8 @@ impl Default for Blow {
             cures: Vec::new(),
             aggressive: true,
             natural: false,
+            spell: 0,
+            rune: false,
             origin: Origin::Spell,
         }
     }
@@ -109,6 +118,7 @@ struct Force {
     /// Hundredths of a percent of the damage given back.
     life: u32,
     mana: u32,
+    fervor: Fervor,
 }
 
 /// Damage a creature took from one source.
@@ -292,7 +302,31 @@ impl World {
                     && !(strike.blow.aggressive && self.is_safe_zone(tile))
             })
             .collect();
-        self.strike_tiles(by, center, &tiles, strike)
+        let struck = self.strike_tiles(by, center, &tiles, strike);
+        if let Some(by) = by {
+            self.strike_beside(by, &struck, strike);
+        }
+        struck
+    }
+
+    /// The wheel makes some beams reach the tiles beside them too.
+    fn strike_beside(&mut self, by: CreatureId, struck: &Struck, strike: &Strike) {
+        self.follow_beam(by, strike, struck.creatures.len());
+        let Some((tiles, percent)) = self.beside_beam(by, &strike.blow, &struck.tiles) else {
+            return;
+        };
+        let mut blow = strike.blow.clone();
+        blow.amount = blow
+            .amount
+            .map(|(least, most)| (share(least, percent), share(most, percent)));
+        let there = tiles.iter().flat_map(|&tile| self.creatures_at(tile));
+        let there: Vec<_> = there
+            .filter(|&target| target != by && self.may_harm(by, target).is_ok())
+            .collect();
+        let force = self.force(Some(by), &blow, 0);
+        for target in there {
+            self.land(Some(by), target, &blow, force);
+        }
     }
 
     fn strike_one(
@@ -436,7 +470,11 @@ impl World {
             if blow.heals {
                 match blow.element {
                     Element::ManaDrain => self.give_mana(target, first, by),
-                    _ => self.heal(target, first, by, blow.origin),
+                    _ => {
+                        let amount =
+                            by.map_or(first, |by| self.wheel_healing(by, target, blow, first));
+                        self.heal(target, amount, by, blow.origin);
+                    }
                 }
             } else {
                 self.batter(by, target, blow, first, second, force);
@@ -460,6 +498,9 @@ impl World {
         second: Option<(Element, u32)>,
         mut force: Force,
     ) {
+        if by.is_some_and(|by| by != target) && self.dodges(target) {
+            return;
+        }
         let charms = by.map_or_else(Charms::default, |by| self.charms_between(by, target));
         if charms.major.is_some() || charms.minor.is_some() {
             let chance = charms.strength(Charm::LowBlow);
@@ -499,7 +540,8 @@ impl World {
             }
             // A shield stops only the first part.
             let defended = blow.defended && order == 0;
-            match self.guard(target, *element, *amount, defended, blow.armored) {
+            let pierce = by.map_or(0, |by| self.pierce(by, *element));
+            match self.guard(target, *element, *amount, (defended, blow.armored), pierce) {
                 Ok(left) => *amount = left,
                 Err(reason) => {
                     *amount = 0;
@@ -507,6 +549,7 @@ impl World {
                 }
             }
         }
+        self.temper(by, target, blow, force.fervor, &mut parts);
         let total = parts.iter().map(|&(_, amount)| amount).sum::<u32>();
         self.learn_from_hit(by, target, block);
         if total == 0 {
@@ -592,6 +635,8 @@ impl World {
         let Some(by) = by.filter(|_| blow.amount.is_some() && !blow.heals) else {
             return Force::default();
         };
+        let targets = u32::try_from(targets).unwrap_or(u32::MAX);
+        let fervor = self.fervor(by, blow, targets);
         let mut edge = self.edge(by);
         let stance = self.creature(by).and_then(|it| it.player()?.stance);
         if blow.natural && stance == Some(blow.element) {
@@ -601,17 +646,16 @@ impl World {
                 _ => {}
             }
         }
-        let critical = self.chance.between(1, 10_000) <= edge.critical_chance.into();
+        let chance = u32::from(edge.critical_chance) + fervor.critical_chance;
+        let fury = (u32::from(edge.critical_damage) + fervor.critical_damage) / 100;
+        let critical = self.chance.between(1, 10_000) <= chance;
         Force {
-            fury: u32::from(edge.critical_damage) / 100,
-            critical: if critical {
-                u32::from(edge.critical_damage) / 100
-            } else {
-                0
-            },
-            targets: u32::try_from(targets).unwrap_or(u32::MAX).max(1),
-            life: edge.life_leech.into(),
+            fury,
+            critical: if critical { fury } else { 0 },
+            targets: targets.max(1),
+            life: u32::from(edge.life_leech) + fervor.life_leech,
             mana: edge.mana_leech.into(),
+            fervor,
         }
     }
 
@@ -637,8 +681,8 @@ impl World {
         target: CreatureId,
         element: Element,
         amount: u32,
-        defended: bool,
-        armored: bool,
+        (defended, armored): (bool, bool),
+        pierce: i32,
     ) -> Result<u32, Block> {
         let resistance = self.resistance(target, element);
         let immune = self.creature(target).is_some_and(Creature::is_immune);
@@ -676,7 +720,8 @@ impl World {
             let mitigated = mitigated.round().max(0.0) as u32;
             left = mitigated;
         }
-        left = share(left, u32::try_from(100 - resistance).unwrap_or(0));
+        left = share(left, u32::try_from(100 - resistance + pierce).unwrap_or(0));
+        left = self.wheel_guard(target, element, left);
         left = share(left, self.strength_received(target));
         if left == 0 {
             return Err(Block::Armor);
@@ -697,6 +742,7 @@ impl World {
         }
         let resistance = self.resistance(id, element).min(100);
         let left = share(amount, u32::try_from(100 - resistance).unwrap_or(0));
+        let left = self.wheel_guard(id, element, left);
         if left > 0 {
             let parts = [(element, left), Default::default()];
             self.wound(id, parts, by, Origin::Condition);
@@ -763,11 +809,12 @@ impl World {
                 mana: true,
             })));
         }
+        let kept = self.save_by_gift(id, &left);
         let Some(creature) = self.creatures.get_mut(id) else {
             return;
         };
-        // Nobody loses more than there is.
-        let mut room = creature.health();
+        // Nobody loses more than there is, and who was saved keeps some.
+        let mut room = creature.health().saturating_sub(kept);
         for (_, amount) in &mut left {
             *amount = (*amount).min(room);
             room -= *amount;

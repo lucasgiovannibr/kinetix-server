@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The NPCs of Canary in their places. Needs its folder:
 //!
 //! `KINETIX_CANARY=<folder> cargo test --release -p kinetix-lua --test townsfolk -- --ignored`

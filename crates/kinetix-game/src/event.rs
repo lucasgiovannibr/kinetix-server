@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use std::sync::Arc;
 
 use kinetix_core::Position;
@@ -140,6 +143,27 @@ pub enum GameEvent {
         done: crate::Forging,
     },
     DustChanged {
+        id: CreatureId,
+    },
+    /// The wheel of a player opens, or has something else in it.
+    WheelShown {
+        id: CreatureId,
+    },
+    GemRevealed {
+        id: CreatureId,
+        gem: u16,
+    },
+    /// A gem as it would be with the mod that was paid for.
+    GemOffered {
+        id: CreatureId,
+        gem: crate::Gem,
+    },
+    /// How long until the gift of life works again.
+    GiftChanged {
+        id: CreatureId,
+    },
+    /// What spells cost a player is not as before.
+    SpellsAltered {
         id: CreatureId,
     },
     /// The window of imbuements opens, or has something else in it.

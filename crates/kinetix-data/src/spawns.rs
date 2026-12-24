@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Where monsters are born and NPCs stay, from the files the map editors write.
 
 use std::{collections::HashMap, str::FromStr, sync::Arc};

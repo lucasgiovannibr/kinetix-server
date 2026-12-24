@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The game thread: the only owner of the world.
 
 mod bestiary;
@@ -20,6 +23,7 @@ mod session;
 mod status;
 mod trade;
 mod view;
+mod wheel;
 
 use std::{
     cell::RefCell,
@@ -527,6 +531,9 @@ impl Game {
             }
             ClientMessage::AcceptTrade => self.world.borrow_mut().accept_trade(id),
             ClientMessage::RejectTrade => self.world.borrow_mut().cancel_trade(id),
+            ClientMessage::OpenWheel(player) => self.open_wheel(id, player),
+            ClientMessage::ApplyWheel(setup) => self.apply_wheel(id, &setup),
+            ClientMessage::Gems(request) => self.act_on_gems(id, request),
             ClientMessage::Forge(request) => self.act_on_forge(id, request),
             ClientMessage::AskForgeHistory(page) => self.show_forge_history(id, page),
             ClientMessage::Imbuing(request) => self.act_on_imbuing(id, request),

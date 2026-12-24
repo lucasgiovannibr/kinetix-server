@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What items do in a fight, for the few types that do anything.
 
 use kinetix_core::{Element, Resistances};

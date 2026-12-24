@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What creatures and players are and become, for scripts.
 
 use kinetix_game::{Creature, Vocation};

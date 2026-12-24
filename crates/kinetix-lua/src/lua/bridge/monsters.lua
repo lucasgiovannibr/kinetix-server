@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Monsters and their kinds, with the names of Canary. The engine keeps what a
 -- kind is; here stays only what scripts ask and the engine has no use for.
 local kinetix, parts = ...

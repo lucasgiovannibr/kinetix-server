@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use thiserror::Error;
 
 /// Why a player cannot do something, in the words the player reads.
@@ -88,6 +91,8 @@ pub enum Refusal {
     AttackFromProtectionZone,
     #[error("This action is not permitted in a protection zone.")]
     ProtectionZone,
+    #[error("You can only do this in a protection zone.")]
+    OnlyInProtectionZone,
     #[error("This action is not permitted in a non pvp zone.")]
     NoPvpZone,
     #[error("Turn secure mode off if you really want to attack unmarked players.")]

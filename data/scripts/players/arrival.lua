@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- What a player hears and gets on entering the world.
 -- What is lost without premium, by what it was before, and the way back.
 local promoted = { [1] = 5, [2] = 6, [3] = 7, [4] = 8, [9] = 10 }

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Kinds of monster, as data, and what each living one keeps.
 
 use std::sync::Arc;

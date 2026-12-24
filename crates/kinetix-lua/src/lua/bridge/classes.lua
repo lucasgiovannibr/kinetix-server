@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- The classes Canary's scripts know. What this server does not have yet is
 -- told apart from what does not exist: using it is an error with its name.
 local kinetix, parts = ...

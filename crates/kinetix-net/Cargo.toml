@@ -2,6 +2,7 @@
 name = "kinetix-net"
 description = "Client connections and handshake"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

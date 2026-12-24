@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Takes letters and parcels to their receivers, in the world or not.
 
 use kinetix_core::Tenant;

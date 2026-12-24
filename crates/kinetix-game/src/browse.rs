@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Windows that show what lies on a tile, to take what is under other things.
 
 use kinetix_core::{Attributes, Position};

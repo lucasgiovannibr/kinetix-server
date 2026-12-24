@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What players can wear, ride and be accompanied by.
 
 use std::{collections::HashMap, str::FromStr};

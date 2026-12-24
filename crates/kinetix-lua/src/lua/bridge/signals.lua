@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- What scripts of Canary exchange with the client by themselves: messages they
 -- build, windows with a text, and the modules that answer to it.
 local kinetix, parts = ...

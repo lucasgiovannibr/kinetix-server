@@ -6,7 +6,7 @@ O motor tem projeto próprio. O [Canary](https://github.com/opentibiabr/canary) 
 
 ## Situação
 
-Fase inicial. Vários jogadores entram, se veem, conversam, mexem em itens e containers, e tudo o que carregam é salvo. Scripts Lua já respondem a uso de itens, passos, comandos e entrada no jogo. Ainda não há monstros nem combate.
+Em desenvolvimento. Já funcionam mapa, itens, monstros, combate, magias, NPCs, grupos, guildas, casas, market, bestiário, prey, forja e Roda do Destino, com os personagens salvos em banco próprio. Boa parte dos scripts Lua do Canary já roda. Ainda não está pronto para um servidor aberto ao público.
 
 Para compilar é preciso o [Rust](https://rustup.rs) e um compilador C. Copie `config.example.toml` para `config.toml`, informe a chave RSA, o mundo, os bancos, o mapa, os arquivos de itens e os scripts, e execute `cargo run --release`.
 
@@ -18,6 +18,12 @@ Para compilar é preciso o [Rust](https://rustup.rs) e um compilador C. Copie `c
 - API Lua mais segura, com caminho de migração para os scripts do Canary.
 - Cada funcionalidade entregue com testes.
 
+## Autoria e créditos
+
+Criado e mantido por **Lucas Giovanni** ([@lucasgiovannibr](https://github.com/lucasgiovannibr)). Copyright (C) 2026 Lucas Giovanni. Veja [AUTHORS](AUTHORS).
+
+O [Canary](https://github.com/opentibiabr/canary), da OpenTibiaBR, é a referência de protocolo e regras.
+
 ## Licença
 
-[GPL-2.0](LICENSE), a mesma do Canary, projeto do qual este deriva.
+[GPL-2.0](LICENSE), a mesma do Canary, projeto do qual este deriva. Você pode usar, alterar e redistribuir o Kinetix Server; ao redistribuir, mantenha os avisos de autoria dos arquivos e publique o código sob a mesma licença.

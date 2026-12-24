@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Raids: what comes to a place, when, and with which warnings. One file
 //! lists them and each has a file of its own.
 

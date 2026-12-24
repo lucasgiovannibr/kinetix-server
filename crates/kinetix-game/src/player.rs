@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use std::collections::BTreeMap;
 
 use kinetix_core::{Element, GuildSeat, Position, StoredItem};
@@ -72,6 +75,7 @@ pub struct Player {
     pub friends: crate::Friends,
     pub chronicle: crate::Chronicle,
     pub forge: crate::Forge,
+    pub wheel: crate::Wheel,
     /// Tiles it looks into.
     pub(crate) fields: crate::browse::Fields,
     /// What it looks for in the depot.

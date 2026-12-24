@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Brings a character over from the tables of the Canary server, which the
 //! website still uses. They are only read.
 
@@ -9,6 +12,7 @@ mod houses;
 mod hunts;
 mod market;
 mod wardrobe;
+mod wheel;
 
 use std::collections::{HashMap, VecDeque};
 
@@ -46,8 +50,7 @@ pub enum ImportError {
 }
 
 /// Tables that are not brought over yet, because nothing here uses them.
-const LEFT_BEHIND: [&str; 5] = [
-    "player_wheeldata",
+const LEFT_BEHIND: [&str; 4] = [
     "player_taskhunt",
     "player_hirelings",
     "forge_history",
@@ -154,6 +157,7 @@ pub async fn read(
     let (dust, limit) = hunts::read_dust(old, id).await?;
     character.progress.dust = dust;
     character.progress.dust_limit = limit;
+    wheel::take(&mut character, old, id).await?;
     Ok(character)
 }
 

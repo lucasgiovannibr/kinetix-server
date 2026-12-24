@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Monsters touched by the forge: stronger ones that leave dust, and a few
 //! fiendish ones that leave slivers too.
 

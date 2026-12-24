@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Parties as Canary's scripts know them. An object holds only the number of
 -- the party, which is never used again.
 local kinetix, parts = ...

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Items that exist by themselves, apart from the base map.
 
 use kinetix_core::{Attributes, Position};

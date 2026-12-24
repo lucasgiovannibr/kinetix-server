@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 use kinetix_core::{Outfit, Position};
 
 use crate::wire::{Reader, WireError, Writer};

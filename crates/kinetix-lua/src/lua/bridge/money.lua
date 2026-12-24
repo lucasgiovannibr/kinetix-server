@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Coins and the bank, with the names of Canary.
 local kinetix, parts = ...
 local native = kinetix.native

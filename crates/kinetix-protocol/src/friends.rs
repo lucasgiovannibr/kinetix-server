@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The list of friends, which the client calls VIP or buddies.
 
 use crate::wire::{Reader, WireError, Writer};

@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Guilds as Canary's scripts know them. An object holds only the number of
 -- the guild. Who belongs to one is decided on the website, so scripts cannot
 -- change that.

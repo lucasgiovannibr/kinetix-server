@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What a spell or a rune asks of who casts it.
 
 use kinetix_core::Position;
@@ -54,7 +57,7 @@ impl World {
 
     /// Whether a player may cast something now. Tells it when not.
     pub fn may_cast(&mut self, id: CreatureId, rules: &SpellRules) -> bool {
-        let result = self.check_cast(id, rules);
+        let result = self.check_cast(id, &self.altered(id, rules));
         self.fizzle(id, result)
     }
 
@@ -174,6 +177,7 @@ impl World {
 
     /// Takes what a spell costs and starts its waits.
     pub fn pay_cast(&mut self, id: CreatureId, rules: &SpellRules) {
+        let rules = &self.altered(id, rules);
         let cost = self.spell_cost(id, rules);
         // It was checked before casting; a script may have spent it since.
         let left = self
@@ -192,6 +196,7 @@ impl World {
         if rules.aggressive {
             self.keep_fighting(id, crate::pvp::FIGHT_MS);
         }
+        self.follow_cast(id, rules.groups);
     }
 
     pub(crate) fn make_wait(&mut self, id: CreatureId, wait: Wait, time: u32, now: u64) {

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 /// What a vocation changes. Vocations are numbered as in the database.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Vocation {

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Raids: monsters that come to a place from time to time, with a warning.
 //! There is never more than one at a time.
 

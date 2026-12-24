@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The locker of each player: the boxes of the depot, the inbox, the supply
 //! stash and the way to the market. The lockers of the map are only doors to
 //! it.

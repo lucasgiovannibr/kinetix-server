@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The clients in the world, and what each of them is told.
 
 use std::{
@@ -14,7 +17,7 @@ use kinetix_protocol::{
 
 use super::{
     forge, friends, handling, houses, imbuing, inspect, profile, session::Session, status, trade,
-    view,
+    view, wheel,
 };
 
 /// Farthest a tile can be from a player who sees it: 9 tiles, plus one for
@@ -256,6 +259,33 @@ impl Sessions {
                 GameEvent::TradeClosed { id } => {
                     if let Some(session) = self.by_player.get_mut(&id) {
                         session.write(protocol::trade_closed);
+                    }
+                }
+                GameEvent::WheelShown { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        wheel::write_window(session, world, id);
+                    }
+                }
+                GameEvent::GemRevealed { id, gem } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        session.write(|writer| protocol::gem_revealed(writer, gem));
+                    }
+                }
+                GameEvent::GemOffered { id, gem } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        let gem = wheel::gem_view(&gem);
+                        session.write(|writer| protocol::gem_offered(writer, &gem));
+                    }
+                }
+                GameEvent::GiftChanged { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        wheel::write_gift(session, world, id);
+                    }
+                }
+                GameEvent::SpellsAltered { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        view::write_basics(session, world, id);
+                        wheel::write_altered(session, world, id);
                     }
                 }
                 GameEvent::ForgeShown { id } => {

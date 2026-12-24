@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Walks creatures over small hand-made maps.
 #![allow(clippy::unwrap_used)]
 

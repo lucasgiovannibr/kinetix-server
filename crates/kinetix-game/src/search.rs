@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Finding things in the depot by their type.
 
 use crate::{Creature, CreatureId, GameEvent, Item, ItemRef, Look, Place, Refusal, World};

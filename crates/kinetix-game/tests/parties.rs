@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Parties: who may join, who leads and how experience is split.
 #![allow(clippy::unwrap_used, clippy::field_reassign_with_default)]
 

@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Monsters that are born in their places again and again.
 
 use std::{collections::BTreeSet, sync::Arc};

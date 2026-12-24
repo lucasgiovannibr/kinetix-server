@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Loads the scripts on a real map and tells what they still need.
 //!
 //! `cargo run --release -p kinetix-lua --example datapack_report -- \

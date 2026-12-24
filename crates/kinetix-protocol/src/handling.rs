@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Shortcuts for items: hotkeys, sorting, quick loot and the depot search.
 
 use kinetix_core::{Position, Spot};

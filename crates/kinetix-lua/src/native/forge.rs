@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The Exaltation Forge and the monsters it makes stronger, for scripts.
 
 use crate::object::Who;

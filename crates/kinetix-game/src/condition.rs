@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! What stays on a creature for a while: burning, haste, a fight.
 
 use kinetix_core::{Element, Outfit, Resistances};

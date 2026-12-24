@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- NPCs, with the names of Canary. The engine keeps who talks to whom, moves
 -- them and does the trading; scripts say what they answer.
 local kinetix, parts = ...

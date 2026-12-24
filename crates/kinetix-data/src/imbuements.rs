@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Powers that players put on their equipment for a while.
 
 use std::{collections::HashMap, str::FromStr};

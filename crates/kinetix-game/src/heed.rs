@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Moments of a creature that scripts asked to answer for. The world stops
 //! there and goes on when whoever takes the trigger tells it to.
 

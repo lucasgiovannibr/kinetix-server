@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Blows, conditions and spells. Scripts describe them once and use them many
 //! times, so that casting does not read tables again.
 
@@ -224,12 +227,14 @@ type Hit = (
     Option<u8>,
     Option<u32>,
     Option<u32>,
+    Option<u16>,
+    Option<bool>,
 );
 
 /// Carries out a strike on a creature or a tile, with these amounts.
 fn hit(
     lua: &Lua,
-    (by, forged, target, x, y, z, least, most, kind, second_least, second_most): Hit,
+    (by, forged, target, x, y, z, least, most, kind, second_least, second_most, spell, rune): Hit,
 ) -> mlua::Result<(Option<Table>, Option<Vec<Who>>)> {
     let aim = match (target, x.zip(y).zip(z)) {
         (Some(target), _) => Aim::Creature(target.0),
@@ -239,6 +244,8 @@ fn hit(
     let ordered = |least: u32, most: u32| (least.min(most), least.max(most));
     let Forged { strike, tells } = forged.0;
     let mut strike = Strike::clone(&strike);
+    strike.blow.spell = spell.unwrap_or(0);
+    strike.blow.rune = rune.unwrap_or(false);
     if let (Some(least), Some(most)) = (least, most) {
         strike.blow.amount = Some(ordered(least, most));
     }
@@ -282,6 +289,8 @@ fn strike(table: &Table) -> mlua::Result<Strike> {
             defended: flag("defended")?,
             armored: flag("armored")?,
             natural: flag("natural")?,
+            spell: 0,
+            rune: false,
             effect: number("effect")?,
             afflictions: afflictions
                 .unwrap_or_default()

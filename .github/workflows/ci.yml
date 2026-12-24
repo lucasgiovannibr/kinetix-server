@@ -16,6 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Every source file states its author and license
+        run: |
+          missing=$(git ls-files '*.rs' '*.lua' | xargs grep -L -E 'SPDX-License-Identifier|Generated from the C\+\+ of Canary' || true)
+          test -z "$missing" || { echo "$missing"; exit 1; }
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 

@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- Spells and runes: who may cast them, what they cost and who they reach.
 local kinetix, parts = ...
 local native, classes, combat = kinetix.native, parts.classes, parts.combat
@@ -171,12 +174,42 @@ local function casting(player)
 	}
 end
 
+-- What the engine wants to know of each hit of a spell.
+local function cast_facts(spell)
+	spell.cast = spell.cast or { spell = tonumber(spell.facts.id) or 0, rune = spell.rune or false }
+	return spell.cast
+end
+
+function parts.cast_named(name)
+	local spell = name and names[name:lower()]
+	return spell and cast_facts(spell) or nil
+end
+
+function parts.spell_number(name)
+	local spell = names[name:lower()]
+	return spell and tonumber(spell.facts.id)
+end
+
+-- Whether the vocation of a player can make a rune by itself.
+local function makes_rune(player, spell)
+	local maker = names[spell.facts.name:lower()]
+	return maker ~= nil and maker.facts.vocations ~= nil
+		and maker.facts.vocations[player:getVocation():getName():lower()] == true
+end
+
 -- Runs the script and takes the cost if it worked.
 local function cast(spell, player, variant, text)
-	local before = combat.casting
+	local before, cast_before = combat.casting, combat.cast
 	combat.casting = not spell.rune and casting(player) or nil
+	combat.cast = cast_facts(spell)
+	if spell.rune then
+		combat.runic = native.runic_mastery(player, makes_rune(player, spell))
+	end
+	if type(variant) == "table" then
+		variant.cast = combat.cast
+	end
 	local ok, result = pcall(spell.run, player, variant, false)
-	combat.casting = before
+	combat.casting, combat.cast, combat.runic = before, cast_before, nil
 	if not ok then
 		error(result, 0)
 	elseif result == false then
@@ -427,6 +460,13 @@ function Spell:register()
 		return true
 	end
 	self.number = kinetix.keep(run)
+	if facts.id then
+		local who = {}
+		for name in pairs(facts.vocations or {}) do
+			who[#who + 1] = name
+		end
+		native.note_spell(self.rules, who, facts.needLearn and "spell." .. facts.name:lower() or nil)
+	end
 	local said = facts.words and facts.words:lower()
 	-- Those of monsters have words nobody can say.
 	if said and said ~= "" and said:sub(1, 1) ~= "#" then

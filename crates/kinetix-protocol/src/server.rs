@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! Messages sent to a client inside the world. Each function appends one
 //! message; several can share a frame.
 
@@ -232,13 +235,18 @@ pub struct Basics {
     pub magic_shield: bool,
 }
 
-pub fn basic_data(writer: &mut Writer, basics: Basics) {
+/// `spells` are those the character knows.
+pub fn basic_data(writer: &mut Writer, basics: Basics, spells: &[u16]) {
     writer.u8(0x9F).bool(basics.premium_until != 0);
     writer.u32(basics.premium_until).u8(basics.vocation);
     // Whether the character left the beginners' island, which opens Prey.
     writer.bool(basics.vocation != 0);
-    // Known spells.
-    writer.u16(0).bool(basics.magic_shield);
+    let count = u16::try_from(spells.len()).unwrap_or(u16::MAX);
+    writer.u16(count);
+    for &spell in spells.iter().take(count.into()) {
+        writer.u16(spell);
+    }
+    writer.bool(basics.magic_shield);
 }
 
 /// Conditions shown beside the inventory, as a bit set.
@@ -294,8 +302,8 @@ mod tests {
             1 + skill_levels + combat
         );
         assert_eq!(
-            length(|w| basic_data(w, Basics::default())),
-            1 + 1 + 4 + 1 + 1 + 2 + 1
+            length(|w| basic_data(w, Basics::default(), &[1, 2])),
+            1 + 1 + 4 + 1 + 1 + 2 + 2 * 2 + 1
         );
         assert_eq!(length(|w| player_states(w, 0)), 1 + 8 + 1);
     }

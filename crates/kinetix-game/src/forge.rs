@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! The Exaltation Forge: equipment gets better by spending other equipment.
 //!
 //! Everything a request needs is checked before anything changes, so that no

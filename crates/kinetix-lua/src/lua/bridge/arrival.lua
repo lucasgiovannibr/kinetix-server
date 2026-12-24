@@ -1,3 +1,6 @@
+-- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+-- SPDX-License-Identifier: GPL-2.0-only
+
 -- What `login.lua` of Canary does and the arrival of this server does not: it
 -- starts the scripts that follow every player. The other half of that file is
 -- in `data/scripts/players/arrival.lua`, or done by the engine.

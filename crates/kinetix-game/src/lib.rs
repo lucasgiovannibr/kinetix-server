@@ -1,3 +1,6 @@
+// Kinetix Server - Copyright (C) 2026 Lucas Giovanni
+// SPDX-License-Identifier: GPL-2.0-only
+
 //! World state and game rules. Knows nothing about sockets, SQL or Lua.
 
 mod agenda;
@@ -68,6 +71,7 @@ mod using;
 mod vocation;
 mod walk;
 mod wardrobe;
+mod wheel;
 mod windows;
 mod world;
 
@@ -133,5 +137,10 @@ pub use using::{Marks, Pointed, Trigger, UseOn, UseOrder};
 pub use vocation::Vocation;
 pub use walk::{MAX_PATH, step_duration};
 pub use wardrobe::{Closet, Dress, Offer};
+pub use wheel::{
+    BASIC_MODS, Boost, Domain, Gem, GemOrder, LAST_GRADE, MOST_GEMS, Path as WheelPath, Points,
+    Powers, Quality, SCROLLS, SLICES, SUPREME_MODS, SpellChange, SpellFacts, VESSELS, Wheel,
+    basic_mods, supreme_mods,
+};
 pub use windows::MAX_WINDOWS;
 pub use world::World;
