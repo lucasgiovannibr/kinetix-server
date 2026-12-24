@@ -30,7 +30,7 @@ const FILE: &str = r#"<items>
   <attribute key="script" value="moveevent;weapon"><attribute key="level" value="30"/>
   <attribute key="vocation" value="Knight;true, Elite Knight"/></attribute>
 </item>
-<item id="11" name="gold coin" plural="gold coins"><attribute key="weight" value="10"/></item>
+<item id="11" article="a" name="gold coin" plural="gold coins"><attribute key="weight" value="10"/></item>
 <item id="12" article="a" name="sudden death rune">
   <attribute key="type" value="rune"/><attribute key="runespellname" value="adori gran mort"/>
 </item>

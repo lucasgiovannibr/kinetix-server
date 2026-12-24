@@ -503,7 +503,10 @@ impl ItemTypes {
                     }
                 };
                 // The client names most items; this fills the gaps.
-                if let Some(article) = attribute(tag, "article")?.filter(|it| it != "a") {
+                // What is named without one has none, as "steel boots".
+                let named = attribute(tag, "name")?.is_some_and(|name| !name.is_empty());
+                let article = attribute(tag, "article")?.or_else(|| named.then(String::new));
+                if let Some(article) = article.filter(|it| it != "a") {
                     for id in ids.clone() {
                         self.articles.insert(id, article.as_str().into());
                     }
@@ -965,6 +968,19 @@ mod tests {
             (Weapon::Distance, Some(Wear::BothHands))
         );
         assert_eq!((items.name(1), items.name(2)), ("bow", ""));
+    }
+
+    #[test]
+    fn only_what_says_so_has_an_article() {
+        let mut items = ItemTypes::default();
+        let file =
+            br#"<items><item id="1" article="a" name="bow"/><item id="2" name="steel boots"/>
+            <item id="3" article="an" name="axe"/><item id="4"/></items>"#;
+        items.apply_xml(file).unwrap();
+        assert_eq!(
+            [1, 2, 3, 4].map(|id| items.article(id)),
+            ["a", "", "an", "a"]
+        );
     }
 
     #[test]
