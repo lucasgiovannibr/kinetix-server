@@ -557,7 +557,7 @@ impl World {
                 self.heal(target, healed, None, blow.origin);
             }
         }
-        let mut block = None;
+        let (mut block, mut wards) = (None, 0);
         for (order, (element, amount)) in parts.iter_mut().enumerate() {
             if *amount == 0 {
                 continue;
@@ -568,7 +568,8 @@ impl World {
                 resistance: self.pierce(by, *element) + self.perk_pierce(by, *element),
                 armor: self.perk_penetration(by),
             });
-            match self.guard(target, *element, *amount, (defended, blow.armored), pierce) {
+            let stops = (defended, blow.armored);
+            match self.guard(target, *element, *amount, stops, pierce, &mut wards) {
                 Ok(left) => *amount = left,
                 Err(reason) => {
                     *amount = 0;
@@ -576,6 +577,7 @@ impl World {
                 }
             }
         }
+        self.spend_wards(target, wards);
         if let Some(by) = by {
             self.perk_damage(by, target, blow, &mut parts);
         }
@@ -722,7 +724,8 @@ impl World {
         }
     }
 
-    /// What is left of some damage after every defense.
+    /// What is left of some damage after every defense. Notes in `wards` what
+    /// the target wears that wore out a little by stopping it.
     fn guard(
         &mut self,
         target: CreatureId,
@@ -730,6 +733,7 @@ impl World {
         amount: u32,
         (defended, armored): (bool, bool),
         pierce: Pierce,
+        wards: &mut u16,
     ) -> Result<u32, Block> {
         let resistance = self.resistance(target, element);
         let immune = self.creature(target).is_some_and(Creature::is_immune);
@@ -768,6 +772,9 @@ impl World {
             let mitigated = mitigated.round().max(0.0) as u32;
             left = mitigated;
         }
+        if left > 0 {
+            *wards |= self.wards(target, element);
+        }
         left = share(
             left,
             u32::try_from(100 - resistance + pierce.resistance).unwrap_or(0),
@@ -794,6 +801,9 @@ impl World {
         let resistance = self.resistance(id, element).min(100);
         let left = share(amount, u32::try_from(100 - resistance).unwrap_or(0));
         let left = self.wheel_guard(id, element, left);
+        if amount > 0 {
+            self.spend_wards(id, self.wards(id, element));
+        }
         if left > 0 {
             let parts = [(element, left), Default::default()];
             self.wound(id, parts, by, Origin::Condition, Mark::default());

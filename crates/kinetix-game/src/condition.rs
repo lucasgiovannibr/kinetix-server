@@ -534,9 +534,12 @@ impl World {
         true
     }
 
-    /// Ends the conditions of a kind, whoever caused them.
+    /// Ends the conditions of a kind, whoever caused them. What comes from
+    /// something worn stays until that is taken off.
     pub fn cure(&mut self, id: CreatureId, kind: Ailment) -> bool {
-        self.end_conditions(id, |condition| condition.kind == kind)
+        self.end_conditions(id, |condition| {
+            condition.kind == kind && condition.variant != crate::wearing::WORN
+        })
     }
 
     pub fn end_conditions(
@@ -741,11 +744,18 @@ impl World {
         if burn.damage == 0 || by == Some(id) && burn.element != Element::Fire {
             return;
         }
+        let damage = match burn.element {
+            Element::Fire => self.fire_through(id, burn.damage.into()),
+            _ => burn.damage.into(),
+        };
+        if damage == 0 {
+            return;
+        }
         let dose = if burn.times > 0 {
-            Dose::Rounds(vec![burn.damage.into(); burn.times.into()])
+            Dose::Rounds(vec![damage; burn.times.into()])
         } else {
             Dose::Fading {
-                total: (burn.damage.into(), burn.damage.into()),
+                total: (damage, damage),
                 first: burn.first.into(),
             }
         };

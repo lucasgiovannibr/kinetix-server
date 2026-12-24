@@ -4,7 +4,7 @@
 //! Item types: what the client file says about each item, plus the rules the
 //! community `items.xml` adds.
 
-use std::{borrow::Cow, str::FromStr};
+use std::{borrow::Cow, collections::HashSet, str::FromStr};
 
 use hashbrown::HashMap;
 use quick_xml::{Reader, events::BytesStart, events::Event};
@@ -245,6 +245,12 @@ pub struct ItemTypes {
     charges: HashMap<u16, u16, FxBuildHasher>,
     /// Few types change by themselves, so this is kept apart.
     decays: HashMap<u16, Decay, FxBuildHasher>,
+    /// Types whose time stands still and is not lost.
+    pauses: HashSet<u16, FxBuildHasher>,
+    /// What few types turn into when put on.
+    worn_forms: HashMap<u16, u16, FxBuildHasher>,
+    /// And those back into what they were, when taken off.
+    kept_forms: HashMap<u16, u16, FxBuildHasher>,
     /// What few types do in a fight.
     gear: HashMap<u16, Box<Gear>, FxBuildHasher>,
     notes: HashMap<u16, Box<Notes>, FxBuildHasher>,
@@ -352,6 +358,35 @@ impl ItemTypes {
             .get(&id)
             .copied()
             .filter(|decay| decay.seconds > 0)
+    }
+
+    /// What a type is while someone wears it. Most stay the same.
+    #[must_use]
+    pub fn worn_form(&self, id: u16) -> u16 {
+        self.known_form(&self.worn_forms, id)
+    }
+
+    /// What a type is while nobody wears it.
+    #[must_use]
+    pub fn kept_form(&self, id: u16) -> u16 {
+        self.known_form(&self.kept_forms, id)
+    }
+
+    fn known_form(&self, forms: &HashMap<u16, u16, FxBuildHasher>, id: u16) -> u16 {
+        let form = forms.get(&id).copied();
+        form.filter(|&form| self.get(form).is_some()).unwrap_or(id)
+    }
+
+    /// Whether its time stands still, to go on later.
+    #[must_use]
+    pub fn pauses(&self, id: u16) -> bool {
+        self.pauses.contains(&id)
+    }
+
+    /// Seconds a new one lasts in use, for what does not last forever.
+    #[must_use]
+    pub fn lifetime(&self, id: u16) -> Option<u32> {
+        self.decay(self.worn_form(id)).map(|decay| decay.seconds)
     }
 
     /// What it does in a fight, if anything.
@@ -498,6 +533,22 @@ impl ItemTypes {
                     let number = parse(&value)?;
                     let ids = ids.clone().map(|id| (id, number));
                     self.proficiencies.extend(ids);
+                }
+                match key.to_ascii_lowercase().as_str() {
+                    "stopduration" if value.trim() == "1" => self.pauses.extend(ids.clone()),
+                    "transformequipto" => {
+                        let worn = parse(&value)?;
+                        for id in ids.clone() {
+                            self.worn_forms.insert(id, worn);
+                            // Some forget to say the way back.
+                            self.kept_forms.entry(worn).or_insert(id);
+                        }
+                    }
+                    "transformdeequipto" => {
+                        let kept = parse(&value)?;
+                        self.kept_forms.extend(ids.clone().map(|id| (id, kept)));
+                    }
+                    _ => {}
                 }
                 if let Some(change) = DecayRule::parse(&key, &value)? {
                     for id in ids.clone() {

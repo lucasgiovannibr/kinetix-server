@@ -218,6 +218,14 @@ fn add_types(natives: &Natives<'_>) -> mlua::Result<()> {
             "name" => types.name(type_id).into_lua(lua),
             "plural" => types.plural(type_id).into_lua(lua),
             "charges" => types.charges(type_id).into_lua(lua),
+            // Nothing for the many that stay as they are.
+            "worn_form" | "kept_form" => {
+                let form = match what.as_str() {
+                    "worn_form" => types.worn_form(type_id),
+                    _ => types.kept_form(type_id),
+                };
+                (form != type_id).then_some(form).into_lua(lua)
+            }
             "article" => types.article(type_id).into_lua(lua),
             "weight" => kind.weight.into_lua(lua),
             "stackable" => kind.stackable().into_lua(lua),

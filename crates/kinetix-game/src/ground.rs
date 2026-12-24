@@ -114,7 +114,7 @@ impl World {
     pub(crate) fn put_on_ground(&mut self, position: Position, item: Item) {
         let layer = self.layer(item.type_id);
         let look = ItemRef::Own(&item).look();
-        self.begin_fading(position, item.id, item.type_id);
+        let (number, type_id) = (item.id, item.type_id);
         let creatures = self.creatures_at(position).count();
         // The latest loose item goes on top of the others, and any other one
         // after those of its own kind.
@@ -136,6 +136,7 @@ impl World {
             index
         };
         self.tell_ground(position, Change::Added(shown, look), 0);
+        self.begin_fading(position, number, type_id);
     }
 
     /// Takes a whole item off a tile.

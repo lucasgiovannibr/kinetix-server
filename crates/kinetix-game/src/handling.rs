@@ -66,6 +66,9 @@ impl World {
     }
 
     fn try_equip(&mut self, id: CreatureId, type_id: u16, tier: Option<u8>) -> Result<(), Refusal> {
+        // A key may have been given either of the two forms.
+        let type_id = self.types.kept_form(type_id);
+        let worn_type = self.types.worn_form(type_id);
         let kind = *self.types.get(type_id).ok_or(Refusal::NotPossible)?;
         let worn_in = match kind.wear {
             Some(Wear::BothHands) => slot::LEFT_HAND,
@@ -75,7 +78,8 @@ impl World {
         };
         let is_it = |item: &Item| {
             let own = item.attributes().and_then(|it| it.number(Attributes::TIER));
-            item.type_id() == type_id && tier.is_none_or(|tier| own.unwrap_or(0) == i64::from(tier))
+            [type_id, worn_type].contains(&item.type_id())
+                && tier.is_none_or(|tier| own.unwrap_or(0) == i64::from(tier))
         };
         let worn = self.worn_item(id, worn_in, None);
         if let Some(worn) = worn.filter(|worn| is_it(worn)) {
@@ -231,11 +235,7 @@ impl World {
             let own = item
                 .attributes()
                 .and_then(|it| it.number(Attributes::DURATION));
-            let whole = || {
-                types
-                    .decay(item.type_id)
-                    .map(|it| i64::from(it.seconds) * 1000)
-            };
+            let whole = || types.lifetime(item.type_id).map(|it| i64::from(it) * 1000);
             // What never ends comes last.
             own.or_else(whole).unwrap_or(i64::MAX)
         };

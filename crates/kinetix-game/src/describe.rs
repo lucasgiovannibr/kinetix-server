@@ -273,7 +273,9 @@ impl World {
         if kind.role == Role::Rune && !notes.spell.is_empty() {
             self.describe_rune(&mut text, type_id, &notes.spell, is_pile);
         }
-        let gear = types.gear(type_id).map(|gear| {
+        // What it does shows even while it is not worn.
+        let worn = types.worn_form(type_id);
+        let gear = types.gear(worn).map(|gear| {
             let changed = |name, usual| {
                 let own = number(name).and_then(|value| u16::try_from(value).ok());
                 own.unwrap_or(usual)
@@ -325,7 +327,8 @@ impl World {
             let _ = write!(text, " that has {}", some(left.into(), "charge"));
             text.push_str(" left");
         }
-        if notes.shows_duration {
+        let lasts = kind.extra == Extra::Duration && types.lifetime(type_id).is_some();
+        if notes.shows_duration || lasts {
             match number(Attributes::DURATION).and_then(|left| u64::try_from(left / 1000).ok()) {
                 Some(left) if left > 0 => {
                     let _ = write!(text, " that will expire in {}", lasting(left));
@@ -531,8 +534,9 @@ impl World {
     pub fn sheet(&self, type_id: u16, tier: u8) -> Sheet {
         let types = &self.types;
         let kind = types.get(type_id).copied().unwrap_or_default();
-        let gear = types.gear(type_id).cloned().unwrap_or_default();
-        let notes = types.notes(type_id).cloned().unwrap_or_default();
+        let worn = types.worn_form(type_id);
+        let gear = types.gear(worn).cloned().unwrap_or_default();
+        let notes = types.notes(worn).cloned().unwrap_or_default();
         fn unless_zero<T: Display + Default + PartialEq>(value: T) -> String {
             match value == T::default() {
                 true => String::new(),
@@ -562,8 +566,8 @@ impl World {
             },
             description: notes.description.trim_end_matches('.').to_owned(),
             duration: types
-                .decay(type_id)
-                .map(|decay| lasting(decay.seconds.into()))
+                .lifetime(type_id)
+                .map(|seconds| lasting(seconds.into()))
                 .unwrap_or_default(),
             protection: protection.bare(),
             level: unless_zero(u32::from(gear.level).max(rune.level)),

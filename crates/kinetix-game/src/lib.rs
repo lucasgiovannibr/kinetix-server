@@ -75,6 +75,7 @@ mod using;
 mod vocation;
 mod walk;
 mod wardrobe;
+mod wearing;
 mod wheel;
 mod windows;
 mod world;

@@ -666,8 +666,19 @@ pub fn item_view(look: Look, types: &ItemTypes) -> ItemView {
             Extra::Container => ItemExtra::Container,
             Extra::Podium => ItemExtra::EmptyPodium,
             Extra::Tier => ItemExtra::Tier(look.tier),
-            Extra::Charges => ItemExtra::Charges(look.count.into(), true),
-            Extra::Duration => ItemExtra::Duration(look.duration_ms / 1000, true),
+            Extra::Charges => {
+                let whole = types.charges(look.type_id);
+                let left = if look.count == 0 { whole } else { look.count };
+                ItemExtra::Charges(left.into(), whole == 0 || left == whole)
+            }
+            Extra::Duration => {
+                let whole = types.lifetime(look.type_id).unwrap_or(0);
+                let left = match look.duration_ms {
+                    0 => whole,
+                    left => left.div_ceil(1000),
+                };
+                ItemExtra::Duration(left, left == whole)
+            }
             Extra::DecorationKit => ItemExtra::DecorationKit(look.packed),
         },
     }
@@ -683,4 +694,43 @@ pub fn write_page(session: &mut Session, world: &World, page: &Page) {
         date: &page.date,
     };
     session.write(|writer| protocol::page(writer, &view));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_was_never_used_is_new() {
+        let mut types = ItemTypes::default();
+        for (id, extra) in [
+            (1, Extra::Duration),
+            (2, Extra::Duration),
+            (3, Extra::Charges),
+        ] {
+            let kind = kinetix_data::items::ItemType {
+                extra,
+                ..Default::default()
+            };
+            types.insert(id, kind);
+        }
+        let file = r#"<items><item id="1" name="ring"><attribute key="transformequipto" value="2"/></item>
+<item id="2" name="ring"><attribute key="duration" value="600"/></item>
+<item id="3" name="amulet"><attribute key="charges" value="5"/></item></items>"#;
+        types.apply_xml(file.as_bytes()).unwrap();
+        let seen = |type_id, count, duration_ms| {
+            let look = Look {
+                type_id,
+                count,
+                duration_ms,
+                ..Look::default()
+            };
+            item_view(look, &types).extra
+        };
+        assert_eq!(seen(1, 1, 0), ItemExtra::Duration(600, true));
+        assert_eq!(seen(1, 1, 90_500), ItemExtra::Duration(91, false));
+        assert_eq!(seen(2, 1, 599_000), ItemExtra::Duration(599, false));
+        assert_eq!(seen(3, 5, 0), ItemExtra::Charges(5, true));
+        assert_eq!(seen(3, 2, 0), ItemExtra::Charges(2, false));
+    }
 }

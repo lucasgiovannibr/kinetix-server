@@ -6,7 +6,7 @@
 
 use kinetix_core::Element;
 use kinetix_data::{
-    gear::{Arm, Edge, FightSkill, Gear},
+    gear::{Arm, Edge, FightSkill, Gear, Gift},
     proficiency::Gain,
 };
 
@@ -137,13 +137,13 @@ fn progress(done: u64, needed: u64) -> u16 {
 }
 
 impl World {
-    fn gear_in(&self, id: CreatureId, slot: u8) -> Option<(u16, &Gear)> {
+    pub(crate) fn gear_in(&self, id: CreatureId, slot: u8) -> Option<(u16, &Gear)> {
         let type_id = self.body(id)?.get(usize::from(slot))?.as_ref()?.type_id;
         Some((type_id, self.types.gear(type_id)?))
     }
 
     /// Everything worn that the player is able to benefit from.
-    fn worn_gear(&self, id: CreatureId) -> impl Iterator<Item = &Gear> + '_ {
+    pub(crate) fn worn_gear(&self, id: CreatureId) -> impl Iterator<Item = &Gear> + '_ {
         let imbued = self.worn_imbuements(id).map(|imbuement| &imbuement.gear);
         self.bare_gear(id).chain(imbued)
     }
@@ -471,8 +471,15 @@ impl World {
         {
             return true;
         }
-        kind.element()
-            .is_some_and(|element| self.resistance(id, element) >= 100)
+        let gift = match kind {
+            crate::Ailment::Drunk => Some(Gift::Sobriety),
+            crate::Ailment::Drown => Some(Gift::Breath),
+            _ => None,
+        };
+        gift.is_some_and(|gift| self.has_gift(id, gift))
+            || kind
+                .element()
+                .is_some_and(|element| self.resistance(id, element) >= 100)
     }
 
     /// What a player learns at its level and what stamina makes of it, both in
@@ -860,6 +867,16 @@ impl World {
         self.review_fight(id);
     }
 
+    /// Seconds for which what was eaten still gives strength.
+    #[must_use]
+    pub fn food_left(&self, id: CreatureId) -> u64 {
+        let conditions = self.creature(id).map_or(&[][..], |it| &it.conditions);
+        let food = conditions
+            .iter()
+            .find(|it| it.kind == crate::Ailment::Regeneration && it.slot == 0);
+        food.map_or(0, |food| self.time_left(food) / 1000)
+    }
+
     /// Eating gives strength for a while.
     pub fn feed(&mut self, id: CreatureId, seconds: u32) -> bool {
         const MOST: u64 = 1200;
@@ -867,10 +884,7 @@ impl World {
             return false;
         };
         let vocation = Vocation::get(player.vocation);
-        let left = self
-            .condition(id, crate::Ailment::Regeneration)
-            .map_or(0, |condition| self.time_left(condition));
-        let total = left / 1000 + u64::from(seconds);
+        let total = self.food_left(id) + u64::from(seconds);
         if total >= MOST {
             return false;
         }

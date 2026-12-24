@@ -60,6 +60,7 @@ impl World {
         } else if creature.player().is_some() {
             self.upkeep(id);
             self.wear_imbuements(id);
+            self.wear_out(id);
             self.watch_trade(id);
             self.mind_idleness(id);
             self.review_target(id);

@@ -360,8 +360,8 @@ impl World {
                     true
                 }
                 Attributes::DURATION => {
-                    let decay = self.types.decay(item.type_id);
-                    decay.is_some_and(|decay| value == i64::from(decay.seconds) * 1000)
+                    let whole = self.types.lifetime(item.type_id);
+                    whole.is_some_and(|whole| value == i64::from(whole) * 1000)
                 }
                 _ => false,
             };

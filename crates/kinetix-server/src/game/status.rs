@@ -25,8 +25,7 @@ pub fn write_stats(session: &mut Session, world: &World, id: CreatureId) {
 fn stats_of(world: &World, id: CreatureId) -> Option<Stats> {
     let creature = world.creature(id)?;
     let player = creature.player()?;
-    let food = world.condition(id, Ailment::Regeneration);
-    let food = food.map_or(0, |condition| world.time_left(condition) / 1000);
+    let food = world.food_left(id);
     let (experience_rate, stamina_rate) = world.experience_rates(id);
     Some(Stats {
         health: creature.health(),

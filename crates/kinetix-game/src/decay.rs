@@ -31,10 +31,15 @@ impl World {
             return;
         };
         // One that was already fading goes on from where it was.
-        let when = *self
-            .fading
-            .entry(item)
-            .or_insert(self.now + u64::from(decay.seconds) * 1000);
+        let when = match self.fading.get(&item) {
+            Some(&when) => when,
+            None => {
+                let place = Place::Ground(position);
+                let left = self.item(place, item).and_then(crate::wearing::left_of);
+                self.now + left.unwrap_or(u64::from(decay.seconds) * 1000)
+            }
+        };
+        self.fading.insert(item, when);
         let Position { x, y, z } = position;
         self.schedule(when, Due::Fade { item, x, y, z });
     }
@@ -49,7 +54,14 @@ impl World {
         if type_id.and_then(|it| self.types.decay(it)).is_none() {
             return;
         }
-        let when = self.now + u64::from(seconds) * 1000;
+        let lasts = u64::from(seconds) * 1000;
+        if let Place::Body(id, slot) = place {
+            self.edit(place, item.number, |item| {
+                crate::wearing::set_left(item, Some(lasts));
+            });
+            return self.emit(crate::GameEvent::WornChanged { id, slot });
+        }
+        let when = self.now + lasts;
         self.fading.insert(item.number, when);
         // One that is nowhere yet starts when it is put down.
         if let Place::Ground(Position { x, y, z }) = place {

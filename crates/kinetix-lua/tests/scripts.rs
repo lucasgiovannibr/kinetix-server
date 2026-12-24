@@ -23,6 +23,8 @@ const GRASS: u16 = 100;
 const LEVER: u16 = 101;
 const COIN: u16 = 3_031;
 const BACKPACK: u16 = 103;
+/// This one turns into the next when worn.
+const RING: u16 = 104;
 const HOUSE: u32 = 7;
 const ITSELF: UseOn = UseOn::Itself { window: 0 };
 
@@ -63,6 +65,17 @@ fn game() -> Game {
             ..ItemType::default()
         },
     );
+    for id in [RING, RING + 1] {
+        let ring = ItemType {
+            takeable: true,
+            wear: Some(kinetix_data::items::Wear::Slot(9)),
+            ..ItemType::default()
+        };
+        types.insert(id, ring);
+    }
+    let forms =
+        r#"<items><item id="104"><attribute key="transformequipto" value="105"/></item></items>"#;
+    types.apply_xml(forms.as_bytes()).unwrap();
     let tiles: Vec<_> = (0..25)
         .map(|n| {
             let mut items = vec![RawItem {
@@ -579,6 +592,39 @@ fn the_forge_and_titles_answer_scripts_of_canary() {
 }
 
 #[test]
+fn a_quest_is_announced_by_its_name() {
+    let mut game = game();
+    let report = game.load(&canary(
+        "banner",
+        "local lever = Action()
+         function lever.onUse(player, item)
+            player:sendGameEvent(GAME_EVENT_QUEST, 'Tomes', false)
+            player:sendGameEvent(GAME_EVENT_QUEST, 'Tomes', true)
+            player:sendGameEvent(GAME_EVENT_SIMPLE, 8)
+            player:sendGameEvent(GAME_EVENT_LEADER_MONSTER_KILLED, 258, 5)
+            assert(player:sendGameEvent(250, 1) == false)
+            return true
+         end
+         lever:aid(500)
+         lever:register()",
+    ));
+    assert_eq!((report.ready, report.waiting), (1, vec![]));
+    game.use_at(at(1, 1), LEVER, ITSELF);
+    let sent: Vec<_> = game
+        .events()
+        .into_iter()
+        .filter_map(|event| match event {
+            GameEvent::Sent { message, .. } => Some(message.to_vec()),
+            _ => None,
+        })
+        .collect();
+    let quest = |end: u8| [b"\x75\x08\x05\0Tomes".as_slice(), &[end]].concat();
+    let simple = vec![0x75, 1, 8];
+    assert_eq!(sent[..3], [quest(0), quest(1), simple]);
+    assert_eq!(sent[3][2..], [2, 1, 5, 0, 0, 0]);
+}
+
+#[test]
 fn scripts_teach_about_weapons_only_what_is_left_to_learn() {
     use kinetix_data::{
         gear::{Arm, FightSkill, Gear},
@@ -717,6 +763,43 @@ fn what_is_put_down_or_worn_is_noticed() {
     assert_eq!(game.types_at(at(0, 0)), [GRASS, COIN]);
     throw(&mut game, Spot::Body(3), BACKPACK, at(2, 1));
     assert_eq!(game.told(), ["off 3false"]);
+}
+
+#[test]
+fn scripts_of_a_ring_answer_for_both_its_forms() {
+    let mut game = game();
+    let report = game.load(&canary(
+        "rings",
+        "local on, off = MoveEvent(), MoveEvent()
+         function on.onEquip(player, item, slot, isCheck)
+            if not isCheck then player:sendTextMessage(MESSAGE_LOOK, 'on ' .. item:getId()) end
+            return true
+         end
+         on:id(104)
+         on:register()
+         function off.onDeEquip(player, item, slot, isCheck)
+            player:sendTextMessage(MESSAGE_LOOK, 'off ' .. item:getId())
+            return true
+         end
+         off:id(105)
+         off:register()
+         assert(ItemType(104):getTransformEquipId() == 105 and ItemType(105):getTransformEquipId() == 0)
+         assert(ItemType(105):getTransformDeEquipId() == 104)",
+    ));
+    assert_eq!((report.ready, report.waiting), (2, vec![]));
+    // What is given goes to its slot when that is free.
+    game.run("assert(world.players()[1]:give(104))");
+    game.engine.settle(game.now);
+    assert_eq!(game.told(), ["on 105"]);
+    for told in ["off 104", "on 105"] {
+        game.now += 2_000;
+        game.world.borrow_mut().set_time(game.now);
+        game.world
+            .borrow_mut()
+            .equip_by_key(game.player, RING, None);
+        game.engine.settle(game.now);
+        assert_eq!(game.told(), [told]);
+    }
 }
 
 #[test]

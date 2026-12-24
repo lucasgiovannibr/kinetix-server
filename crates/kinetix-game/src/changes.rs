@@ -80,6 +80,7 @@ impl World {
     /// Makes an item that is nowhere yet. It disappears unless it is put
     /// somewhere before [`forget_loose_items`](Self::forget_loose_items).
     pub fn create_item(&mut self, type_id: u16, count: u16) -> Option<ItemHandle> {
+        let type_id = self.types.kept_form(type_id);
         let kind = self.types.get(type_id)?;
         let count = match kind.extra {
             Extra::Count => count.clamp(1, FULL_STACK),
@@ -541,6 +542,12 @@ impl World {
             (None, extra) => u16::from(extra != Extra::Fluid),
         };
         let contents = item.contents;
+        // What stands still keeps the time that was left; the others start.
+        let is_new = before != type_id;
+        let left = is_new.then(|| self.fading.remove(&handle.number)).flatten();
+        let left = left.map(|when| when.saturating_sub(self.now));
+        let pauses = self.types.pauses(type_id);
+        let resets = is_new && !pauses && !self.types.pauses(before);
         if contents.is_none() && kind.is_container() {
             let made = self.items.new_container(type_id, &self.types, place);
             self.edit(place, handle.number, |item| item.contents = Some(made));
@@ -552,6 +559,11 @@ impl World {
         let change = |item: &mut Item| {
             item.type_id = type_id;
             item.count = count;
+            if resets {
+                crate::wearing::set_left(item, None);
+            } else if let Some(left) = left {
+                crate::wearing::set_left(item, Some(left));
+            }
         };
         match place {
             // Another layer means another place in the stack.
@@ -572,10 +584,11 @@ impl World {
                 }
             }
         }
-        if before != type_id {
-            self.fading.remove(&handle.number);
-            if let Place::Ground(position) = place {
-                self.begin_fading(position, handle.number, type_id);
+        if is_new {
+            match place {
+                Place::Ground(position) => self.begin_fading(position, handle.number, type_id),
+                Place::Body(id, _) => self.after_wearing(id),
+                _ => {}
             }
         }
         let owner = self.owner(place);
@@ -609,7 +622,7 @@ impl World {
         true
     }
 
-    fn edit(&mut self, place: Place, number: u64, change: impl FnOnce(&mut Item)) {
+    pub(crate) fn edit(&mut self, place: Place, number: u64, change: impl FnOnce(&mut Item)) {
         self.note_house(place);
         let item =
             match place {

@@ -283,36 +283,29 @@ end
 
 --------------------------------------------------------- moments of the client
 
--- Layouts read from the 15.40 client (`GAMEEVENT`).
+-- Layouts read from the 15.40 client (`GAMEEVENT`). Each kind takes from
+-- scripts only what it sends, in this order.
 local events = {
-	[GAME_EVENT_SIMPLE] = function(_, _, _, flag) return char(flag) end,
-	[GAME_EVENT_TITLE] = function(_, _, text) return text_of(text) end,
-	[GAME_EVENT_BOSSTIARY] = function(id, _, _, flag) return little(id, 2) .. char(flag) end,
-	[GAME_EVENT_QUEST] = function(_, _, text, flag) return text_of(text) .. char(flag) end,
-	[GAME_EVENT_COSMETIC] = function(id, _, text, flag) return little(id, 2) .. text_of(text) .. char(flag) end,
-	[GAME_EVENT_PROFICIENCY] = function(id, _, text) return little(id, 2) .. text_of(text) end,
-	[GAME_EVENT_SPELL_UNLOCKED] = function(_, value) return little(value, 4) end,
-	[GAME_EVENT_LEADER_MONSTER_KILLED] = function(id, value) return little(id, 2) .. little(value, 4) end,
+	[GAME_EVENT_SIMPLE] = function(flag) return char(flag or 0) end,
+	[GAME_EVENT_TITLE] = function(text) return text_of(text or "") end,
+	[GAME_EVENT_BOSSTIARY] = function(id, flag) return little(id or 0, 2) .. char(flag or 0) end,
+	[GAME_EVENT_QUEST] = function(name, completed) return text_of(name or "") .. char(completed and 1 or 0) end,
+	[GAME_EVENT_COSMETIC] = function(id, name, flag)
+		return little(id or 0, 2) .. text_of(name or "") .. char(flag or 0)
+	end,
+	[GAME_EVENT_PROFICIENCY] = function(id, name) return little(id or 0, 2) .. text_of(name or "") end,
+	[GAME_EVENT_SPELL_UNLOCKED] = function(spell) return little(spell or 0, 4) end,
+	[GAME_EVENT_LEADER_MONSTER_KILLED] = function(id, points) return little(id or 0, 2) .. little(points or 0, 4) end,
 }
 for _, kind in ipairs({
 	GAME_EVENT_BOUNTY_TASK, GAME_EVENT_WEEKLY_TASK, GAME_EVENT_SUBAREA_UNLOCKED, GAME_EVENT_AREA_UNLOCKED,
 }) do
-	events[kind] = function(id) return little(id, 2) end
+	events[kind] = function(id) return little(id or 0, 2) end
 end
 
--- The first value is the kind; which others it needs depends on that.
-function Player:sendGameEvent(kind, id, value, text, flag)
+function Player:sendGameEvent(kind, ...)
 	local write = events[kind]
-	if not write then
-		return false
-	end
-	-- Simple ones come with only their number.
-	if kind == GAME_EVENT_SIMPLE then
-		flag = flag or id
-	elseif kind == GAME_EVENT_SPELL_UNLOCKED then
-		value = value or id
-	end
-	return send(self, 0x75, char(kind), write(id or 0, value or 0, text or "", flag or 0))
+	return write ~= nil and send(self, 0x75, char(kind), write(...))
 end
 
 local simple = {

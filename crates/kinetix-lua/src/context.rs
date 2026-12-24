@@ -140,7 +140,7 @@ impl Context {
             Trigger::Lifted { item, at } => self.answer_item(lua, Event::Lifted, item, at),
             Trigger::Worn { id, item, slot, on } => {
                 let event = if on { Event::Worn } else { Event::TakenOff };
-                if let Some(number) = self.handler_of(event, item) {
+                if let Some(number) = self.wear_handler(event, item) {
                     self.call(lua, number, (Who(id), Thing(item), slot));
                 }
             }
@@ -447,6 +447,31 @@ impl Context {
             ..self.world().marks_of(item)?
         };
         let number = self.registry.borrow().find(event, &marks)?.number;
+        (!self.is_waiting(number)).then_some(number)
+    }
+
+    /// The same for something put on or taken off, which may have turned into
+    /// another type by that: scripts may name either.
+    fn wear_handler(&self, event: Event, item: ItemHandle) -> Option<u32> {
+        let marks = self.world().marks_of(item)?;
+        let forms = {
+            let world = self.world();
+            let types = world.item_types();
+            let kept = types.kept_form(marks.type_id);
+            [marks.type_id, kept, types.worn_form(kept)]
+        };
+        // Asking whether it waits needs the registry again.
+        let number = {
+            let registry = self.registry.borrow();
+            forms.into_iter().find_map(|type_id| {
+                let marks = kinetix_game::Marks {
+                    position: None,
+                    type_id,
+                    ..marks
+                };
+                registry.find(event, &marks).map(|found| found.number)
+            })
+        }?;
         (!self.is_waiting(number)).then_some(number)
     }
 

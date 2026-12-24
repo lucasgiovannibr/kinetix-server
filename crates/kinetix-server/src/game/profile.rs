@@ -117,8 +117,7 @@ fn write_general(session: &mut Session, world: &World, id: CreatureId) {
     let Some(player) = creature.player() else {
         return;
     };
-    let food = world.condition(id, kinetix_game::Ailment::Regeneration);
-    let food = food.map_or(0, |condition| world.time_left(condition) / 1000);
+    let food = world.food_left(id);
     let (experience_rate, stamina_rate) = world.experience_rates(id);
     let (magic, skills) = status::levels_of(world, id, player);
     let element_magic = Element::ALL.into_iter().filter_map(|element| {

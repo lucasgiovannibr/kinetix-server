@@ -405,18 +405,8 @@ impl World {
 
     /// Uses up a charge of the weapon, when it has any.
     pub fn wear_charge(&mut self, id: CreatureId) {
-        let Some((worn, type_id, _)) = self.weapon(id) else {
-            return;
-        };
-        if self.types.charges(type_id) > 0
-            && let Some(item) = self.worn_handle(id, worn)
-        {
-            let left = self.item_of(item).map_or(0, |item| item.count);
-            let _ = if left > 1 {
-                self.become_type(item, type_id, Some(left - 1))
-            } else {
-                self.remove_item(item, None)
-            };
+        if let Some((slot, _, _)) = self.weapon(id) {
+            self.spend_charge(id, slot);
         }
     }
 

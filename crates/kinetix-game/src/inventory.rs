@@ -187,7 +187,7 @@ impl World {
         if let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) {
             player.withheld = withheld;
         }
-        self.refresh_perks(id);
+        self.after_wearing(id);
         self.mind_depot(id);
         count
     }
@@ -224,13 +224,18 @@ impl World {
                 withheld.push(stored);
                 continue;
             };
+            // One that was worn may come back anywhere else, and the other way.
+            let type_id = match place {
+                Place::Body(..) => self.types.worn_form(stored.type_id),
+                _ => self.types.kept_form(stored.type_id),
+            };
             let holds = kind.is_container() || !contents.is_empty();
             let container =
                 holds.then(|| self.items.new_container(stored.type_id, &self.types, place));
             let saved_place = stored.place;
             let item = Item {
                 id: stored.id,
-                type_id: stored.type_id,
+                type_id,
                 count: stored.count,
                 attributes: stored.attributes,
                 contents: container,

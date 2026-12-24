@@ -969,10 +969,10 @@ impl World {
         match place {
             Place::Ground(position) => self.take_from_ground(position, number),
             Place::Body(id, slot) => {
-                let item = self.body_mut(id, slot)?.take()?;
+                let mut item = self.body_mut(id, slot)?.take()?;
                 self.emit(GameEvent::WornChanged { id, slot });
-                self.refresh_perks(id);
-                self.tell_once(GameEvent::SkillsChanged { id });
+                self.after_wearing(id);
+                item.type_id = self.types.kept_form(item.type_id);
                 Some(item)
             }
             Place::Inside(id) => {
@@ -1023,7 +1023,7 @@ impl World {
         }
     }
 
-    pub(crate) fn put(&mut self, place: Place, item: Item) {
+    pub(crate) fn put(&mut self, place: Place, mut item: Item) {
         let contents = item.contents;
         self.moved.insert(item.id, place);
         if let Some(container) = contents.and_then(|id| self.items.containers.get_mut(id)) {
@@ -1032,12 +1032,13 @@ impl World {
         match place {
             Place::Ground(position) => self.put_on_ground(position, item),
             Place::Body(id, slot) => {
+                item.type_id = self.types.worn_form(item.type_id);
+                self.stop_clock(&mut item);
                 if let Some(worn) = self.body_mut(id, slot) {
                     *worn = Some(item);
                 }
                 self.emit(GameEvent::WornChanged { id, slot });
-                self.refresh_perks(id);
-                self.tell_once(GameEvent::SkillsChanged { id });
+                self.after_wearing(id);
             }
             Place::Inside(id) => {
                 let look = ItemRef::Own(&item).look();

@@ -127,6 +127,25 @@ impl Edge {
     }
 }
 
+/// What something gives for as long as it is worn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gift {
+    Invisibility,
+    /// Mana takes the damage in the place of health.
+    ManaShield,
+    /// Drinks have no effect.
+    Sobriety,
+    /// Breathes under water.
+    Breath,
+}
+
+/// Health or mana that comes back while something is worn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Regain {
+    pub amount: u32,
+    pub every_ms: u32,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Gear {
     pub arm: Arm,
@@ -160,6 +179,11 @@ pub struct Gear {
     /// The element monks give to their spells with it.
     pub bond: Option<Element>,
     pub speed: i16,
+    pub gifts: Vec<Gift>,
+    pub health: Regain,
+    pub mana_back: Regain,
+    /// Hundredths of the fire on the ground that do nothing.
+    pub fireproof: u8,
     pub burn: Option<Burn>,
 }
 
@@ -225,6 +249,21 @@ impl Gear {
             "vocation" => self.vocations = Vocations::parse(&value)?,
             "unproperly" => self.unproperly = matches!(value.as_str(), "true" | "1"),
             "speed" => self.speed = parse(&value)?,
+            "invisible" | "manashield" | "suppressdrunk" | "suppressdrown" => {
+                if !matches!(value.as_str(), "" | "0" | "false") {
+                    self.gifts.push(match key {
+                        "invisible" => Gift::Invisibility,
+                        "manashield" => Gift::ManaShield,
+                        "suppressdrunk" => Gift::Sobriety,
+                        _ => Gift::Breath,
+                    });
+                }
+            }
+            "healthgain" => self.health.amount = parse(&value)?,
+            "healthticks" => self.health.every_ms = parse(&value)?,
+            "managain" => self.mana_back.amount = parse(&value)?,
+            "manaticks" => self.mana_back.every_ms = parse(&value)?,
+            "fieldabsorbpercentfire" => self.fireproof = parse(&value)?,
             "magiclevelpoints" => self.magic = parse(&value)?,
             "criticalhitchance" => self.edge.critical_chance = parse(&value)?,
             "criticalhitdamage" => self.edge.critical_damage = parse(&value)?,

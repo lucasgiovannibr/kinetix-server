@@ -884,6 +884,7 @@ facts = {
 	isPickupable = { "takeable", false }, isBlocking = { "blocks", false },
 	isMultiUse = { "aimed", false }, isQuiver = { "quiver", false },
 	getDecayTime = { "decay", 0 }, getDecayId = { "decays_into", -1 },
+	getTransformEquipId = { "worn_form", 0 }, getTransformDeEquipId = { "kept_form", 0 },
 }
 for name, fact in pairs(facts) do
 	ItemType[name] = function(self)
