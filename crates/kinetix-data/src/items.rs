@@ -7,6 +7,7 @@
 use std::{borrow::Cow, collections::HashSet, str::FromStr};
 
 use hashbrown::HashMap;
+use kinetix_core::Direction;
 use quick_xml::{Reader, events::BytesStart, events::Event};
 use rustc_hash::FxBuildHasher;
 use thiserror::Error;
@@ -222,6 +223,20 @@ impl ItemType {
     }
 }
 
+/// One of the two halves of a bed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Bed {
+    /// The half where the head goes.
+    pub is_pillow: bool,
+    /// The type of the other half, and where it is.
+    pub partner: u16,
+    pub toward: Direction,
+    /// What it looks like with a woman and with a man in it.
+    pub taken: [u16; 2],
+    /// What it was before someone lay down; nothing for a bed that is free.
+    pub free: Option<u16>,
+}
+
 /// Something that can be read.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Paper {
@@ -257,6 +272,7 @@ pub struct ItemTypes {
     papers: HashMap<u16, Paper, FxBuildHasher>,
     /// What mastering a weapon teaches, by its number in the list of those.
     proficiencies: HashMap<u16, u16, FxBuildHasher>,
+    beds: HashMap<u16, Bed, FxBuildHasher>,
 }
 
 impl ItemTypes {
@@ -431,6 +447,66 @@ impl ItemTypes {
         self.proficiencies.insert(id, number);
     }
 
+    /// What is known about half of a bed.
+    #[must_use]
+    pub fn bed(&self, id: u16) -> Option<Bed> {
+        self.beds.get(&id).copied()
+    }
+
+    /// Takes one line of `items.xml` about beds.
+    fn read_bed(&mut self, id: u16, key: &str, value: &str) -> Result<(), String> {
+        const WOMAN: usize = 0;
+        const MAN: usize = 1;
+        let one_look = |bed: &mut Bed, own: usize| -> Result<(), String> {
+            let look = parse(value)?;
+            // Many look the same with anyone, and say it only once.
+            for (index, taken) in bed.taken.iter_mut().enumerate() {
+                if index == own || *taken == 0 {
+                    *taken = look;
+                }
+            }
+            Ok(())
+        };
+        match key {
+            "bedpart" => {
+                self.beds.entry(id).or_default().is_pillow =
+                    value.trim().eq_ignore_ascii_case("pillow");
+            }
+            "bedpartof" => self.beds.entry(id).or_default().partner = parse(value)?,
+            "partnerdirection" => {
+                self.beds.entry(id).or_default().toward =
+                    match value.trim().to_ascii_lowercase().as_str() {
+                        "north" => Direction::North,
+                        "east" => Direction::East,
+                        "south" => Direction::South,
+                        "west" => Direction::West,
+                        other => return Err(format!("no bed goes to '{other}'")),
+                    };
+            }
+            "femaletransformto" => one_look(self.beds.entry(id).or_default(), WOMAN)?,
+            "maletransformto" => one_look(self.beds.entry(id).or_default(), MAN)?,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Tells each bed with someone in it what it is without. The file only
+    /// says the way in; the client says which ones nobody can move, and those
+    /// are the ones in use.
+    fn pair_beds(&mut self) {
+        let is_free = |id: u16| self.get(id).is_some_and(|kind| !kind.fixed);
+        let free = self.beds.iter().filter(|&(&id, _)| is_free(id));
+        let pairs: Vec<_> = free
+            .flat_map(|(&id, bed)| bed.taken.map(|taken| (taken, id)))
+            .filter(|&(taken, _)| !is_free(taken))
+            .collect();
+        for (taken, id) in pairs {
+            if let Some(bed) = self.beds.get_mut(&taken) {
+                bed.free = Some(id);
+            }
+        }
+    }
+
     /// Takes one line of `items.xml` about writing.
     fn read_paper(&mut self, id: u16, key: &str, value: &str) -> Result<(), String> {
         let is_set = !matches!(value.trim(), "" | "0" | "false");
@@ -473,7 +549,10 @@ impl ItemTypes {
                 reason: error.to_string(),
             })?;
             let result = match &event {
-                Event::Eof => return Ok(()),
+                Event::Eof => {
+                    self.pair_beds();
+                    return Ok(());
+                }
                 Event::Start(tag) | Event::Empty(tag) => self.apply_tag(tag, &mut ids),
                 _ => Ok(()),
             };
@@ -581,6 +660,7 @@ impl ItemTypes {
                 }
                 for id in ids.clone() {
                     self.read_paper(id, &key.to_ascii_lowercase(), &value)?;
+                    self.read_bed(id, &key.to_ascii_lowercase(), &value)?;
                 }
                 if let Some(rule) = Rule::parse(&key, &value)? {
                     for id in ids.clone() {

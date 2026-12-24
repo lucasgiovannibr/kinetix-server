@@ -35,6 +35,9 @@ impl Attributes {
     /// What each place for an imbuement holds, as
     /// [`pack_imbuement`](Self::pack_imbuement) writes it.
     pub const IMBUEMENTS: [&'static str; 3] = ["imbuement_1", "imbuement_2", "imbuement_3"];
+    /// The character in a bed, and since which unix time.
+    pub const SLEEPER: &'static str = "sleeper";
+    pub const SLEEPING_SINCE: &'static str = "sleeping_since";
     /// When it was bought in the store. It stays with who bought it.
     pub const STORE_TIME: &'static str = "store_time";
     pub const TEXT: &'static str = "text";

@@ -412,6 +412,10 @@ pub enum GameEvent {
         house: u32,
         list: crate::HouseList,
     },
+    /// A player is asked for a skill to train while away.
+    TrainingOffered {
+        id: CreatureId,
+    },
     /// A player is shown what it can put on a podium.
     PodiumOpened {
         id: CreatureId,

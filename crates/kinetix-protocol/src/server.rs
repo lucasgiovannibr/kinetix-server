@@ -285,10 +285,15 @@ pub fn ping_back(writer: &mut Writer) {
     writer.u8(0x1E);
 }
 
-/// Sends the client back to the character list.
-pub fn session_ended(writer: &mut Writer) {
-    const LOGOUT: u8 = 0;
-    writer.u8(0x18).u8(LOGOUT);
+/// Asks what to train while away.
+pub fn training_choice(writer: &mut Writer) {
+    writer.u8(0x1B);
+}
+
+/// Sends the client back to the character list, and tells it whether the
+/// character went to train.
+pub fn session_ended(writer: &mut Writer, trains: bool) {
+    writer.u8(0x18).bool(trains);
 }
 
 #[cfg(test)]

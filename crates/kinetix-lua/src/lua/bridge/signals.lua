@@ -124,9 +124,6 @@ local own_answers = {
 	[0xF1] = function(player, message)
 		parts.callbacks("playerOnRequestQuestLine", player, message:getU16())
 	end,
-	[0x74] = function(player, message)
-		parts.train_away(player, message:getByte())
-	end,
 	[0xF9] = function(player, message)
 		local number, button, choice = message:getU32(), message:getByte(), message:getByte()
 		parts.each_event(player, "modalwindow", function(run)

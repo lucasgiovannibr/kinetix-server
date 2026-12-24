@@ -394,7 +394,8 @@ impl World {
             let them = if is_pile { "They weigh" } else { "It weighs" };
             let _ = write!(text, "\n{them} {} oz.", ounces(weight));
         }
-        let story = written("description").or_else(|| {
+        let free_bed = (kind.role == Role::Bed).then_some("Nobody is sleeping there.");
+        let story = written("description").or(free_bed).or_else(|| {
             (distance <= 1 && !notes.description.is_empty()).then_some(&notes.description)
         });
         if let Some(story) = story {

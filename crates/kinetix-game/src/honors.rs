@@ -924,6 +924,27 @@ impl World {
         owned.collect()
     }
 
+    /// Counts one more of the times something has to be done for an
+    /// achievement, which comes with the last one.
+    pub(crate) fn strive(&mut self, id: CreatureId, achievement: u16, times: i64) {
+        let Some(known) = self.achievements.get(&achievement) else {
+            return;
+        };
+        // Under the name scripts keep it.
+        let name = format!("achievements.{}-progress", known.name);
+        let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) else {
+            return;
+        };
+        let done = match player.data.get(&name) {
+            Some(&Data::Whole(done)) => done.saturating_add(1),
+            _ => 1,
+        };
+        player.data.set(&name, Some(Data::Whole(done.min(times))));
+        if done >= times {
+            self.achieve(id, achievement);
+        }
+    }
+
     /// Gives an achievement to a player who does not have it yet.
     pub(crate) fn achieve(&mut self, id: CreatureId, achievement: u16) {
         let Some(achievement) = self.achievements.get(&achievement) else {

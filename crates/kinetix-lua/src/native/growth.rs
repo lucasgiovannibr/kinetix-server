@@ -132,6 +132,12 @@ fn add_players(natives: &Natives<'_>) -> mlua::Result<()> {
     })?;
     natives.change("ask_save", |world, who: Who| world.ask_save(who.0))?;
     natives.change("send_away", |world, who: Who| world.send_away(who.0))?;
+    natives.change(
+        "offer_training",
+        |world, (who, x, y, z): (Who, u16, u16, u8)| {
+            world.offer_training(who.0, kinetix_core::Position::new(x, y, z));
+        },
+    )?;
     natives.ask("idle_time", |world, who: Who| world.idle_time(who.0))?;
     natives.change("set_training", |world, (who, trains): (Who, bool)| {
         world.set_training(who.0, trains);

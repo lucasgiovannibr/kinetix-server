@@ -162,7 +162,10 @@ impl World {
         let (place, number) = self.find(id, spot, stack, type_id, |_| Ok(()))?;
         let item = self.item(place, number).ok_or(Refusal::NotPossible)?;
         let marks = ItemRef::Own(item).marks();
-        if marks.unique_id != 0 || marks.action_id == crate::barter::FASTENED {
+        let sleeper = item.attributes();
+        let sleeper = sleeper.and_then(|it| it.get(kinetix_core::Attributes::SLEEPER));
+        let is_held = marks.unique_id != 0 || marks.action_id == crate::barter::FASTENED;
+        if is_held || sleeper.is_some() {
             return Err(Refusal::NotPossible);
         }
         self.may_carry(id, (place, place), false)?;

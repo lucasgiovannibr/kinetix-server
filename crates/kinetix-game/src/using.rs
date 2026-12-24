@@ -428,6 +428,10 @@ impl World {
             UseOn::Itself { .. } if self.types.paper(order.type_id).is_some() => {
                 self.read_item(id, order.spot, order.stack, order.type_id)
             }
+            UseOn::Itself { .. } if self.types.bed(order.type_id).is_some() => match order.spot {
+                Spot::Tile(at) => self.use_bed(id, at, order.type_id),
+                _ => Err(Refusal::CannotUse),
+            },
             UseOn::Itself { window } => {
                 self.try_open(id, order.spot, order.stack, order.type_id, window)
             }

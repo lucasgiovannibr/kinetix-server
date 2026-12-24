@@ -374,8 +374,11 @@ impl Game {
         }
         let leavers = self.world.borrow_mut().take_leavers();
         for id in leavers {
-            if let Some(session) = self.remove(id) {
-                session.end();
+            let trains = self.world.borrow().trains_away(id);
+            match self.remove(id) {
+                Some(session) if trains => session.end_to_train(),
+                Some(session) => session.end(),
+                None => {}
             }
         }
         let world = self.world.borrow();
@@ -626,6 +629,9 @@ impl Game {
                 }
             }
             ClientMessage::Jump(to) => self.trade(id, |world| world.jump(id, to)),
+            ClientMessage::TrainAway(choice) => {
+                self.trade(id, |world| world.choose_training(id, choice));
+            }
             // There are no worlds of the kind where allies join a fight yet.
             ClientMessage::JoinFight(_) => self.world.borrow_mut().refuse(id, Refusal::NotPossible),
             ClientMessage::Cancel => {
@@ -1072,6 +1078,7 @@ impl Game {
             );
         }
         resume(&mut self.world.borrow_mut(), id, &character);
+        self.world.borrow_mut().get_up(id);
         // Only now it is known to which guild it belongs.
         self.world.borrow_mut().leave_foreign_house(id);
         self.world.borrow_mut().fill_preys(id);

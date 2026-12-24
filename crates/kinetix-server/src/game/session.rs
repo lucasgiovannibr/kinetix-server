@@ -81,8 +81,17 @@ impl Session {
     }
 
     /// Sends the client back to the character list and disconnects it.
-    pub fn end(mut self) {
-        self.write(session_ended);
+    pub fn end(self) {
+        self.close(false);
+    }
+
+    /// The same, for who went to train.
+    pub fn end_to_train(self) {
+        self.close(true);
+    }
+
+    fn close(mut self, trains: bool) {
+        self.write(|writer| session_ended(writer, trains));
         self.flush();
     }
 }

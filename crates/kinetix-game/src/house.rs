@@ -4,6 +4,7 @@
 //! Houses: whose they are, who may come in and what stays on their floor.
 
 mod auction;
+pub(crate) mod beds;
 mod guests;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -121,6 +122,8 @@ pub(crate) struct Houses {
     /// Until when accounts that did not pay a rent cannot get another house.
     debts: BTreeMap<u32, u64>,
     new_debts: BTreeSet<u32>,
+    /// Where who is not in the world sleeps, by character.
+    sleepers: BTreeMap<u32, Position>,
     /// What characters who are not in the world have to get.
     pub(crate) payments: Vec<Payment>,
 }
@@ -200,9 +203,11 @@ impl World {
             }
         }
         let ground = self.map.house(house).map(|ground| ground.tiles.clone());
-        for tile in ground.into_iter().flatten() {
+        let ground = ground.unwrap_or_default();
+        for &tile in &ground {
             self.sum_up(tile);
         }
+        self.settle_beds(&ground);
         (kept, gone)
     }
 
@@ -604,6 +609,7 @@ impl World {
 
     /// Takes everything players put in a house to the inbox of its owner.
     fn clear_house(&mut self, house: u32, owner: u32) {
+        self.wake_house(house);
         let tiles = self.house(house).map(|it| it.ground.tiles.clone());
         let mut found = Vec::new();
         for position in tiles.into_iter().flatten() {
@@ -732,6 +738,10 @@ impl World {
             if !kind.packs || is_full {
                 return Err(Refusal::NotPossible);
             }
+            let sleeper = attribute(Attributes::SLEEPER);
+            if let Some(sleeper) = sleeper.and_then(|sleeper| u32::try_from(sleeper).ok()) {
+                self.put_out_of_bed(sleeper, position);
+            }
             self.pack(handle);
         } else {
             let inside = attribute(PACKED).and_then(|inside| u16::try_from(inside).ok());
@@ -741,7 +751,7 @@ impl World {
             if !kind.packs && kind.role != Role::Bed && kind.role != Role::Carpet {
                 return Err(Refusal::NotPossible);
             }
-            if kind.role == Role::Bed && self.beds_in(house) >= usize::from(most_beds) {
+            if kind.role == Role::Bed && self.bed_halves(house) >= usize::from(most_beds) * 2 {
                 return Err(Refusal::TooManyBeds);
             }
             if kind.blocks && self.creatures_at(position).next().is_some() {
@@ -789,6 +799,10 @@ impl World {
     /// Beds in a house. Each one takes two tiles.
     #[must_use]
     pub fn beds_in(&self, house: u32) -> usize {
+        self.bed_halves(house).div_ceil(2)
+    }
+
+    fn bed_halves(&self, house: u32) -> usize {
         let tiles = self.house(house).into_iter();
         let tiles = tiles.flat_map(|house| &house.ground.tiles);
         let items = tiles.filter_map(|&tile| self.stack(tile)).flatten();
@@ -796,7 +810,7 @@ impl World {
             let kind = self.types.get(item.type_id());
             kind.is_some_and(|kind| kind.role == Role::Bed)
         });
-        beds.count().div_ceil(2)
+        beds.count()
     }
 
     #[must_use]

@@ -535,6 +535,9 @@ impl Sessions {
                         houses::write_list(session, world, house, list);
                     });
                 }
+                GameEvent::TrainingOffered { id } => self.tell_self(world, id, |session, _, _| {
+                    session.write(kinetix_protocol::training_choice);
+                }),
                 GameEvent::PodiumOpened {
                     id,
                     kind,

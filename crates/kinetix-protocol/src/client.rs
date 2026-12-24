@@ -244,6 +244,8 @@ pub enum ClientMessage {
     TurnWhenBlocked(bool),
     /// Goes at once to where the staff clicked on the map.
     Jump(Position),
+    /// The skill to train while away, in the order the client lists them.
+    TrainAway(u8),
     /// Fights whoever attacked this ally.
     JoinFight(u32),
     /// What the client tells about itself, which nothing here depends on.
@@ -459,6 +461,7 @@ impl ClientMessage {
             // Its own checks, its vocation in a tutorial and its computer.
             0x63 | 0x6E | 0xC1 => Self::About,
             0x73 => Self::Jump(Position::new(reader.u16()?, reader.u16()?, reader.u8()?)),
+            0x74 => Self::TrainAway(reader.u8()?),
             0x86 => Self::OpenPodium {
                 spot: spot(&mut reader)?,
                 type_id: reader.u16()?,

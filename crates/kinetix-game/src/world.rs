@@ -245,13 +245,19 @@ impl World {
     }
 
     /// Adds a creature at the first of `places` with room on it or right
-    /// beside it. `None` if all of them are taken.
+    /// beside it, on the same side of the walls of a house. Who slept in a bed
+    /// is still there. `None` if all of them are taken.
     pub fn enter(
         &mut self,
         mut creature: Creature,
         places: impl IntoIterator<Item = Position>,
     ) -> Option<CreatureId> {
+        let bed = creature.player().and_then(|it| self.bed_of(it.character));
+        let house = |position| self.house_at(position).map(|house| house.plan.id);
         creature.position = places.into_iter().find_map(|place| {
+            if bed == Some(place) && self.creatures_at(place).next().is_none() {
+                return Some(place);
+            }
             let mut candidates = (0..=1).flat_map(|distance: i8| {
                 (-distance..=distance)
                     .flat_map(move |dy| (-distance..=distance).map(move |dx| (dx, dy)))
@@ -259,6 +265,7 @@ impl World {
             candidates.find_map(|(dx, dy)| {
                 place
                     .offset(dx, dy, 0)
+                    .filter(|&position| house(position) == house(place))
                     .filter(|&position| self.is_resting_place(position))
             })
         })?;

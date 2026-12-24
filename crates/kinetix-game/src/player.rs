@@ -105,6 +105,8 @@ pub struct Player {
     pub turns_when_blocked: bool,
     /// Who may look at what it wears.
     pub(crate) closeness: crate::closeness::Closeness,
+    /// What asked it for a skill to train while away.
+    pub(crate) trainer: Option<crate::house::beds::Trainer>,
     /// Who may find it with a spell.
     pub exiva: crate::ExivaRules,
     pub(crate) shop: Option<Shop>,

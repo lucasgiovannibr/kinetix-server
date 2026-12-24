@@ -266,14 +266,17 @@ function Player:setCapacity(most)
 	return true
 end
 
--- What is trained while away.
+-- What is trained while away, by the numbers the server gives skills.
 local TRAINS = "offline_training_skill"
+local MAGIC = 7
 
 function Player:getOfflineTrainingSkill()
-	return native.data(self, TRAINS) or SKILL_NONE
+	local skill = native.data(self, TRAINS) or SKILL_NONE
+	return skill == MAGIC and SKILL_MAGLEVEL or skill
 end
 
 function Player:setOfflineTrainingSkill(skill)
+	skill = skill == SKILL_MAGLEVEL and MAGIC or skill
 	return native.set_data(self, TRAINS, skill ~= SKILL_NONE and skill or nil)
 end
 
@@ -292,26 +295,13 @@ function Player:removeOfflineTrainingTime(time)
 end
 
 function Player:addOfflineTrainingTries(skill, tries, most)
-	skill = skill == SKILL_MAGLEVEL and 7 or skill
+	skill = skill == SKILL_MAGLEVEL and MAGIC or skill
 	return native.train_away(self, skill, whole(tries), most or 0xFFFF)
 end
 
-local asked = {} -- where the dialog was shown, by number of the player
 function Player:sendMultiOfflineTrainingDialog(position)
-	asked[native.creature(self, "number")] = position
-	return native.send(self, string.char(0x1B))
-end
-
--- By the order the client lists them.
-local picked = { SKILL_SWORD, SKILL_AXE, SKILL_CLUB, SKILL_DISTANCE, SKILL_MAGLEVEL, SKILL_FIST }
-function parts.train_away(player, choice)
-	local number = native.creature(player, "number")
-	local trainer = asked[number]
-	asked[number] = nil
-	if picked[choice] and trainer and player:getPosition():getDistance(trainer) <= 1 and not player:isPzLocked() then
-		player:setOfflineTrainingSkill(picked[choice])
-		native.send_away(player)
-	end
+	native.offer_training(self, position.x, position.y, position.z)
+	return true
 end
 
 function Player:openMarket()
