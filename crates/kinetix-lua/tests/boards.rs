@@ -1,8 +1,8 @@
 // Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! The windows of Canary that only scripts answer: daily reward, calendar,
-//! task board and store. Needs its folder, as `datapack.rs` does.
+//! The windows of Canary that only scripts answer: daily reward, calendar
+//! and task board. Needs its folder, as `datapack.rs` does.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
 mod common;
@@ -24,9 +24,6 @@ const HISTORY: u8 = 0xD9;
 const CLAIM: u8 = 0xDA;
 const CALENDAR: u8 = 0x5E;
 const BOARD: u8 = 0x5F;
-const STORE: u8 = 0xFA;
-const BUY: u8 = 0xFC;
-const PURCHASES: u8 = 0xFD;
 
 /// Who asks, for the pieces of script of these tests.
 const ME: &str = "local me = Game.getPlayers()[1] ";
@@ -273,53 +270,4 @@ fn tasks_mark_their_monsters_and_count_them() {
         .map_or(0, |it| it.health());
     assert_eq!(left, 0);
     assert_eq!(game.number("task-board.bounty.task-0.current"), 1);
-}
-
-#[test]
-#[ignore = "needs the folder of Canary"]
-fn the_store_sells_for_tokens_and_never_for_coins() {
-    let mut game = start();
-    let sent = game.ask(STORE, &[]);
-    assert!(has_text(answer(&sent, 0xFB), "Mounts"));
-    answer(&sent, 0xFC);
-    assert!(has_text(
-        answer(&game.ask(PURCHASES, &[20]), 0xE0),
-        "don't have any entries"
-    ));
-    game.old(&format!(
-        "{ME} for name, key in pairs({{ ['Mounts'] = 'mount', ['Premium Time'] = 'premium', ['Beds'] = 'bed' }}) do
-            local offer = GameStore.getCategoryByName(name).offers[1]
-            me:kv():set('test.' .. key, offer.id)
-            me:kv():set('test.price.' .. key, GameStore.getOfferPrice(offer))
-        end"
-    ));
-    let buy = |game: &mut Game, key: &str, tokens: u8| {
-        let id = u32::try_from(game.number(&format!("test.{key}"))).unwrap();
-        // The pause between purchases follows the clock of the wall.
-        game.old(&format!(
-            "{ME} me:kv():remove(GameStore.Kv.purchaseCooldown)"
-        ));
-        let mut rest = id.to_le_bytes().to_vec();
-        rest.extend([tokens, 0]);
-        game.ask(BUY, &rest)
-    };
-    let premium = game.player(|it| it.premium_until);
-    let refused = buy(&mut game, "premium", 0);
-    assert!(has_text(answer(&refused, 0xE0), "enough coins"));
-    assert_eq!(game.player(|it| it.premium_until), premium);
-    let refused = buy(&mut game, "mount", 1);
-    assert!(has_text(answer(&refused, 0xE0), "enough Cosmetic Tokens"));
-    // There are no mounts in this world: what cannot be given is not paid.
-    game.old(&format!("{ME} me:setCosmeticTokens(100000)"));
-    let refused = buy(&mut game, "mount", 1);
-    assert!(has_text(answer(&refused, 0xE0), "cannot be given"));
-    assert_eq!(game.number("daily-reward.cosmetic-tokens"), 100_000);
-    let price = game.number("test.price.bed");
-    game.old(&format!("{ME} me:setCosmeticTokens({})", price + 3));
-    let bought = buy(&mut game, "bed", 1);
-    assert!(has_text(answer(&bought, 0xFE), "You have purchased"));
-    assert_eq!(game.number("daily-reward.cosmetic-tokens"), 3);
-    let sent = game.ask(PURCHASES, &[20]);
-    assert_eq!(answer(&sent, 0xFD)[0], 0xFD);
-    game.old(&format!("{ME} assert(#me:getStoreInbox():getItems() > 0)"));
 }

@@ -6,7 +6,7 @@ use std::{
     rc::Rc,
 };
 
-use kinetix_game::CreatureId;
+use kinetix_game::{CreatureId, Reply};
 use mlua::{Function, IntoLuaMulti, Lua, Table};
 use thiserror::Error;
 
@@ -57,7 +57,7 @@ pub struct Engine {
 const KINETIX: &str = include_str!("lua/kinetix.lua");
 const CHECK: &str = include_str!("lua/check.lua");
 /// In the order they run; each receives what the first one returned.
-const BRIDGE: [(&str, &str); 33] = [
+const BRIDGE: [(&str, &str); 34] = [
     ("constants", include_str!("lua/bridge/constants.lua")),
     ("settings", include_str!("lua/bridge/settings.lua")),
     ("names", include_str!("lua/bridge/names.lua")),
@@ -92,6 +92,7 @@ const BRIDGE: [(&str, &str); 33] = [
     ),
     ("hirelings", include_str!("lua/bridge/hirelings.lua")),
     ("boards", include_str!("lua/bridge/boards.lua")),
+    ("purchases", include_str!("lua/bridge/purchases.lua")),
     ("arrival", include_str!("lua/bridge/arrival.lua")),
     ("loading", include_str!("lua/bridge/loading.lua")),
 ];
@@ -219,6 +220,17 @@ impl Engine {
             return false;
         };
         self.fire("packet", (Who(id), opcode, rest)) == Some(true)
+    }
+
+    /// Tells scripts what became of something a player did in the store.
+    pub fn store(&self, id: CreatureId, reply: &Reply, now: u64) {
+        self.context.now.set(now);
+        match native::told(&self.lua, reply) {
+            Ok((kind, lines, total)) => {
+                self.fire("store", (Who(id), kind, lines, total));
+            }
+            Err(error) => tracing::error!("an answer of the store was lost: {error}"),
+        }
     }
 
     /// Tells scripts that a player entered. False if one of them turned the

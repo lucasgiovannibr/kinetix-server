@@ -5,6 +5,7 @@
 //! the world; names and conveniences are made in Lua, on top of them.
 
 mod boards;
+mod coins;
 mod combat;
 mod creatures;
 mod echoes;
@@ -35,6 +36,8 @@ use crate::{
     object::{self, Thing, Who, finder, make},
     registry::{Command, Event, Handler, Key},
 };
+
+pub use coins::told;
 
 /// What an operation answers: whether it was done and, if not, why.
 type Outcome = (bool, Option<String>);
@@ -117,6 +120,7 @@ pub fn table(lua: &Lua) -> mlua::Result<Table> {
     boards::add(&natives)?;
     forge::add(&natives)?;
     echoes::add(&natives)?;
+    coins::add(&natives)?;
     hirelings::add(&natives)?;
     regions::add(&natives)?;
     items::add(&natives)?;

@@ -407,8 +407,8 @@ pub fn write_healing(session: &mut Session, viewer: CreatureId, dealt: &Dealt) {
 /// The part of the usual loss a death costs, in hundredths.
 const FAIR: u8 = 100;
 
-pub fn write_death(session: &mut Session) {
-    session.write(|writer| protocol::dead(writer, FAIR));
+pub fn write_death(session: &mut Session, can_redeem: bool) {
+    session.write(|writer| protocol::dead(writer, FAIR, can_redeem));
 }
 
 #[cfg(test)]

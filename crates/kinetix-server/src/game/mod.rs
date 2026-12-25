@@ -27,6 +27,7 @@ mod rankings;
 mod report;
 mod session;
 mod status;
+mod store;
 mod team;
 mod trade;
 mod view;
@@ -164,6 +165,8 @@ struct Game {
     rankings: Rankings,
     ranks: JoinSet<rankings::Made>,
     rankings_at: u64,
+    /// What players do with their coins, on its way.
+    orders: JoinSet<store::Answered>,
     /// What players told the staff, on its way to the database, and who waits
     /// to hear that it got there.
     reports: JoinSet<report::Reported>,
@@ -204,6 +207,7 @@ impl Game {
             rankings: Rankings::default(),
             ranks: JoinSet::new(),
             rankings_at: 0,
+            orders: JoinSet::new(),
             reports: JoinSet::new(),
             reporting: HashSet::new(),
             desks: desk::Desks::default(),
@@ -314,6 +318,7 @@ impl Game {
                 Some(found) = self.finds.join_next() => self.finish_find(found),
                 Some(found) = self.seeks.join_next() => self.finish_find(found),
                 Some(reported) = self.reports.join_next() => self.finish_report(reported),
+                Some(answered) = self.orders.join_next() => self.finish_order(answered),
                 Some(done) = self.desks.errands.join_next() => self.finish_errand(done),
                 Some(made) = self.ranks.join_next() => {
                     match made {
@@ -335,12 +340,14 @@ impl Game {
             }
             self.collect_mail();
             self.scripts.settle(now);
+            self.start_orders();
             self.let_go();
             self.save_due(now);
             self.flush();
         }
         self.scripts.shutdown(self.now());
         self.finish_mail().await;
+        self.finish_orders().await;
         self.let_go();
         for id in self.everyone() {
             if let Some(session) = self.remove(id) {

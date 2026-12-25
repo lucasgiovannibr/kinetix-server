@@ -295,6 +295,11 @@ impl Sessions {
                         wheel::write_altered(session, world, id);
                     }
                 }
+                GameEvent::PremiumChanged { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        view::write_basics(session, world, id);
+                    }
+                }
                 GameEvent::ProficiencyChanged { id, weapon } => {
                     if let Some(session) = self.by_player.get_mut(&id) {
                         proficiency::write_bar(session, world, id, weapon);
@@ -867,7 +872,9 @@ impl Sessions {
                 });
             }
             GameEvent::Died { id } => {
-                self.tell_self(world, id, |session, _, _| status::write_death(session));
+                self.tell_self(world, id, |session, world, id| {
+                    status::write_death(session, world.can_redeem(id));
+                });
             }
             _ => {}
         }

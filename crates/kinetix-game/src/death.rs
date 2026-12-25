@@ -8,7 +8,7 @@ use std::sync::Arc;
 use kinetix_core::{Attribute, Attributes, Position};
 
 use crate::{
-    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Trigger, World,
+    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Player, Trigger, World,
     combat::effect,
     growth::{Prized, TIRED},
     inventory::slot,
@@ -20,6 +20,8 @@ use crate::{
     vocation::Vocation,
 };
 
+/// Blessings that spare part of the loss.
+const ALL_BLESSINGS: u8 = 7;
 const BACKPACK: u8 = 3;
 const NECKLACE: u8 = 2;
 const AMULET_OF_LOSS: u16 = 3057;
@@ -41,6 +43,39 @@ pub(crate) struct Harvest {
     player: CreatureId,
     /// Whoever is tired gets nothing.
     earned: bool,
+}
+
+impl Player {
+    /// The part of everything learned that a death takes from who has this
+    /// many blessings, in hundredths of a percent.
+    fn loss_with(&self, protections: u8) -> u32 {
+        // Those who have not left the first levels lose nothing.
+        if self.level < 8 && self.vocation != 0 {
+            return 0;
+        }
+        let mut spared = f64::from(protections) * 0.08;
+        let percent = if self.level >= 24 {
+            let next = crate::level_progress(self.level, self.experience);
+            let level = f64::from(self.level) + f64::from(next) / 10_000.0;
+            let lost = (level + 50.0) * 50.0 * (level * level - 5.0 * level + 8.0);
+            // Precise enough for a percentage.
+            #[allow(clippy::cast_precision_loss)]
+            let experience = self.experience.max(1) as f64;
+            lost / experience
+        } else {
+            if spared >= 0.40 {
+                spared = 0.50;
+            }
+            10.0
+        };
+        if Vocation::get(self.vocation).promoted {
+            spared += 0.30;
+        }
+        // At most a hundred percent.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let hundredths = (percent.min(100.0) * (1.0 - spared.min(1.0)) * 100.0).round() as u32;
+        hundredths
+    }
 }
 
 impl World {
@@ -439,35 +474,8 @@ impl World {
     /// Hundredths of a percent of everything learned that a death takes.
     #[must_use]
     pub fn death_loss(&self, id: CreatureId) -> u32 {
-        let Some(player) = self.creature(id).and_then(Creature::player) else {
-            return 0;
-        };
-        // Those who have not left the first levels lose nothing.
-        if player.level < 8 && player.vocation != 0 {
-            return 0;
-        }
-        let mut spared = f64::from(player.protections()) * 0.08;
-        let percent = if player.level >= 24 {
-            let next = crate::level_progress(player.level, player.experience);
-            let level = f64::from(player.level) + f64::from(next) / 10_000.0;
-            let lost = (level + 50.0) * 50.0 * (level * level - 5.0 * level + 8.0);
-            // Precise enough for a percentage.
-            #[allow(clippy::cast_precision_loss)]
-            let experience = player.experience.max(1) as f64;
-            lost / experience
-        } else {
-            if spared >= 0.40 {
-                spared = 0.50;
-            }
-            10.0
-        };
-        if Vocation::get(player.vocation).promoted {
-            spared += 0.30;
-        }
-        // At most a hundred percent.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let hundredths = (percent.min(100.0) * (1.0 - spared.min(1.0)) * 100.0).round() as u32;
-        hundredths
+        let player = self.creature(id).and_then(Creature::player);
+        player.map_or(0, |player| player.loss_with(player.protections()))
     }
 
     fn lose_player(
@@ -508,9 +516,14 @@ impl World {
         let loss = self.death_loss(id);
         let bless = killer.map(|killer| self.charms_between(id, killer));
         let bless = bless.map_or(0, |charms| charms.strength(crate::Charm::Bless));
-        let loss = crate::combat::share(loss, 100 - (bless / 100).min(100));
+        let kept = 100 - (bless / 100).min(100);
+        let loss = crate::combat::share(loss, kept);
+        let player = self.creature(id)?.player()?;
+        let least = crate::combat::share(player.loss_with(ALL_BLESSINGS), kept);
+        let learned = player.learned();
         self.tell(id, MessageKind::Event, "You are dead.");
         self.unlearn(id, loss);
+        self.note_loss(id, &learned, loss, least);
         let after = self.creature(id)?.player()?.experience;
         if after < before {
             let text = format!("You lost {} experience.", before - after);

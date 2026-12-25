@@ -91,12 +91,16 @@ async fn main() -> Result<()> {
         wars,
         estate,
         market,
+        sales,
         task: mut saving,
     } = Storage::start(database.clone())
         .await
         .context("could not start saving")?;
     world.number_items_from(storage.first_item());
     world.data = Store::loaded(data);
+    for (product, sold) in sales {
+        world.count_sales(&product, sold);
+    }
     world.load_guilds(guilds, wars);
     open_houses(&mut world, estate);
     info!("{} offers in the market", market.offers.len());

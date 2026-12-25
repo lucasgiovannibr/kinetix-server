@@ -83,6 +83,7 @@ pub struct Player {
     /// Concoctions at work and the seconds each one has left.
     pub(crate) concoctions: Vec<(u16, u32)>,
     pub(crate) risk: crate::hazard::Risk,
+    pub(crate) wallet: crate::coins::Wallet,
     /// Monsters it hunts for the task board.
     pub(crate) quarries: Vec<crate::Quarry>,
     /// Tiles it looks into.

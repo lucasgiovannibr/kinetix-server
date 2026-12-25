@@ -13,8 +13,8 @@ use std::{
 };
 
 use kinetix_core::{
-    Data, GuildChange, GuildRecord, GuildWar, HouseState, ItemPlace, MarketChanges, OfferKey,
-    StoredItem, Tenant,
+    Coins, Data, GuildChange, GuildRecord, GuildWar, HouseState, ItemPlace, MarketChanges,
+    OfferKey, StoreEntry, StoredItem, Tenant,
 };
 use sqlx::{MySql, MySqlConnection, QueryBuilder, Row};
 use thiserror::Error;
@@ -34,6 +34,7 @@ use crate::{
     legacy,
     market::{self, MarketState},
     progress::{self, Progress},
+    purchase::{self, Bill, Charge, Gift, GiftAnswer},
     report::{self, Answer, Report, Waiting},
 };
 
@@ -53,6 +54,8 @@ pub struct CharacterSave {
     pub items: Vec<StoredItem>,
     /// What scripts changed since the last save.
     pub data: Changes,
+    /// Numbers of what was bought in the store and is now with it.
+    pub purchases: Vec<u64>,
     /// Whether the character has left the world.
     pub leaving: bool,
 }
@@ -152,6 +155,37 @@ pub enum Request {
         by: (u32, String),
         reply: oneshot::Sender<Result<bool, sqlx::Error>>,
     },
+    /// The coins of an account.
+    Coins {
+        account: u32,
+        reply: oneshot::Sender<Result<Coins, sqlx::Error>>,
+    },
+    /// Takes coins for something of the store.
+    Charge {
+        bill: Box<Bill>,
+        reply: oneshot::Sender<Result<Charge, sqlx::Error>>,
+    },
+    /// Gives back what was paid for something that could not be delivered.
+    GiveBack {
+        purchase: u64,
+        reply: oneshot::Sender<Option<Coins>>,
+    },
+    /// Gives coins to another account.
+    Gift {
+        gift: Box<Gift>,
+        reply: oneshot::Sender<Result<GiftAnswer, sqlx::Error>>,
+    },
+    /// A page of what an account did in the store.
+    StoreHistory {
+        account: u32,
+        page: (u32, u8),
+        reply: oneshot::Sender<Result<(Vec<StoreEntry>, u32), sqlx::Error>>,
+    },
+    /// Adds to that something not paid with coins.
+    NoteInStore {
+        account: u32,
+        entry: StoreEntry,
+    },
 }
 
 /// Sends requests to the storage. It finishes what was asked and closes when
@@ -173,6 +207,8 @@ pub struct Opened {
     pub wars: Vec<GuildWar>,
     pub estate: Estate,
     pub market: MarketState,
+    /// How many times each thing was bought in the store, by its description.
+    pub sales: Vec<(String, u32)>,
     /// Ends when everything asked was done and every handle is gone.
     pub task: JoinHandle<Result<(), StorageError>>,
 }
@@ -191,11 +227,18 @@ impl Storage {
             .last_insert_id();
         let first_item = run << ITEMS_PER_RUN;
         // Only now, when no other server can change it any more.
+        for purchase in purchase::open(&database.game).await? {
+            purchase::give_back(&database, purchase).await?;
+            warn!("purchase {purchase} was not delivered: its coins were given back");
+        }
+        let sales = purchase::sales(&database.website).await?;
         let data = world_data(&database).await?;
         let (guilds, wars) = guilds(&database).await?;
         let mut worker = Worker {
             database,
             run,
+            // Numbered like items, which no two servers do alike.
+            next_purchase: first_item,
             // The upper half is for items brought over from the old database.
             next_import: first_item | 1 << (ITEMS_PER_RUN - 1),
             saved: HashMap::new(),
@@ -214,6 +257,7 @@ impl Storage {
             wars,
             estate,
             market,
+            sales,
             task: tokio::spawn(worker.run(inbox)),
         })
     }
@@ -312,6 +356,68 @@ impl Storage {
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
+    /// The coins of an account.
+    pub fn coins(
+        &self,
+        account: u32,
+    ) -> impl Future<Output = Result<Coins, LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.requests.send(Request::Coins { account, reply });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
+    /// Takes coins for something of the store. If it is not delivered, or not
+    /// saved with the character, the coins have to go back.
+    pub fn charge(
+        &self,
+        bill: Bill,
+    ) -> impl Future<Output = Result<Charge, LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let bill = Box::new(bill);
+        let _ = self.requests.send(Request::Charge { bill, reply });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
+    /// Gives back what was paid for something that could not be delivered. It
+    /// is tried until it works. The answer has the coins there are then.
+    pub fn give_back(&self, purchase: u64) -> impl Future<Output = Option<Coins>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.requests.send(Request::GiveBack { purchase, reply });
+        async move { answer.await.ok().flatten() }
+    }
+
+    /// Gives transferable coins to another account.
+    pub fn gift(
+        &self,
+        gift: Gift,
+    ) -> impl Future<Output = Result<GiftAnswer, LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let gift = Box::new(gift);
+        let _ = self.requests.send(Request::Gift { gift, reply });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
+    /// A page of what an account did in the store, from the newest, with its
+    /// size, and how many lines there are in all.
+    pub fn store_history(
+        &self,
+        account: u32,
+        page: (u32, u8),
+    ) -> impl Future<Output = Result<(Vec<StoreEntry>, u32), LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.requests.send(Request::StoreHistory {
+            account,
+            page,
+            reply,
+        });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
+    /// Adds to that something not paid with coins.
+    pub fn note_in_store(&self, account: u32, entry: StoreEntry) {
+        let _ = self.requests.send(Request::NoteInStore { account, entry });
+    }
+
     pub fn save(&self, save: Save) {
         if self.requests.send(Request::Save(save)).is_err() {
             error!("a save was lost: the storage is closed");
@@ -347,6 +453,7 @@ struct Saved {
 struct Worker {
     database: Database,
     run: u64,
+    next_purchase: u64,
     next_import: u64,
     /// What the database has of each character in the world.
     saved: HashMap<u32, Saved>,
@@ -397,7 +504,7 @@ impl Worker {
                     });
                 }
                 Request::Report { report, reply } => {
-                    let Database { game, website } = self.database.clone();
+                    let Database { game, website, .. } = self.database.clone();
                     tokio::spawn(async move {
                         let answer = report::file(&game, &website, *report).await;
                         let _ = reply.send(answer);
@@ -413,6 +520,48 @@ impl Worker {
                     let pool = self.database.game.clone();
                     tokio::spawn(async move {
                         let _ = reply.send(report::settle(&pool, number, by).await);
+                    });
+                }
+                Request::Coins { account, reply } => {
+                    let website = self.database.website.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(purchase::coins(&website, account).await);
+                    });
+                }
+                Request::Charge { bill, reply } => {
+                    let id = (self.run, self.next_purchase);
+                    self.next_purchase += 1;
+                    tokio::spawn(charge(self.database.clone(), id, *bill, reply));
+                }
+                Request::GiveBack { purchase, reply } => {
+                    let database = self.database.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(give_back(&database, purchase).await);
+                    });
+                }
+                Request::Gift { gift, reply } => {
+                    let website = self.database.website.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(purchase::give(&website, &gift).await);
+                    });
+                }
+                Request::StoreHistory {
+                    account,
+                    page,
+                    reply,
+                } => {
+                    let website = self.database.website.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(purchase::history(&website, account, page).await);
+                    });
+                }
+                Request::NoteInStore { account, entry } => {
+                    let website = self.database.website.clone();
+                    tokio::spawn(async move {
+                        let noted = purchase::note_alone(&website, account, &entry).await;
+                        if let Err(problem) = noted {
+                            warn!("could not note what was bought {entry:?}: {problem}");
+                        }
                     });
                 }
                 Request::Save(first) => {
@@ -941,8 +1090,46 @@ impl Worker {
                 .map(|(name, value)| (name, value.as_ref()));
             data::write(&mut transaction, Owner::Character(id), changes).await?;
         }
+        let bought = save.characters.iter();
+        let bought = bought.flat_map(|character| &character.purchases);
+        purchase::deliver(&mut transaction, bought.copied()).await?;
         transaction.commit().await?;
         Ok(())
+    }
+}
+
+/// Charges, and if nobody can tell whether it worked, undoes it.
+async fn charge(
+    database: Database,
+    id: (u64, u64),
+    bill: Bill,
+    reply: oneshot::Sender<Result<Charge, sqlx::Error>>,
+) {
+    let charged = purchase::charge(&database, id, &bill).await;
+    let paid = matches!(charged, Ok(Charge::Paid { .. }));
+    // The connection may have broken after everything was written.
+    let doubtful = charged.is_err();
+    let heard = reply.send(charged).is_ok();
+    if doubtful || (paid && !heard) {
+        give_back(&database, id.1).await;
+    }
+}
+
+/// Gives coins back, insisting while the database is out of reach.
+async fn give_back(database: &Database, purchase: u64) -> Option<Coins> {
+    const PAUSE: Duration = Duration::from_secs(1);
+    loop {
+        match purchase::give_back(database, purchase).await {
+            Ok(coins) => return coins,
+            Err(problem) if is_passing(&problem) => {
+                warn!("could not give coins back, trying again: {problem}");
+                tokio::time::sleep(PAUSE).await;
+            }
+            Err(problem) => {
+                error!("purchase {purchase} waits for the next start to be given back: {problem}");
+                return None;
+            }
+        }
     }
 }
 
@@ -1020,6 +1207,9 @@ fn merge(saves: impl IntoIterator<Item = Save>) -> Save {
                 let mut data = std::mem::take(&mut old.data);
                 data.append(&mut character.data);
                 character.data = data;
+                let mut purchases = std::mem::take(&mut old.purchases);
+                purchases.append(&mut character.purchases);
+                character.purchases = purchases;
                 *old = character;
             } else {
                 all.characters.push(character);

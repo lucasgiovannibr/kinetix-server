@@ -1,7 +1,7 @@
 // Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! The game's own database, and the little it reads from the website's.
+//! The game's own database, and what it shares with the website's.
 
 mod character;
 mod chronicle;
@@ -16,6 +16,7 @@ mod login;
 mod market;
 mod proficiency;
 mod progress;
+mod purchase;
 mod report;
 mod storage;
 mod wheel;
@@ -37,6 +38,7 @@ pub use login::{LoginError, Pass};
 pub use market::MarketState;
 pub use proficiency::{StoredPerk, StoredWeapon, StoredWeapons};
 pub use progress::{Progress, Skill, StoredForging, StoredHunt, StoredPrey};
+pub use purchase::{Bill, Charge, Gift, GiftAnswer, Goods};
 pub use report::{Answer, Report, Waiting};
 pub use storage::{
     CharacterSave, Delivery, LoadError, Opened, Request, Save, Storage, StorageError,
@@ -55,7 +57,8 @@ pub struct Address<'a> {
     /// The database of this world, shared with no other. Its tables are
     /// created when missing.
     pub name: &'a str,
-    /// The database of the website, only read.
+    /// The database of the website, on the same server. Only what the store
+    /// sells is written there.
     pub website: &'a str,
 }
 
@@ -74,6 +77,8 @@ pub enum OpenError {
 pub struct Database {
     game: MySqlPool,
     website: MySqlPool,
+    /// Name of the first one, ready to be put in a query of the second.
+    game_name: Box<str>,
 }
 
 impl Database {
@@ -128,6 +133,14 @@ impl Database {
                 asked: world,
             });
         }
-        Ok(Self { game, website })
+        let name: String = sqlx::query_scalar("SELECT DATABASE()")
+            .fetch_one(&game)
+            .await?;
+        let game_name = format!("`{}`", name.replace('`', "``")).into();
+        Ok(Self {
+            game,
+            website,
+            game_name,
+        })
     }
 }

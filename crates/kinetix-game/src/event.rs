@@ -515,6 +515,10 @@ pub enum GameEvent {
     SpeedChanged {
         id: CreatureId,
     },
+    /// The account has premium for another time.
+    PremiumChanged {
+        id: CreatureId,
+    },
     OutfitChanged {
         id: CreatureId,
     },

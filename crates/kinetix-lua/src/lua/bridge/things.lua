@@ -327,8 +327,9 @@ end
 
 function Player:getItemById(id, deep, sub_type)
 	local kind = type_of(id)
+	-- What was bought in the store counts too.
 	local worn = {}
-	for slot = CONST_SLOT_FIRST, CONST_SLOT_AMMO do
+	for slot = CONST_SLOT_FIRST, CONST_SLOT_STORE_INBOX do
 		worn[#worn + 1] = native.worn(self, slot)
 	end
 	return kind and old(search(worn, kind, amount(sub_type), deep))

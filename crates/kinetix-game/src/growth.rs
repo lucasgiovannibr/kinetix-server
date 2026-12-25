@@ -1013,7 +1013,7 @@ impl World {
     }
 }
 
-fn climb(skill: &mut Skill, tries: u64, needed: impl Fn(u16) -> u64) {
+pub(crate) fn climb(skill: &mut Skill, tries: u64, needed: impl Fn(u16) -> u64) {
     skill.tries = skill.tries.saturating_add(tries);
     loop {
         let Some(next) = skill.level.checked_add(1) else {
@@ -1028,9 +1028,14 @@ fn climb(skill: &mut Skill, tries: u64, needed: impl Fn(u16) -> u64) {
     }
 }
 
+/// Everything it took to get this far.
+pub(crate) fn worth(skill: Skill, least: u16, needed: impl Fn(u16) -> u64) -> u64 {
+    let steps = (least..=skill.level).skip(1).map(needed);
+    steps.fold(skill.tries, u64::saturating_add)
+}
+
 fn fall_back(skill: &mut Skill, least: u16, part: f64, needed: impl Fn(u16) -> u64) {
-    let steps = (least..=skill.level).skip(1).map(&needed);
-    let all = steps.fold(skill.tries, u64::saturating_add);
+    let all = worth(*skill, least, &needed);
     let mut lost = times(all, part).min(all);
     while lost > skill.tries && skill.level > least {
         lost -= skill.tries;

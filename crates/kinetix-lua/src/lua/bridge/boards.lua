@@ -120,19 +120,11 @@ local function next_day()
 	end
 	for _, player in ipairs(Game.getPlayers()) do
 		DailyReward.init(player:getId())
+		parts.purchases.renew_boost(player, native.data(nil, SAVES))
 	end
 end
 
 ------------------------------------------------------------------- the store
-
-local PURCHASES, MOST_PURCHASES = "store.history", 40
-
--- Coins belong to the account, which is of the site: here nobody has any to
--- spend, and so nothing is sold for them.
-local function no_coins()
-	return 0
-end
-Player.getTibiaCoins, Player.getTransferableCoins, Player.getReservedCoins = no_coins, no_coins, no_coins
 
 local touched = {}
 
@@ -168,77 +160,6 @@ function BatchUpdate:add()
 end
 function BatchUpdate:delete()
 	return true
-end
-
-local function store()
-	local shown
-	-- History is written by account: that of who is buying is the one meant.
-	local function owner(account)
-		if shown and shown:getAccountId() == account then
-			return shown
-		end
-		for _, player in ipairs(Game.getPlayers()) do
-			if player:getAccountId() == account then
-				return player
-			end
-		end
-	end
-	local function entries(account)
-		local player = owner(account)
-		return player and native.data(player, PURCHASES) or {}
-	end
-
-	function GameStore.insertHistory(account, mode, description, amount, coin)
-		local player = owner(account)
-		if not player then
-			return false
-		end
-		local list = native.data(player, PURCHASES) or {}
-		local id = (list[1] and list[1].id or 0) + 1
-		table.insert(list, 1, {
-			id = id, mode = mode, description = description, amount = amount, type = coin, time = os.time(),
-		})
-		list[MOST_PURCHASES + 1] = nil
-		return native.set_data(player, PURCHASES, list)
-	end
-	function GameStore.retrieveHistoryTotalPages(account)
-		return #entries(account)
-	end
-	function GameStore.retrieveHistoryEntries(account, page, size)
-		local list, found = entries(account), {}
-		local first = math.max(0, page - 1) * size
-		for index = first + 1, math.min(#list, first + size) do
-			found[#found + 1] = list[index]
-		end
-		return found
-	end
-	-- How much each product sells is not counted.
-	function GameStore.getPopularityScore()
-		return 0
-	end
-	for _, name in ipairs({ "insertHistory", "retrieveHistoryTotalPages", "retrieveHistoryEntries", "getPopularityScore" }) do
-		classes.own(GameStore[name])
-	end
-
-	-- What could not be given is not paid for.
-	function GameStore.processMountPurchase(player, id)
-		if player:hasMount(id) then
-			error({ code = 0, message = "You already own this mount." })
-		elseif not player:addMount(id) then
-			error({ code = 0, message = "This mount cannot be given to you. Your purchase has been cancelled." })
-		end
-	end
-	classes.own(GameStore.processMountPurchase)
-
-	local receive = GameStore.onRecvbyte
-	if receive then
-		function GameStore.onRecvbyte(player, ...)
-			shown = player
-			local answer = receive(player, ...)
-			shown = nil
-			return answer
-		end
-	end
 end
 
 --------------------------------------------------------------- the task board
@@ -439,7 +360,7 @@ function boards.after_modules()
 		classes.own(Taskboard.wire.sendCreatureLists)
 	end
 	if rawget(_G, "GameStore") then
-		store()
+		parts.purchases.open()
 	end
 end
 
@@ -451,7 +372,9 @@ function boards.arrive(player)
 	end
 	if rawget(_G, "DailyReward") then
 		DailyReward.init(player:getId())
+		parts.purchases.renew_boost(player, native.data(nil, SAVES) or 0)
 	end
+	parts.purchases.arrive(player)
 	review(player)
 end
 

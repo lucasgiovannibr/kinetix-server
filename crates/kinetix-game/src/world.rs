@@ -125,6 +125,10 @@ pub struct World {
     /// Players to be sent away, and to be saved soon.
     pub(crate) leavers: Vec<CreatureId>,
     pub(crate) to_save: Vec<CreatureId>,
+    /// What players do with coins, to be answered from outside.
+    pub(crate) orders: Vec<(CreatureId, crate::Order)>,
+    /// How many times each product of the store was bought.
+    pub(crate) sales: FxHashMap<Box<str>, u32>,
     /// Those that serve each master.
     pub(crate) summons: FxHashMap<CreatureId, Vec<CreatureId>>,
     pub(crate) regions: Vec<Region>,

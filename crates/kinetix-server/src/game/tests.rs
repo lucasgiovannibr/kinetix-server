@@ -4,8 +4,8 @@
 //! Drives the game as the network does and looks at what each client gets.
 
 use kinetix_core::{
-    Attribute, Attributes, Data, Direction, GuildChange, GuildRank, GuildRecord, GuildSeat,
-    ItemPlace, Position, StoredItem, Tenant,
+    Attribute, Attributes, Coins, Data, Direction, GuildChange, GuildRank, GuildRecord, GuildSeat,
+    ItemPlace, Position, Price, StoredItem, Tenant,
 };
 use kinetix_data::{
     gear::{Arm, FightSkill, Gear},
@@ -15,7 +15,7 @@ use kinetix_data::{
     otbm::{RawItem, RawTile},
 };
 use kinetix_db::{
-    Answer, Character, CharacterSave, Membership, Progress, Ranked, Request, StoredFall,
+    Answer, Character, CharacterSave, Charge, Membership, Progress, Ranked, Request, StoredFall,
     StoredPerk, StoredWeapon,
 };
 use kinetix_protocol::{
@@ -24,6 +24,8 @@ use kinetix_protocol::{
     Speech, Ware,
 };
 use tokio::sync::mpsc::{Receiver, UnboundedReceiver};
+
+use kinetix_game::{Order, Wanted};
 
 use super::*;
 
@@ -254,7 +256,13 @@ fn saves(requests: &mut Requests) -> Vec<Vec<CharacterSave>> {
             | Request::Rank { .. }
             | Request::Report { .. }
             | Request::Reports { .. }
-            | Request::SettleReport { .. } => None,
+            | Request::SettleReport { .. }
+            | Request::Coins { .. }
+            | Request::Charge { .. }
+            | Request::GiveBack { .. }
+            | Request::Gift { .. }
+            | Request::StoreHistory { .. }
+            | Request::NoteInStore { .. } => None,
         })
         .collect()
 }
@@ -963,7 +971,8 @@ async fn hunting_is_told_to_all_who_see_it() {
 
 #[tokio::test]
 async fn a_player_dies_and_comes_back() {
-    const DEAD: [u8; 4] = [0x28, 0, 100, 0];
+    // Without blessings, a redemption can undo part of it.
+    const DEAD: [u8; 4] = [0x28, 0, 100, 1];
     let (mut game, mut requests) = game();
     let mut hunter = enter((&mut game, &mut requests), 1, character(1, 1020)).await;
     let (rat, id) = (rat(&game, 20), player(&game, 1));
@@ -1830,4 +1839,77 @@ async fn players_say_who_finds_them_in_optional_pvp() {
     let exiva = last.progress.exiva;
     assert_eq!(exiva.characters, [(9, "Tester 9".into())]);
     assert_eq!(exiva.allowed, 0b11_1010);
+}
+
+/// Asks for something of 10 coins and answers that it was paid, with the
+/// number of the purchase.
+async fn pay(game: &mut Game, requests: &mut Requests, number: u64) {
+    let id = game.players[&SessionId(1)];
+    let order = Order::Buy {
+        product: "Hat".into(),
+        description: "Hat".into(),
+        price: Price {
+            coins: 10,
+            only_transferable: false,
+        },
+        goods: Wanted::InGame,
+    };
+    assert!(game.world.borrow_mut().order(id, order));
+    game.start_orders();
+    let asked = std::iter::from_fn(|| requests.try_recv().ok()).find_map(|asked| match asked {
+        Request::Charge { bill, reply } => Some((bill, reply)),
+        _ => None,
+    });
+    let (bill, reply) = asked.unwrap();
+    assert_eq!((bill.account, bill.character, bill.price.coins), (1, 1, 10));
+    let coins = Coins {
+        regular: 90,
+        ..Coins::default()
+    };
+    let paid = Charge::Paid {
+        number,
+        coins,
+        premium_until: None,
+    };
+    reply.send(Ok(paid)).unwrap();
+}
+
+fn given_back(requests: &mut Requests) -> Option<u64> {
+    std::iter::from_fn(|| requests.try_recv().ok()).find_map(|asked| match asked {
+        Request::GiveBack { purchase, .. } => Some(purchase),
+        _ => None,
+    })
+}
+
+#[tokio::test]
+async fn a_purchase_is_saved_with_the_player_or_given_back() {
+    let (mut game, mut requests) = game();
+    let _ana = enter((&mut game, &mut requests), 1, character(1, 1010)).await;
+    let id = game.players[&SessionId(1)];
+
+    // Nothing gives it: the coins go back.
+    pay(&mut game, &mut requests, 70).await;
+    let answered = game.orders.join_next().await.unwrap();
+    game.finish_order(answered);
+    assert_eq!(game.world.borrow().coins(id).regular, 90);
+    assert_eq!(given_back(&mut requests), Some(70));
+
+    // Kept: it goes along with the save, once, and at once.
+    let answered = game.orders.join_next().await;
+    assert!(answered.is_some(), "the coins are on their way back");
+    game.world.borrow_mut().answer_payment(id, Some(71));
+    assert!(game.world.borrow_mut().keep_purchase(id));
+    game.save_due(game.now());
+    let saved = saves(&mut requests);
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0][0].purchases, [71]);
+    game.save(id, false);
+    assert!(saves(&mut requests)[0][0].purchases.is_empty());
+
+    // Whoever is gone when the answer comes gets the coins back.
+    pay(&mut game, &mut requests, 72).await;
+    game.remove(id);
+    let answered = game.orders.join_next().await.unwrap();
+    game.finish_order(answered);
+    assert_eq!(given_back(&mut requests), Some(72));
 }

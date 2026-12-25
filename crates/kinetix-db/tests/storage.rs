@@ -9,13 +9,14 @@
 use std::{env, sync::Arc};
 
 use kinetix_core::{
-    Attribute, Attributes, Data, DealEnd, GuildChange, HouseOffer, HouseState, ItemPlace,
-    MarketChanges, MarketDeal, Position, StoredItem,
+    Attribute, Attributes, Coins, Data, DealEnd, GuildChange, HouseOffer, HouseState, ItemPlace,
+    MarketChanges, MarketDeal, Position, Price, StoredItem,
 };
 use kinetix_db::{
-    Answer, Character, CharacterSave, Database, Delivery, LoadError, LoginError, Measure,
-    OpenError, Opened, Pass, Report, Save, Skill, Storage, StorageError, StoredExiva, StoredFall,
-    StoredGem, StoredHunt, StoredPerk, StoredPrey, StoredWeapon, StoredWheel,
+    Answer, Bill, Character, CharacterSave, Charge, Database, Delivery, Gift, GiftAnswer, Goods,
+    LoadError, LoginError, Measure, OpenError, Opened, Pass, Report, Save, Skill, Storage,
+    StorageError, StoredExiva, StoredFall, StoredGem, StoredHunt, StoredPerk, StoredPrey,
+    StoredWeapon, StoredWheel,
 };
 use sqlx::{AssertSqlSafe, MySqlPool, mysql::MySqlConnectOptions};
 
@@ -43,7 +44,12 @@ fn warden(hunt: StoredHunt) -> StoredHunt {
 
 /// The tables of the website this crate reads, with the columns it uses.
 const WEBSITE: &str = "
-CREATE TABLE accounts (id INT AUTO_INCREMENT PRIMARY KEY, lastday INT UNSIGNED NOT NULL, type TINYINT UNSIGNED NOT NULL DEFAULT 1);
+CREATE TABLE accounts (id INT AUTO_INCREMENT PRIMARY KEY, lastday INT UNSIGNED NOT NULL, type TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  coins INT UNSIGNED NOT NULL DEFAULT 0, coins_transferable INT UNSIGNED NOT NULL DEFAULT 0, coins_reserved INT UNSIGNED NOT NULL DEFAULT 0,
+  premdays INT NOT NULL DEFAULT 0, premdays_purchased INT NOT NULL DEFAULT 0);
+CREATE TABLE store_history (id INT AUTO_INCREMENT PRIMARY KEY, account_id INT UNSIGNED NOT NULL, mode SMALLINT NOT NULL DEFAULT 0,
+  description VARCHAR(3500) NOT NULL, coin_type TINYINT(1) NOT NULL DEFAULT 0, coin_amount INT NOT NULL, time BIGINT UNSIGNED NOT NULL,
+  timestamp INT NOT NULL DEFAULT 0, coins INT NOT NULL DEFAULT 0);
 CREATE TABLE account_sessions (id VARCHAR(191) PRIMARY KEY, account_id INT UNSIGNED, expires BIGINT UNSIGNED);
 CREATE TABLE account_bans (account_id INT PRIMARY KEY, reason VARCHAR(255), expires_at BIGINT);
 CREATE TABLE player_namelocks (player_id INT PRIMARY KEY);
@@ -234,6 +240,9 @@ async fn scenarios(fixture: Arc<Fixture>) {
     houses_are_kept_along_with_who_lives_there(&fixture).await;
     the_market_goes_along_with_who_deals(&fixture).await;
     reports_and_exiva_rules_are_kept(&fixture).await;
+    coins_are_never_lost_nor_spent_twice(&fixture).await;
+    what_the_website_keeps_is_sold_at_once(&fixture).await;
+    gifts_go_from_one_account_to_another(&fixture).await;
     only_the_latest_server_of_the_right_world_writes(&fixture).await;
 }
 
@@ -253,6 +262,7 @@ fn save_of(character: &Character, leaving: bool) -> CharacterSave {
         progress: character.progress.clone(),
         items: character.items.clone(),
         data: Vec::new(),
+        purchases: Vec::new(),
         leaving,
     }
 }
@@ -1119,6 +1129,196 @@ async fn what_scripts_keep_goes_with_the_items(fixture: &Fixture) {
     assert_eq!(again.data.len(), 3, "brought over only once");
 }
 
+fn bill(coins: u32, goods: Goods) -> Bill {
+    Bill {
+        account: 1,
+        character: 1,
+        product: "Donkey".into(),
+        description: "Donkey (test)".into(),
+        price: Price {
+            coins,
+            only_transferable: false,
+        },
+        goods,
+    }
+}
+
+async fn set_coins(fixture: &Fixture, account: u32, regular: u32, transferable: u32) {
+    sqlx::query("UPDATE accounts SET coins = ?, coins_transferable = ? WHERE id = ?")
+        .bind(regular)
+        .bind(transferable)
+        .bind(account)
+        .execute(&fixture.website)
+        .await
+        .unwrap();
+}
+
+fn coins(regular: u32, transferable: u32) -> Coins {
+    Coins {
+        regular,
+        transferable,
+        reserved: 0,
+    }
+}
+
+fn paid(charge: Charge) -> (u64, Coins) {
+    match charge {
+        Charge::Paid { number, coins, .. } => (number, coins),
+        other => panic!("{other:?}"),
+    }
+}
+
+async fn coins_are_never_lost_nor_spent_twice(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    set_coins(fixture, 1, 30, 50).await;
+    assert_eq!(storage.coins(1).await.unwrap(), coins(30, 50));
+    let short = storage.charge(bill(81, Goods::InGame)).await.unwrap();
+    assert_eq!(short, Charge::TooFew(coins(30, 50)));
+
+    // Many at once cannot spend more than there is.
+    let all: Vec<_> = (0..5)
+        .map(|_| tokio::spawn(storage.charge(bill(25, Goods::InGame))))
+        .collect();
+    let mut numbers = Vec::new();
+    for one in all {
+        if let Charge::Paid { number, .. } = one.await.unwrap().unwrap() {
+            numbers.push(number);
+        }
+    }
+    assert_eq!(numbers.len(), 3);
+    assert_eq!(storage.coins(1).await.unwrap(), coins(0, 5));
+
+    // Given back once, whoever asks again.
+    assert_eq!(storage.give_back(numbers[0]).await, Some(coins(25, 5)));
+    assert_eq!(storage.give_back(numbers[0]).await, None);
+
+    // Delivered along with the character, and final since then.
+    let ana = storage.load(pass(1)).await.unwrap();
+    let mut save = save_of(&ana, false);
+    save.purchases = vec![numbers[1]];
+    storage.save(together(vec![save]));
+    storage.load(pass(2)).await.unwrap();
+    assert_eq!(storage.give_back(numbers[1]).await, None);
+    let (lines, total) = storage.store_history(1, (0, 10)).await.unwrap();
+    assert_eq!((lines.len(), total), (2, 2));
+    assert_eq!(
+        (&*lines[0].description, lines[0].amount),
+        ("Donkey (test)", -25)
+    );
+    drop(storage);
+    task.await.unwrap().unwrap();
+
+    // Nobody knows whether the third one arrived: the next server decides.
+    let Opened {
+        storage,
+        task,
+        sales,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    assert_eq!(sales, [("Donkey (test)".to_owned(), 1)]);
+    let after = storage.coins(1).await.unwrap();
+    assert_eq!(after.regular + after.transferable, 55);
+    assert_eq!(storage.give_back(numbers[2]).await, None);
+
+    // Whoever asked is gone before the answer: nothing stays paid.
+    drop(storage.charge(bill(55, Goods::InGame)));
+    let open = "SELECT COUNT(*) FROM store_purchases WHERE state = 0";
+    for _ in 0..50 {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        if fixture.count(open).await == 0 && storage.coins(1).await.unwrap() == after {
+            break;
+        }
+    }
+    assert_eq!(storage.coins(1).await.unwrap(), after);
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+async fn what_the_website_keeps_is_sold_at_once(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    set_coins(fixture, 2, 0, 1_000).await;
+    let to_beto = |coins, goods| Bill {
+        account: 2,
+        character: 2,
+        ..bill(coins, goods)
+    };
+    let days = Goods::Premium { days: 30 };
+    let Charge::Paid {
+        number,
+        premium_until: Some(until),
+        ..
+    } = storage.charge(to_beto(250, days)).await.unwrap()
+    else {
+        panic!("not sold")
+    };
+    let row: (u32, i32, i32) =
+        sqlx::query_as("SELECT lastday, premdays, premdays_purchased FROM accounts WHERE id = 2")
+            .fetch_one(&fixture.website)
+            .await
+            .unwrap();
+    assert_eq!(row, (until, 30, 30));
+    assert_eq!(storage.give_back(number).await, None);
+
+    let taken = storage.charge(to_beto(250, Goods::Name("Ana".into())));
+    assert_eq!(taken.await.unwrap(), Charge::NameTaken);
+    // A character of another account is not renamed.
+    let mut foreign = to_beto(250, Goods::Name("Nobody".into()));
+    foreign.character = 1;
+    assert_eq!(storage.charge(foreign).await.unwrap(), Charge::Gone);
+    assert_eq!(storage.coins(2).await.unwrap(), coins(0, 750));
+    let fine = storage.charge(to_beto(250, Goods::Name("Bento".into())));
+    assert_eq!(paid(fine.await.unwrap()).1, coins(0, 500));
+    let found = storage.find("Bento".into()).await.unwrap();
+    assert!(found.is_none() || found.is_some_and(|it| it.character == 2));
+    let named = Pass {
+        name: "Bento".into(),
+        ..pass(2)
+    };
+    assert_eq!(storage.load(named).await.unwrap().name, "Bento");
+    let back = storage.charge(to_beto(0, Goods::Name("Beto".into())));
+    paid(back.await.unwrap());
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+async fn gifts_go_from_one_account_to_another(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    set_coins(fixture, 1, 100, 60).await;
+    set_coins(fixture, 2, 0, 60).await;
+    let gift = |from, name: &str, to: &str, coins| Gift {
+        from: (from, name.into()),
+        to: to.into(),
+        coins,
+    };
+    let too_many = storage.gift(gift(1, "Ana", "Beto", 61)).await.unwrap();
+    assert_eq!(too_many, GiftAnswer::TooFew(coins(100, 60)));
+    let nobody = storage.gift(gift(1, "Ana", "Zé", 10)).await.unwrap();
+    assert_eq!(nobody, GiftAnswer::Nobody);
+    let own = storage.gift(gift(1, "Ana", "Eva", 10)).await.unwrap();
+    assert_eq!(own, GiftAnswer::Oneself);
+    // Both at once, again and again.
+    let mut all = Vec::new();
+    for _ in 0..10 {
+        all.push(tokio::spawn(storage.gift(gift(1, "Ana", "Beto", 5))));
+        all.push(tokio::spawn(storage.gift(gift(2, "Beto", "Ana", 4))));
+    }
+    for one in all {
+        assert!(matches!(
+            one.await.unwrap().unwrap(),
+            GiftAnswer::Given { .. }
+        ));
+    }
+    assert_eq!(storage.coins(1).await.unwrap(), coins(100, 50));
+    assert_eq!(storage.coins(2).await.unwrap(), coins(0, 70));
+    let (lines, _) = storage.store_history(2, (0, 50)).await.unwrap();
+    let received = lines
+        .iter()
+        .filter(|line| line.description == "Ana transferred you this amount." && line.amount == 5);
+    assert_eq!(received.count(), 10);
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
 async fn only_the_latest_server_of_the_right_world_writes(fixture: &Fixture) {
     let Opened {
         storage: old,
@@ -1250,6 +1450,7 @@ async fn real_characters_come_over_whole() {
             progress: first.progress.clone(),
             items: first.items.clone(),
             data: Vec::new(),
+            purchases: Vec::new(),
             leaving: true,
         }]));
         let again = storage.load(pass).await.unwrap();

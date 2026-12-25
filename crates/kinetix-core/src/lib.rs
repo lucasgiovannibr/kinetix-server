@@ -4,6 +4,7 @@
 //! Basic types shared by every Kinetix crate.
 
 mod attributes;
+mod coins;
 mod data;
 mod direction;
 mod element;
@@ -16,6 +17,7 @@ mod position;
 mod stand;
 
 pub use attributes::{Attribute, Attributes};
+pub use coins::{Coins, Price, StoreEntry};
 pub use data::Data;
 pub use direction::Direction;
 pub use element::{Element, Resistances};

@@ -96,12 +96,12 @@ pub fn unjustified(writer: &mut Writer, kills: [u8; 6], days: u8) {
 }
 
 /// The player died. `fair` is the part of the usual loss it suffers, in
-/// hundredths, which is less after an unfair fight.
-pub fn dead(writer: &mut Writer, fair: u8) {
+/// hundredths, which is less after an unfair fight. Then, whether a redemption
+/// of the store can undo part of it.
+pub fn dead(writer: &mut Writer, fair: u8, can_redeem: bool) {
     const COMMON: u8 = 0;
     writer.u8(0x28).u8(COMMON).u8(fair);
-    // Whether a redemption bought in the store can undo it.
-    writer.bool(false);
+    writer.bool(can_redeem);
 }
 
 /// Whether the player is where it rests.
@@ -228,7 +228,7 @@ mod tests {
             bytes(|w| creature_outfit(w, 9, item)),
             [0x8E, 9, 0, 0, 0, 0, 0, 0xB8, 0x0B, 0, 0]
         );
-        assert_eq!(bytes(|w| dead(w, 100)), [0x28, 0, 100, 0]);
+        assert_eq!(bytes(|w| dead(w, 100, true)), [0x28, 0, 100, 1]);
         assert_eq!(bytes(target_lost), [0xA3, 0, 0, 0, 0, 0, 0, 0, 0]);
     }
 }

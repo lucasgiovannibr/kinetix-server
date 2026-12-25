@@ -48,6 +48,13 @@ impl World {
         }
     }
 
+    /// Outfits of the other sex are no longer worn, but not lost either.
+    pub fn set_sex(&mut self, id: CreatureId, is_male: bool) {
+        if let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) {
+            player.is_male = is_male;
+        }
+    }
+
     /// Who hurt a creature, how much and when, on the clock of the world.
     pub fn wounds(&self, id: CreatureId) -> impl Iterator<Item = (CreatureId, u64, u64)> + '_ {
         let wounds = self
