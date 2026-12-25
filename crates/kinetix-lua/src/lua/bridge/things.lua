@@ -628,11 +628,12 @@ function Item:setAttribute(key, value)
 	if name == "duration" then
 		native.set_lasting(self, math.max(1, math.floor((tonumber(value) or 0) / 1000)))
 		return true
-	elseif name == "decaying" and value == 0 then
+	elseif name == "decaying" and (not value or value == 0) then
 		native.stop_fading(self)
 		return true
 	elseif name == "decaying" then
-		error("Item.setAttribute of " .. name .. " does not exist in Kinetix yet", 2)
+		native.resume_fading(self)
+		return true
 	elseif name == "charges" or name == "fluidtype" then
 		return (native.become(self, native.item(self, "type"), value))
 	end
@@ -693,32 +694,15 @@ function Item:moveTo(target)
 	error("a position, a player or a container is expected", 2)
 end
 
--- An item that turns into another by itself, some time later.
-local decaying = {}
-
+-- The engine starts the clock of what changes with time wherever it is put;
+-- this is for one that was stopped.
 function Item:decay()
-	local kind = native.item(self, "type")
-	local seconds = kind and native.type(kind, "decay")
-	-- On the ground the engine takes care of it.
-	if not seconds or native.item_parent(self) == "tile" then
-		return kind ~= nil
-	end
-	local number = native.item_number(self)
-	kinetix.cancel(decaying[number] or 0)
-	decaying[number] = kinetix.after(seconds * 1000, function()
-		decaying[number] = nil
-		if native.item(self, "type") ~= kind then
-			return
-		end
-		local into = native.type(kind, "decays_into")
-		if into and into ~= 0 then
-			native.become(self, into)
-			Item.decay(self)
-		else
-			native.remove(self)
-		end
-	end)
+	native.resume_fading(self)
 	return true
+end
+
+function Item:clone()
+	return native.copy(self)
 end
 
 local function has_property(kind, property)
@@ -967,6 +951,10 @@ end
 
 function ItemType:isWritable()
 	return native.type(self.id, "writable") or false
+end
+
+function ItemType:getDescription()
+	return native.type(self.id, "description") or ""
 end
 
 function Item:getDescription(distance)

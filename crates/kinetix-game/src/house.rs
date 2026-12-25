@@ -307,7 +307,7 @@ impl World {
             None => pile.entries.insert(index, Entry::Own(item)),
         }
         if !is_fixture {
-            self.begin_fading(position, number, type_id);
+            self.begin_fading(Place::Ground(position), number, type_id);
         }
         Ok(())
     }
@@ -341,6 +341,28 @@ impl World {
             Place::Ground(position) => self.house_at(position),
             _ => None,
         }
+    }
+
+    /// Has every house with something that changes with time saved again, so
+    /// that it goes on from where it was. Call it when the world closes.
+    pub fn note_fading_in_houses(&mut self) {
+        let fades = |item: &crate::Item| {
+            let inside = item.contents().into_iter();
+            let inside = inside.flat_map(|id| self.items.tree(id));
+            let inside = inside.filter_map(|id| self.items.containers.get(id));
+            let mut all = std::iter::once(item).chain(inside.flat_map(|it| &it.items));
+            all.any(|item| self.fading_left(item.id).is_some())
+        };
+        let mut found = Vec::new();
+        for (&id, house) in &self.houses.all {
+            let piles = house.ground.tiles.iter();
+            let piles = piles.filter_map(|tile| self.piles.get(tile));
+            let mut entries = piles.flat_map(|pile| &pile.entries);
+            if entries.any(|entry| matches!(entry, Entry::Own(item) if fades(item))) {
+                found.push(id);
+            }
+        }
+        self.houses.changed.extend(found);
     }
 
     /// Takes note that something in a house is not as it was saved.

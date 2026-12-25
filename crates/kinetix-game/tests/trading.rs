@@ -11,8 +11,8 @@ use kinetix_data::{
     otbm::{RawItem, RawTile},
 };
 use kinetix_game::{
-    Creature, CreatureId, CreatureKind, Deal, Good, NpcKind, Player, Refusal, Trigger, UseOn,
-    UseOrder, World,
+    Creature, CreatureId, CreatureKind, Deal, GameEvent, Good, MessageKind, NpcKind, Player,
+    Refusal, Trigger, UseOn, UseOrder, World,
 };
 
 const GRASS: u16 = 1;
@@ -268,6 +268,27 @@ fn selling_pays_only_for_what_was_taken() {
         Err(Refusal::NothingToSell)
     );
     assert_eq!(world.wealth(me), 16);
+}
+
+#[test]
+fn only_what_is_for_sale_can_be_looked_at_in_a_shop() {
+    let (mut world, _, me) = shop(0);
+    let mut look = |type_id| {
+        world.take_events();
+        world.look_at_type(me, type_id);
+        let told = world.take_events().into_iter();
+        let mut told = told.filter_map(|event| match event {
+            GameEvent::Told {
+                kind: MessageKind::Look,
+                text,
+                ..
+            } => Some(text),
+            _ => None,
+        });
+        told.next()
+    };
+    assert!(look(ROPE).unwrap().starts_with("You see "));
+    assert_eq!(look(TOKEN), None);
 }
 
 #[test]

@@ -150,12 +150,16 @@ impl World {
         let mut containers = VecDeque::new();
         let mut save = |item: &Item, place, containers: &mut VecDeque<_>| {
             containers.extend(item.contents.map(|contents| (item.id, contents)));
+            let mut attributes = item.attributes.clone();
+            if let Some(left) = self.fading_left(item.id) {
+                crate::wearing::set_left(&mut attributes, Some(left));
+            }
             saved.push(StoredItem {
                 id: item.id,
                 place,
                 type_id: item.type_id,
                 count: item.count,
-                attributes: item.attributes.clone(),
+                attributes,
             });
         };
         for (place, item) in outermost {
@@ -253,6 +257,7 @@ impl World {
                     if let Some(container) = self.items.containers.get_mut(container) {
                         container.items.push(item);
                     }
+                    self.begin_fading(place, stored.id, type_id);
                 }
                 Place::Ground(position) => {
                     if let Err(item) = self.restore_on_tile(position, item) {

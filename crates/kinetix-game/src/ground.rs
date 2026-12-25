@@ -136,7 +136,7 @@ impl World {
             index
         };
         self.tell_ground(position, Change::Added(shown, look), 0);
-        self.begin_fading(position, number, type_id);
+        self.begin_fading(Place::Ground(position), number, type_id);
     }
 
     /// Takes a whole item off a tile.

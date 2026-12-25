@@ -1,7 +1,8 @@
 // Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! Items on the ground that change with time.
+//! Items that change with time, wherever they are. What is worn has its own
+//! clock, in `wearing`.
 
 use kinetix_core::Position;
 use kinetix_data::items::Role;
@@ -25,8 +26,9 @@ pub(crate) struct Claim {
 const CLAIM_MS: u64 = 10_000;
 
 impl World {
-    /// Starts the clock of an item that was just put on a tile.
-    pub(crate) fn begin_fading(&mut self, position: Position, item: u64, type_id: u16) {
+    /// Starts the clock of an item that was just put on a tile or in a
+    /// container.
+    pub(crate) fn begin_fading(&mut self, place: Place, item: u64, type_id: u16) {
         let Some(decay) = self.types.decay(type_id) else {
             return;
         };
@@ -34,14 +36,27 @@ impl World {
         let when = match self.fading.get(&item) {
             Some(&when) => when,
             None => {
-                let place = Place::Ground(position);
                 let left = self.item(place, item).and_then(crate::wearing::left_of);
                 self.now + left.unwrap_or(u64::from(decay.seconds) * 1000)
             }
         };
         self.fading.insert(item, when);
-        let Position { x, y, z } = position;
-        self.schedule(when, Due::Fade { item, x, y, z });
+        self.expect_fading(place, item, when);
+    }
+
+    /// One that is nowhere yet starts when it is put down.
+    fn expect_fading(&mut self, place: Place, item: u64, when: u64) {
+        match place {
+            Place::Ground(Position { x, y, z }) => self.schedule(when, Due::Fade { item, x, y, z }),
+            Place::Inside(inside) => self.schedule(when, Due::FadeInside { item, inside }),
+            Place::Body(..) | Place::Locker(_) | Place::Nowhere => {}
+        }
+    }
+
+    /// Milliseconds left of what is changing now, to be saved with it.
+    pub(crate) fn fading_left(&self, item: u64) -> Option<u64> {
+        let when = self.fading.get(&item)?;
+        Some(when.saturating_sub(self.now).max(1))
     }
 
     /// Makes an item that changes with time do it after this many seconds,
@@ -57,16 +72,24 @@ impl World {
         let lasts = u64::from(seconds) * 1000;
         if let Place::Body(id, slot) = place {
             self.edit(place, item.number, |item| {
-                crate::wearing::set_left(item, Some(lasts));
+                crate::wearing::set_left(&mut item.attributes, Some(lasts));
             });
             return self.emit(crate::GameEvent::WornChanged { id, slot });
         }
         let when = self.now + lasts;
         self.fading.insert(item.number, when);
-        // One that is nowhere yet starts when it is put down.
-        if let Place::Ground(Position { x, y, z }) = place {
-            let item = item.number;
-            self.schedule(when, Due::Fade { item, x, y, z });
+        self.expect_fading(place, item.number, when);
+    }
+
+    /// Lets the time of something pass again.
+    pub fn resume_fading(&mut self, item: ItemHandle) {
+        let Some(place) = self.whereabouts(item) else {
+            return;
+        };
+        let type_id = self.item(place, item.number).map(crate::Item::type_id);
+        // What is worn, or nowhere yet, takes care of itself.
+        if let (Some(type_id), Place::Ground(_) | Place::Inside(_)) = (type_id, place) {
+            self.begin_fading(place, item.number, type_id);
         }
     }
 
@@ -81,11 +104,10 @@ impl World {
         self.claims.get(&item.number).map(|claim| claim.character)
     }
 
-    pub(crate) fn fade(&mut self, item: u64, position: Position) {
+    pub(crate) fn fade(&mut self, item: u64, place: Place) {
         if self.fading.get(&item).is_none_or(|&when| when > self.now) {
             return;
         }
-        let place = Place::Ground(position);
         let Some(type_id) = self.item(place, item).map(crate::Item::type_id) else {
             // It was moved: its new place has a time of its own.
             return;

@@ -17,6 +17,9 @@ use crate::{
     item::ItemRef,
 };
 
+/// Casks for houses and kegs to carry, all refilled from inside.
+const CASKS: std::ops::RangeInclusive<u16> = 25_879..=25_914;
+
 /// The type the client says it looks at when it is a creature.
 const CREATURE: u16 = 99;
 /// From here on, players see what is not told to the others.
@@ -331,7 +334,12 @@ impl World {
         }
         let lasts = kind.extra == Extra::Duration && types.lifetime(type_id).is_some();
         if notes.shows_duration || lasts {
-            match number(Attributes::DURATION).and_then(|left| u64::try_from(left / 1000).ok()) {
+            let running = match item {
+                ItemRef::Own(item) => self.fading_left(item.id),
+                ItemRef::Map(_) => None,
+            };
+            let saved = || u64::try_from(number(Attributes::DURATION)?).ok();
+            match running.or_else(saved).map(|left| left / 1000) {
                 Some(left) if left > 0 => {
                     let _ = write!(text, " that will expire in {}", lasting(left));
                 }
@@ -354,6 +362,14 @@ impl World {
                     }
                 },
             }
+        }
+        // ASSUMED(15.40): these words, which Canary has for casks and kegs.
+        if CASKS.contains(&type_id) {
+            let left = match look.count {
+                0 => types.charges(type_id),
+                left => left,
+            };
+            let _ = write!(text, "\nIt has {left} refillings left.");
         }
         if kind.role != Role::Rune {
             describe_wielders(&mut text, &gear, notes);
@@ -444,7 +460,7 @@ impl World {
         let creature = self.creature(id)?;
         let mut text = match &creature.kind {
             CreatureKind::Player(player) => self.describe_player(viewer, id, player),
-            CreatureKind::Monster(monster) => format!("{}.", monster.kind.description),
+            CreatureKind::Monster(monster) => self.describe_monster(id, monster),
             CreatureKind::Other => format!("{}.", creature.name),
             CreatureKind::Npc(npc) if npc.kind.profession == Profession::Hireling => {
                 format!("{}.", creature.name)
@@ -470,6 +486,29 @@ impl World {
             );
         }
         Some(text)
+    }
+
+    fn describe_monster(&self, id: CreatureId, monster: &crate::Monster) -> String {
+        let text = format!("{}.", monster.kind.description);
+        let master = self.creature(id).and_then(Creature::master);
+        let master = master.and_then(|master| self.creature(master));
+        let Some(master) = master.filter(|_| monster.kind.familiar) else {
+            return text;
+        };
+        let until = master.player().and_then(|player| {
+            let until = player.data.get("familiar-summon-time")?;
+            match &until {
+                kinetix_core::Data::Whole(until) => u64::try_from(*until).ok(),
+                _ => None,
+            }
+        });
+        let left = until.unwrap_or(0).saturating_sub(self.unix_time());
+        format!(
+            "{} (Master: {}). It will disappear in {}.",
+            monster.kind.description,
+            master.name,
+            lasting_or_none(left)
+        )
     }
 
     fn describe_player(&self, viewer: CreatureId, id: CreatureId, player: &Player) -> String {
@@ -670,6 +709,13 @@ fn some(count: u64, thing: &str) -> String {
 }
 
 /// The two largest parts of a time: "1 hour and 2 minutes".
+fn lasting_or_none(seconds: u64) -> String {
+    match seconds {
+        0 => "0 seconds".to_owned(),
+        _ => lasting(seconds),
+    }
+}
+
 fn lasting(seconds: u64) -> String {
     const PARTS: [(u64, &str); 4] = [
         (24 * 60 * 60, "day"),

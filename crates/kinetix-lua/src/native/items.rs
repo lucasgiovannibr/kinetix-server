@@ -79,6 +79,9 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("create", |world, (type_id, count): (u16, u16)| {
         world.create_item(type_id, count).map(Thing)
     })?;
+    natives.change("copy", |world, item: Thing| {
+        world.copy_item(item.0).map(Thing)
+    })?;
     natives.change(
         "become",
         |world, (item, type_id, count): (Thing, u16, Option<u16>)| {
@@ -179,6 +182,9 @@ fn add_types(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("stop_fading", |world, item: Thing| {
         world.stop_fading(item.0);
     })?;
+    natives.change("resume_fading", |world, item: Thing| {
+        world.resume_fading(item.0);
+    })?;
     natives.ask("corpse_owner", |world, item: Thing| {
         world.corpse_owner(item.0)
     })?;
@@ -249,6 +255,10 @@ fn add_types(natives: &Natives<'_>) -> mlua::Result<()> {
                 .into_lua(lua),
             "source" => types.notes(type_id).map_or(0, |it| it.fluid).into_lua(lua),
             "destroyed" => types.notes(type_id).map(|it| it.destroyed).into_lua(lua),
+            "description" => types
+                .notes(type_id)
+                .map_or("", |it| &it.description)
+                .into_lua(lua),
             "readable" => types.paper(type_id).is_some().into_lua(lua),
             "writable" => types
                 .paper(type_id)

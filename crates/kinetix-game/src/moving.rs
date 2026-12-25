@@ -1086,9 +1086,11 @@ impl World {
             }
             Place::Inside(id) => {
                 let look = ItemRef::Own(&item).look();
+                let (number, type_id) = (item.id, item.type_id);
                 if let Some(container) = self.items.containers.get_mut(id) {
                     container.items.insert(0, item);
                 }
+                self.begin_fading(place, number, type_id);
                 self.tell_container(id, Change::Added(0, look));
             }
             // Nothing is ever sent straight to a locker.
@@ -1110,7 +1112,14 @@ impl World {
         {
             self.close_for_all(id);
             self.put_back.remove(&id);
-            self.items.containers.remove(id);
+            self.drop_inside(id);
+        }
+    }
+
+    fn drop_inside(&mut self, id: crate::ContainerId) {
+        let gone = self.items.containers.remove(id);
+        for item in gone.into_iter().flat_map(|container| container.items) {
+            self.forget_item(item.id);
         }
     }
 
@@ -1123,7 +1132,7 @@ impl World {
             if let Some(locker) = player.locker.take() {
                 for root in [locker.root, locker.rewards] {
                     for id in self.items.tree(root) {
-                        self.items.containers.remove(id);
+                        self.drop_inside(id);
                     }
                 }
             }

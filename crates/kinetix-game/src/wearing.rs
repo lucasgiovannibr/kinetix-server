@@ -28,13 +28,13 @@ pub(crate) fn left_of(item: &Item) -> Option<u64> {
 }
 
 /// Writes how long an item still lasts; nothing makes it new again.
-pub(crate) fn set_left(item: &mut Item, left: Option<u64>) {
-    let mut attributes = item.attributes.take().unwrap_or_default();
+pub(crate) fn set_left(kept: &mut Option<Box<Attributes>>, left: Option<u64>) {
+    let mut attributes = kept.take().unwrap_or_default();
     match left.and_then(|left| i64::try_from(left).ok()) {
         Some(left) => attributes.set(Attributes::DURATION, Attribute::Number(left)),
         None => drop(attributes.remove(Attributes::DURATION)),
     }
-    item.attributes = (!attributes.is_empty()).then_some(attributes);
+    *kept = (!attributes.is_empty()).then_some(attributes);
 }
 
 /// The conditions something gives while worn in a slot.
@@ -114,7 +114,10 @@ impl World {
     /// Writes on an item the time it had left on the ground.
     pub(crate) fn stop_clock(&mut self, item: &mut Item) {
         if let Some(when) = self.fading.remove(&item.id) {
-            set_left(item, Some(when.saturating_sub(self.now).max(1)));
+            set_left(
+                &mut item.attributes,
+                Some(when.saturating_sub(self.now).max(1)),
+            );
         }
     }
 
@@ -134,7 +137,9 @@ impl World {
             let place = Place::Body(id, slot);
             // The client counts by itself, so it is not told each second.
             if left > BEAT {
-                self.edit(place, number, |item| set_left(item, Some(left - BEAT)));
+                self.edit(place, number, |item| {
+                    set_left(&mut item.attributes, Some(left - BEAT))
+                });
                 continue;
             }
             self.note_supply(id, self.types.kept_form(type_id));

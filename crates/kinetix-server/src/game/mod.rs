@@ -371,6 +371,7 @@ impl Game {
         for (_, session) in self.dead.drain() {
             session.end();
         }
+        self.world.borrow_mut().note_fading_in_houses();
         self.save_world();
         while self.reports.join_next().await.is_some() {}
         while self.desks.errands.join_next().await.is_some() {}

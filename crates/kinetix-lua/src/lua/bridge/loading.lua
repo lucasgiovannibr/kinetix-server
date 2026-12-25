@@ -36,12 +36,6 @@ end
 
 -- What the library of Canary does in a way that has no place here.
 local function replace()
-	-- It also asks for the whole text of the item, which only looking at it
-	-- will bring; no script uses it from here.
-	classes.replace("getItemDescriptions", function(id)
-		local kind = ItemType(id)
-		return { name = kind:getName(), plural = kind:getPluralName(), article = kind:getArticle() }
-	end)
 	-- Corrects keys that its old versions saved in its own database.
 	classes.replace("updateKeysStorage", function() end)
 	parts.zone_rules()

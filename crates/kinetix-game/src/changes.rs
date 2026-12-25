@@ -102,6 +102,20 @@ impl World {
         Some(ItemHandle { number, place })
     }
 
+    /// Makes one more of an item, with what is written on it, that is nowhere
+    /// yet. Nothing that holds other items can be copied.
+    pub fn copy_item(&mut self, item: ItemHandle) -> Option<ItemHandle> {
+        let source = self.item_of(item)?;
+        if source.contents.is_some() {
+            return None;
+        }
+        let (type_id, count) = (source.type_id, source.count);
+        let attributes = source.attributes.clone();
+        let copy = self.create_item(type_id, count)?;
+        self.edit(copy.place, copy.number, |item| item.attributes = attributes);
+        Some(copy)
+    }
+
     /// Ends what was created and never put anywhere, and stops following the
     /// items that moved. Call it when no script is running.
     pub fn forget_loose_items(&mut self) {
@@ -560,9 +574,9 @@ impl World {
             item.type_id = type_id;
             item.count = count;
             if resets {
-                crate::wearing::set_left(item, None);
+                crate::wearing::set_left(&mut item.attributes, None);
             } else if let Some(left) = left {
-                crate::wearing::set_left(item, Some(left));
+                crate::wearing::set_left(&mut item.attributes, Some(left));
             }
         };
         match place {
@@ -586,7 +600,9 @@ impl World {
         }
         if is_new {
             match place {
-                Place::Ground(position) => self.begin_fading(position, handle.number, type_id),
+                Place::Ground(_) | Place::Inside(_) => {
+                    self.begin_fading(place, handle.number, type_id);
+                }
                 Place::Body(id, _) => self.after_wearing(id),
                 _ => {}
             }

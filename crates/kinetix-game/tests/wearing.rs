@@ -412,3 +412,22 @@ fn a_torch_goes_on_from_the_hand_to_the_ground_and_back() {
     let on_tile: Vec<_> = world.stack(at).unwrap().map(|it| it.type_id()).collect();
     assert_eq!(on_tile, [GRASS, STUB]);
 }
+
+#[test]
+fn time_passes_inside_bags_too() {
+    let mut world = world();
+    let id = owner(&mut world, TORCH);
+    pass(&mut world, 20);
+    assert_eq!(things(&world, id), [(TORCH, 1, Some(40_000))]);
+
+    // Who leaves keeps the time that was left, and it does not pass meanwhile.
+    let mut kept = world.belongings(id);
+    kept.retain(|item| item.type_id == TORCH);
+    world.remove_creature(id);
+    pass(&mut world, 1_000);
+    let id = wearer(&mut world, "Ana", kept);
+    pass(&mut world, 39);
+    assert_eq!(things(&world, id), [(TORCH, 1, Some(1_000))]);
+    pass(&mut world, 1);
+    assert_eq!(things(&world, id), [(STUB, 1, None)]);
+}

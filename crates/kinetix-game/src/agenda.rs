@@ -37,6 +37,11 @@ pub(crate) enum Due {
     EchoAura,
     /// Time to see whether a raid comes.
     Raid,
+    /// An item in a container changes.
+    FadeInside {
+        item: u64,
+        inside: crate::ContainerId,
+    },
     /// The next thing that happens in the raid of now.
     RaidStep,
 }
@@ -106,7 +111,13 @@ impl World {
             Due::EchoAura => self.glow(),
             Due::Raid => self.raid_clock(),
             Due::RaidStep => self.raid_step(),
-            Due::Fade { item, x, y, z } => self.fade(item, kinetix_core::Position::new(x, y, z)),
+            Due::Fade { item, x, y, z } => {
+                self.fade(
+                    item,
+                    crate::Place::Ground(kinetix_core::Position::new(x, y, z)),
+                );
+            }
+            Due::FadeInside { item, inside } => self.fade(item, crate::Place::Inside(inside)),
         }
         true
     }

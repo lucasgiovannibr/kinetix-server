@@ -31,6 +31,7 @@ const LAMP: u16 = 7;
 const WALL: u16 = 8;
 const KIT: u16 = 23398;
 const BAG: u16 = 9;
+const CANDLE: u16 = 10;
 const INBOX: u16 = 12902;
 
 const HOUSE: u32 = 7;
@@ -120,6 +121,10 @@ fn types() -> ItemTypes {
         ..base
     };
     types.insert(INBOX, inbox);
+    types.insert(CANDLE, thing);
+    let xml = r#"<items><item id="10" name="candle"><attribute key="duration" value="60"/>
+        <attribute key="decayto" value="4"/></item></items>"#;
+    types.apply_xml(xml.as_bytes()).unwrap();
     types
 }
 
@@ -417,6 +422,35 @@ fn what_is_on_the_floor_is_there_after_a_restart() {
     drop_item(&mut world, COIN, at(14, 14));
     let states = world.take_house_changes();
     assert_eq!(states[0].items.len(), 6);
+}
+
+#[test]
+fn what_burns_in_a_house_goes_on_from_where_it_was() {
+    let (mut world, _, _) = two();
+    let chest = drop_item(&mut world, CHEST, at(12, 11));
+    let inside = world.item_of(chest).unwrap().contents().unwrap();
+    let candle = world.create_item(CANDLE, 1).unwrap();
+    world.put_inside(inside, candle).unwrap();
+    world.take_house_changes();
+    let start = world.now();
+    world.set_time(start + 45_000);
+    assert!(!world.has_house_changes());
+    world.note_fading_in_houses();
+
+    let (mut world, _) = restarted(&mut world);
+    let burns = |world: &World| {
+        let mut stack = world.stack(at(12, 11)).unwrap();
+        let Some(kinetix_game::ItemRef::Own(chest)) = stack.nth(1) else {
+            panic!("no chest");
+        };
+        let inside = world.container(chest.contents().unwrap()).unwrap();
+        inside.items().next().unwrap().type_id() == CANDLE
+    };
+    let start = world.now();
+    world.take_due(start + 14_000);
+    assert!(burns(&world));
+    while world.take_due(start + 15_000) {}
+    assert!(!burns(&world));
 }
 
 #[test]
