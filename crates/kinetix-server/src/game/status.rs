@@ -5,11 +5,12 @@
 
 use kinetix_core::Element;
 use kinetix_game::{
-    Ailment, Creature, CreatureId, Dealt, EchoMark, Player, Skull, Tactics, TierPower, Virtue,
-    World, flat_bonus, level_progress,
+    Ailment, Creature, CreatureId, Dealt, EchoMark, Player, Skull, Tactics, TierPower, Toll,
+    Virtue, World, flat_bonus, level_progress,
 };
 use kinetix_protocol::{
-    self as protocol, BoostView, Counted, EchoView, IconView, Monk, Skills, Stats, Writer,
+    self as protocol, BoostView, Counted, DeathWindow, EchoView, IconView, Monk, Skills, Stats,
+    Writer,
 };
 
 use super::session::Session;
@@ -404,11 +405,15 @@ pub fn write_healing(session: &mut Session, viewer: CreatureId, dealt: &Dealt) {
     session.write(|writer| write_amounts(writer, kind, dealt, &text));
 }
 
-/// The part of the usual loss a death costs, in hundredths.
-const FAIR: u8 = 100;
-
-pub fn write_death(session: &mut Session, can_redeem: bool) {
-    session.write(|writer| protocol::dead(writer, FAIR, can_redeem));
+pub fn write_death(session: &mut Session, world: &World, id: CreatureId) {
+    let (window, costs) = match world.last_toll(id) {
+        Toll::Part(part) => (DeathWindow::Regular(part), true),
+        Toll::Blessed => (DeathWindow::Blessed, false),
+        Toll::Free => (DeathWindow::NoPenalty, false),
+    };
+    // What an earlier death took does not belong in this window.
+    let can_redeem = costs && world.can_redeem(id);
+    session.write(|writer| protocol::dead(writer, window, can_redeem));
 }
 
 #[cfg(test)]

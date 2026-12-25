@@ -18,7 +18,7 @@ use kinetix_game::{
     Act, Affliction, Ailment, Aim, Area, Attack, Beast, Blow, Boss, BossRank, Charm, CharmOrder,
     Creature, CreatureId, CreatureKind, Dose, Drop, GameEvent, MessageKind, MonsterKind, OwnCharm,
     Player, PreyOrder, RaidRefusal, Refusal, Skill, Skull, SpellRules, Strike, Tactics, Tally,
-    Trigger, Work, World, slot,
+    Toll, Trigger, Work, World, slot,
 };
 
 const GRASS: u16 = 1;
@@ -39,6 +39,9 @@ const MALE_CORPSE: u16 = 4240;
 
 const SAFE: u32 = 1;
 const SIZE: u16 = 24;
+/// The corner where players fight for nothing.
+const ARENA: Position = Position::new(123, 123, 7);
+const PVP: u32 = 1 << 4;
 
 const ITEMS: &str = r#"<items>
 <item id="3" name="sword"><attribute key="weaponType" value="sword"/><attribute key="attack" value="50"/></item>
@@ -148,7 +151,11 @@ fn world(walls: &[Position]) -> World {
             }
             RawTile {
                 position,
-                flags: if n % SIZE == 0 { SAFE } else { 0 },
+                flags: match position {
+                    ARENA => PVP,
+                    _ if n % SIZE == 0 => SAFE,
+                    _ => 0,
+                },
                 items: items
                     .into_iter()
                     .map(|type_id| RawItem {
@@ -1189,4 +1196,107 @@ fn a_boss_leaves_something_in_the_chest_of_everyone_who_fought() {
     let later = world.add_creature(knight("One", 1, 100, at(5, 6)));
     assert_eq!(world.equip(later, saved.clone()), 0);
     assert_eq!(world.belongings(later).len(), saved.len());
+}
+
+/// The experience a player lost with the last blow, which comes from `by`.
+fn dies(world: &mut World, id: CreatureId, by: CreatureId) -> u64 {
+    let known = |world: &World| world.creature(id).unwrap().player().unwrap().experience;
+    let before = known(world);
+    world.strike(Some(by), Aim::Creature(id), &hurt(100_000));
+    live(world, 1);
+    assert_eq!(world.creature(id).unwrap().health(), 0);
+    let lost = before - known(world);
+    assert_eq!(world.take_fallen(), [id]);
+    lost
+}
+
+#[test]
+fn an_unfair_fight_costs_less() {
+    let (mut world, one, other) = duel();
+    let usual = dies(&mut world, other, one);
+    assert_eq!(world.last_toll(other), Toll::Part(100));
+
+    let (mut world, one, other) = duel();
+    let third = world.add_creature(knight("Third", 3, 75, at(5, 6)));
+    world.strike(Some(third), Aim::Creature(other), &hurt(20));
+    let lost = dies(&mut world, other, one);
+    // 50 against 125.
+    assert_eq!(world.last_toll(other), Toll::Part(40));
+    let expected = usual * 40 / 100;
+    assert!(
+        lost.abs_diff(expected) <= expected / 50,
+        "{lost} {expected}"
+    );
+
+    // A monster does not make it unfair.
+    let (mut world, _, other) = duel();
+    world.define_monster(rat());
+    let rat = world.create_monster("rat", at(7, 5), None, true).unwrap();
+    assert_eq!(dies(&mut world, other, rat), usual);
+    assert_eq!(world.last_toll(other), Toll::Part(100));
+}
+
+fn young() -> (World, CreatureId, CreatureId) {
+    let mut world = world(&[]);
+    let killer = world.add_creature(knight("Killer", 1, 50, at(5, 5)));
+    let young = world.add_creature(knight("Young", 2, 20, at(6, 5)));
+    (world, killer, young)
+}
+
+#[test]
+fn players_cannot_harm_an_adventurer_until_it_attacks_first() {
+    let (mut world, killer, young) = young();
+    world.equip(young, vec![item(BACKPACK, 3, 1)]);
+    world.set_blessing(young, 3, 1);
+    // Answering an attack is not attacking first.
+    world.strike(Some(killer), Aim::Creature(young), &hurt(20));
+    world.strike(Some(young), Aim::Creature(killer), &hurt(5));
+    assert!(world.has_adventurers_blessing(young));
+    assert_eq!(dies(&mut world, young, killer), 0);
+    assert_eq!(world.last_toll(young), Toll::Blessed);
+    assert!(world.worn(young, 3).is_some());
+    let player = world.creature(young).unwrap().player().unwrap();
+    assert_eq!(player.blessings[2], 1);
+    assert!(!world.can_redeem(young));
+    // Nor does it protect the others.
+    assert!(!world.has_adventurers_blessing(killer));
+
+    live(&mut world, 70);
+    let third = world.add_creature(knight("Third", 3, 20, at(7, 5)));
+    world.strike(Some(young), Aim::Creature(third), &hurt(5));
+    assert!(!world.has_adventurers_blessing(young));
+    assert!(dies(&mut world, young, killer) > 0);
+}
+
+#[test]
+fn the_adventurers_blessing_does_not_come_back() {
+    let (mut world, killer, young) = young();
+    let next = kinetix_game::experience_for_level(21);
+    world.add_experience(young, next);
+    assert!(!world.has_adventurers_blessing(young));
+    world.take_experience(young, next);
+    assert!(!world.has_adventurers_blessing(young));
+
+    // Monsters respect nobody, and in optional PvP nobody has it.
+    let other = world.add_creature(knight("Other", 3, 20, at(8, 5)));
+    world.define_monster(rat());
+    let rat = world.create_monster("rat", at(9, 5), None, true).unwrap();
+    assert!(world.has_adventurers_blessing(other));
+    assert!(dies(&mut world, other, rat) > 0);
+    world.is_peaceful = true;
+    assert!(!world.has_adventurers_blessing(other));
+    let _ = killer;
+}
+
+#[test]
+fn nothing_is_lost_in_an_arena() {
+    let (mut world, one, other) = duel();
+    world.equip(other, vec![item(BACKPACK, 3, 1)]);
+    for id in [one, other] {
+        world.teleport(id, ARENA).unwrap();
+    }
+    assert_eq!(dies(&mut world, other, one), 0);
+    assert_eq!(world.last_toll(other), Toll::Free);
+    assert!(world.worn(other, 3).is_some());
+    assert!(!type_ids(&world, ARENA).contains(&MALE_CORPSE));
 }

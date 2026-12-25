@@ -134,6 +134,8 @@ pub struct Player {
     pub(crate) soul_until: u64,
     pub(crate) soul_at: u64,
     pub(crate) waits: Vec<(Wait, u64)>,
+    /// What its last death cost.
+    pub(crate) toll: crate::Toll,
     /// Where it comes back after dying.
     pub(crate) returns_to: Option<Position>,
     pub(crate) body: Body,

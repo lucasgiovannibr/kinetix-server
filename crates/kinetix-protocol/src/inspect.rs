@@ -103,15 +103,16 @@ pub fn type_names(writer: &mut Writer, names: &[(u16, u8, &str)]) {
     }
 }
 
-/// How the icon of blessings looks: whether what is worn glows, and one of
-/// none, enough and all.
-pub fn blessings(writer: &mut Writer, common: u8) {
+/// How the icon of blessings looks: whether what is worn glows, as it does
+/// with the Adventurer's Blessing, and one of none, enough and all.
+pub fn blessings(writer: &mut Writer, common: u8, is_adventurer: bool) {
     let state = match common {
         7.. => 3,
         5.. => 2,
         _ => 1,
     };
-    writer.u8(0x9C).u16(u16::from(common >= 5)).u8(state);
+    let glows = common >= 5 || is_adventurer;
+    writer.u8(0x9C).u16(glows.into()).u8(state);
 }
 
 /// What the blessings of a player do when it dies.
@@ -119,6 +120,7 @@ pub fn blessings(writer: &mut Writer, common: u8) {
 pub struct BlessingsView {
     /// How many times it has each one, from the twist of fate.
     pub blessings: [u8; 8],
+    pub is_adventurer: bool,
     pub is_promoted: bool,
     /// In a hundred, less experience and skills lost to monsters and, at the
     /// least and at the most, to players.
@@ -135,9 +137,9 @@ pub fn blessings_dialog(writer: &mut Writer, view: BlessingsView) {
     const EVERYTHING: u8 = 255;
     /// ASSUMED(15.40): as in Canary.
     const PROMOTION: u8 = 30;
-    // The first one is the blessing of adventurers, which only appears once
-    // it protects someone.
-    writer.u8(0x9B).u8(9).u16(1).u8(0).u8(0);
+    // The first one is the Adventurer's Blessing, which has no icon.
+    writer.u8(0x9B).u8(9).u16(1);
+    writer.u8(view.is_adventurer.into()).u8(0);
     for (place, amount) in (1_u16..).zip(view.blessings) {
         // Those from the store are not told apart.
         writer.u16(1 << place).u8(amount).u8(0);
@@ -174,6 +176,7 @@ mod tests {
 
         let mut writer = Writer::default();
         blessings_dialog(&mut writer, BlessingsView::default());
+        assert!(writer.as_bytes().starts_with(&[0x9B, 9, 1, 0, 0, 0]));
         // 9 blessings of 4 bytes and 9 values, from the promotion on.
         assert_eq!(writer.as_bytes().len(), 2 + 9 * 4 + 10);
     }

@@ -198,7 +198,8 @@ fn write_inspection(
 pub fn write_blessings(session: &mut Session, world: &World, id: CreatureId) {
     let player = world.creature(id).and_then(Creature::player);
     let common = player.map_or(0, kinetix_game::Player::protections);
-    session.write(|writer| protocol::blessings(writer, common));
+    let is_adventurer = world.has_adventurers_blessing(id);
+    session.write(|writer| protocol::blessings(writer, common, is_adventurer));
 }
 
 fn write_blessings_dialog(session: &mut Session, world: &World, id: CreatureId) {
@@ -208,13 +209,11 @@ fn write_blessings_dialog(session: &mut Session, world: &World, id: CreatureId) 
     let promoted = Vocation::get(player.vocation).promoted;
     let common = player.protections();
     let least = common * 8 + if promoted { 30 } else { 0 };
-    // ASSUMED(15.40): the formula of Canary for deaths by many players.
-    let mut most = 80 + 2 * common - common / 3 - u8::from(common == 5);
-    if promoted {
-        most += 6;
-    }
+    // Many attackers leave a fifth of the loss.
+    let most = 100 - 100_u8.saturating_sub(least) / 5;
     let view = BlessingsView {
         blessings: player.blessings,
+        is_adventurer: world.has_adventurers_blessing(id),
         is_promoted: promoted,
         spared: least,
         spared_from_players: (least, most),

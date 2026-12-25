@@ -104,6 +104,7 @@ impl World {
         if !self.is_pvp(by, target) {
             return;
         }
+        self.risk_blessing(by, target);
         let fair = self.is_fair(by, target);
         let Some(player) = self.creatures.get_mut(by).and_then(Creature::player_mut) else {
             return;

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use kinetix_core::{Attribute, Attributes, Position};
 
 use crate::{
-    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Player, Trigger, World,
+    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Player, Toll, Trigger, World,
     combat::effect,
     growth::{Prized, TIRED},
     inventory::slot,
@@ -17,6 +17,7 @@ use crate::{
     party::PartyId,
     pvp::Skull,
     reward::Draw,
+    toll::Verdict,
     vocation::Vocation,
 };
 
@@ -485,17 +486,15 @@ impl World {
         worst: Option<CreatureId>,
     ) -> Option<ItemHandle> {
         let position = self.creature(id)?.position;
-        let in_arena = self.tile_flags(position) & crate::combat::zone::PVP != 0;
-        let by_player = |world: &Self, who: Option<CreatureId>| {
-            who.and_then(|who| world.creature(who))
-                .is_some_and(|creature| creature.player().is_some())
+        let Verdict { toll, by_players } = self.verdict(id, killer);
+        self.creature_mut(id)?.player_mut()?.toll = toll;
+        self.tell(id, MessageKind::Event, "You are dead.");
+        let part = match toll {
+            Toll::Free => return None,
+            Toll::Blessed => 0,
+            Toll::Part(part) => u32::from(part),
         };
-        // In an arena nobody loses anything.
-        if in_arena && by_player(self, killer) {
-            return None;
-        }
         let other = worst.filter(|_| worst != killer);
-        let by_a_player = by_player(self, killer);
         for judged in [killer, other].into_iter().flatten() {
             self.judge(judged, id);
         }
@@ -512,33 +511,15 @@ impl World {
         let corpse = self
             .create_item(corpse, 1)
             .and_then(|corpse| self.lay_body(position, corpse));
-        self.drop_belongings(id, corpse, blessings, skull);
-        let loss = self.death_loss(id);
-        let bless = killer.map(|killer| self.charms_between(id, killer));
-        let bless = bless.map_or(0, |charms| charms.strength(crate::Charm::Bless));
-        let kept = 100 - (bless / 100).min(100);
-        let loss = crate::combat::share(loss, kept);
-        let player = self.creature(id)?.player()?;
-        let least = crate::combat::share(player.loss_with(ALL_BLESSINGS), kept);
-        let learned = player.learned();
-        self.tell(id, MessageKind::Event, "You are dead.");
-        self.unlearn(id, loss);
-        self.note_loss(id, &learned, loss, least);
+        if part > 0 {
+            self.drop_belongings(id, corpse, blessings, skull);
+            self.lose_knowledge(id, killer, part);
+            self.spend_blessings(id, by_players && skull < Skull::Red);
+        }
         let after = self.creature(id)?.player()?.experience;
         if after < before {
             let text = format!("You lost {} experience.", before - after);
             self.tell(id, MessageKind::Event, &text);
-        }
-        if let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) {
-            let [twist, common @ ..] = &mut player.blessings;
-            if by_a_player && skull < Skull::Red && *twist > 0 {
-                *twist -= 1;
-            } else {
-                for amount in common {
-                    *amount = amount.saturating_sub(1);
-                }
-            }
-            self.emit(GameEvent::BlessingsChanged { id });
         }
         let corpse = corpse?;
         let name = self.named(id)?.name;
@@ -552,6 +533,40 @@ impl World {
         }
         let _ = self.set_attribute(corpse, "description", Some(Attribute::Text(text.into())));
         Some(corpse)
+    }
+
+    /// Takes from a dead player this part of what the death costs, in
+    /// hundredths.
+    fn lose_knowledge(&mut self, id: CreatureId, killer: Option<CreatureId>, part: u32) {
+        let loss = self.death_loss(id);
+        let bless = killer.map(|killer| self.charms_between(id, killer));
+        let bless = bless.map_or(0, |charms| charms.strength(crate::Charm::Bless));
+        let kept = 100 - (bless / 100).min(100);
+        let paid = |loss| crate::combat::share(crate::combat::share(loss, kept), part);
+        let Some(player) = self.creature(id).and_then(Creature::player) else {
+            return;
+        };
+        let (loss, least) = (paid(loss), paid(player.loss_with(ALL_BLESSINGS)));
+        let learned = player.learned();
+        self.unlearn(id, loss);
+        self.note_loss(id, &learned, loss, least);
+    }
+
+    /// Uses up what protected a dead player. The twist of fate spares the
+    /// others.
+    fn spend_blessings(&mut self, id: CreatureId, twists: bool) {
+        let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) else {
+            return;
+        };
+        let [twist, common @ ..] = &mut player.blessings;
+        if twists && *twist > 0 {
+            *twist -= 1;
+        } else {
+            for amount in common {
+                *amount = amount.saturating_sub(1);
+            }
+        }
+        self.emit(GameEvent::BlessingsChanged { id });
     }
 
     /// Leaves in the corpse what a player does not manage to keep.

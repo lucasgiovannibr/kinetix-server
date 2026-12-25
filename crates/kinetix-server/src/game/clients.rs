@@ -872,9 +872,7 @@ impl Sessions {
                 });
             }
             GameEvent::Died { id } => {
-                self.tell_self(world, id, |session, world, id| {
-                    status::write_death(session, world.can_redeem(id));
-                });
+                self.tell_self(world, id, status::write_death);
             }
             _ => {}
         }

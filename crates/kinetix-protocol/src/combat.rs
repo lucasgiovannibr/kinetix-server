@@ -95,12 +95,27 @@ pub fn unjustified(writer: &mut Writer, kills: [u8; 6], days: u8) {
     writer.u8(days);
 }
 
-/// The player died. `fair` is the part of the usual loss it suffers, in
-/// hundredths, which is less after an unfair fight. Then, whether a redemption
-/// of the store can undo part of it.
-pub fn dead(writer: &mut Writer, fair: u8, can_redeem: bool) {
-    const COMMON: u8 = 0;
-    writer.u8(0x28).u8(COMMON).u8(fair);
+/// What the window of a death tells, numbered as the client does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeathWindow {
+    /// The part of the usual loss it suffers, in hundredths, which is less
+    /// after an unfair fight.
+    Regular(u8),
+    /// Killed by players with the Adventurer's Blessing.
+    Blessed,
+    /// In a place where nothing is lost.
+    NoPenalty,
+}
+
+/// The player died. `can_redeem` tells whether a redemption of the store can
+/// undo part of it.
+pub fn dead(writer: &mut Writer, window: DeathWindow, can_redeem: bool) {
+    writer.u8(0x28);
+    match window {
+        DeathWindow::Regular(part) => writer.u8(0).u8(part),
+        DeathWindow::Blessed => writer.u8(1),
+        DeathWindow::NoPenalty => writer.u8(2),
+    };
     writer.bool(can_redeem);
 }
 
@@ -228,7 +243,10 @@ mod tests {
             bytes(|w| creature_outfit(w, 9, item)),
             [0x8E, 9, 0, 0, 0, 0, 0, 0xB8, 0x0B, 0, 0]
         );
-        assert_eq!(bytes(|w| dead(w, 100, true)), [0x28, 0, 100, 1]);
+        let window = |window| bytes(|w| dead(w, window, true));
+        assert_eq!(window(DeathWindow::Regular(100)), [0x28, 0, 100, 1]);
+        assert_eq!(window(DeathWindow::Blessed), [0x28, 1, 1]);
+        assert_eq!(window(DeathWindow::NoPenalty), [0x28, 2, 1]);
         assert_eq!(bytes(target_lost), [0xA3, 0, 0, 0, 0, 0, 0, 0, 0]);
     }
 }
