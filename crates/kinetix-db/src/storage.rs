@@ -120,6 +120,13 @@ pub enum StorageError {
     Database(#[from] sqlx::Error),
 }
 
+/// A character found by its name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Known {
+    pub tenant: Tenant,
+    pub vocation: u8,
+}
+
 /// What can be asked of the storage.
 #[derive(Debug)]
 pub enum Request {
@@ -131,7 +138,7 @@ pub enum Request {
     /// still only there.
     Find {
         name: String,
-        reply: oneshot::Sender<Result<Option<Tenant>, LoadError>>,
+        reply: oneshot::Sender<Result<Option<Known>, LoadError>>,
     },
     Save(Save),
     /// The best characters in something, of these vocations or of all.
@@ -317,7 +324,7 @@ impl Storage {
     pub fn find(
         &self,
         name: String,
-    ) -> impl Future<Output = Result<Option<Tenant>, LoadError>> + Send + 'static {
+    ) -> impl Future<Output = Result<Option<Known>, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
         let _ = self.requests.send(Request::Find { name, reply });
         async move { answer.await.map_err(|_| LoadError::Closed)? }
@@ -728,7 +735,7 @@ impl Worker {
         Ok(())
     }
 
-    async fn find(&mut self, name: &str) -> Result<Option<Tenant>, LoadError> {
+    async fn find(&mut self, name: &str) -> Result<Option<Known>, LoadError> {
         if let Some(known) = self.tenant_named(name).await? {
             return Ok(Some(known));
         }
@@ -739,17 +746,20 @@ impl Worker {
         Ok(self.tenant_named(name).await?)
     }
 
-    async fn tenant_named(&self, name: &str) -> Result<Option<Tenant>, sqlx::Error> {
-        let query = "SELECT id, account_id, name FROM characters WHERE name = ?";
+    async fn tenant_named(&self, name: &str) -> Result<Option<Known>, sqlx::Error> {
+        let query = "SELECT id, account_id, name, vocation FROM characters WHERE name = ?";
         let row = sqlx::query(query)
             .bind(name)
             .fetch_optional(&self.database.game)
             .await?;
         let Some(row) = row else { return Ok(None) };
-        Ok(Some(Tenant {
-            character: row.try_get("id")?,
-            account: row.try_get("account_id")?,
-            name: row.try_get::<String, _>("name")?.into(),
+        Ok(Some(Known {
+            tenant: Tenant {
+                character: row.try_get("id")?,
+                account: row.try_get("account_id")?,
+                name: row.try_get::<String, _>("name")?.into(),
+            },
+            vocation: row.try_get("vocation")?,
         }))
     }
 

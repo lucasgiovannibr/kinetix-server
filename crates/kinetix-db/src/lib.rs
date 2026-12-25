@@ -43,7 +43,7 @@ pub use progress::{Progress, Skill, StoredForging, StoredHunt, StoredPrey};
 pub use purchase::{Bill, Charge, Gift, GiftAnswer, Goods};
 pub use report::{Answer, Report, Waiting};
 pub use storage::{
-    CharacterSave, Delivery, LoadError, Opened, Request, Save, Storage, StorageError,
+    CharacterSave, Delivery, Known, LoadError, Opened, Request, Save, Storage, StorageError,
 };
 pub use wheel::{StoredGem, StoredWheel};
 

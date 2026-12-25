@@ -196,6 +196,12 @@ fn the_bank_neither_makes_nor_loses_money() {
     assert!(world.withdraw(me, 12_346).is_err());
     world.withdraw(me, 345).unwrap();
     assert_eq!((world.purse(me), world.bank(me)), (8_000, 12_000));
+    assert!(
+        world.transfer_money(me, other, 1).is_err(),
+        "only who has a vocation gets gold"
+    );
+    let bia = world.creature_mut(other).unwrap().player_mut().unwrap();
+    bia.vocation = 4;
     assert!(world.transfer_money(me, other, 12_001).is_err());
     assert!(world.transfer_money(me, me, 10).is_err());
     world.transfer_money(me, other, 12_000).unwrap();

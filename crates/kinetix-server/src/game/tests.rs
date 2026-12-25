@@ -15,7 +15,7 @@ use kinetix_data::{
     otbm::{RawItem, RawTile},
 };
 use kinetix_db::{
-    Answer, Character, CharacterSave, Charge, Goods, Membership, Progress, Ranked, Request,
+    Answer, Character, CharacterSave, Charge, Goods, Known, Membership, Progress, Ranked, Request,
     StoredFall, StoredPerk, StoredWeapon,
 };
 use kinetix_protocol::{
@@ -680,6 +680,13 @@ async fn a_guild_has_its_own_channel_message_and_bank() {
 }
 
 /// Answers a search for a character that is not in the world.
+fn known(tenant: Tenant) -> Known {
+    Known {
+        tenant,
+        vocation: 4,
+    }
+}
+
 async fn find(game: &mut Game, requests: &mut Requests, id: u32) {
     let reply = loop {
         if let Request::Find { reply, .. } = requests.recv().await.unwrap() {
@@ -691,7 +698,7 @@ async fn find(game: &mut Game, requests: &mut Requests, id: u32) {
         account: id,
         name: format!("Tester {id}").into(),
     };
-    reply.send(Ok(Some(found))).unwrap();
+    reply.send(Ok(Some(known(found)))).unwrap();
     let found = tokio::select! {
         Some(found) = game.finds.join_next() => found,
         Some(found) = game.seeks.join_next() => found,
@@ -745,6 +752,39 @@ async fn a_letter_reaches_who_is_away_along_with_who_sent_it() {
     let mut left = save.characters.iter().flat_map(|it| &it.items);
     assert_eq!(save.characters.len(), 1);
     assert!(left.all(|item| item.id != number(1, 3)));
+}
+
+#[tokio::test]
+async fn gold_reaches_the_bank_of_who_is_away() {
+    let (mut game, mut requests) = game();
+    let _inbox = enter((&mut game, &mut requests), 1, resident(1)).await;
+    let id = game.players[&SessionId(1)];
+    assert!(!game.world.borrow_mut().seek_name(id, "  "));
+    assert!(game.world.borrow_mut().seek_name(id, " tester 2 "));
+    game.collect_names();
+    find(&mut game, &mut requests, 2).await;
+    assert!(game.seeking.is_empty());
+
+    let mut world = game.world.borrow_mut();
+    assert!(world.send_money(id, 2, 4, 1_001).is_err());
+    assert!(world.send_money(id, 2, 4, 0).is_err());
+    assert!(world.send_money(id, 2, 0, 10).is_err(), "no vocation yet");
+    assert!(world.send_money(id, 1, 4, 10).is_err(), "to oneself");
+    assert_eq!(world.bank(id), 1_000);
+    world.send_money(id, 2, 4, 300).unwrap();
+    drop(world);
+    whole_saves(&mut requests);
+    game.save(id, false);
+    let saves = whole_saves(&mut requests);
+    let [save] = &*saves else {
+        panic!("one save is expected: {saves:?}");
+    };
+    // Both sides in one go.
+    let [delivery] = &*save.deliveries else {
+        panic!("one delivery is expected: {:?}", save.deliveries);
+    };
+    assert_eq!((delivery.character, delivery.gold), (2, 300));
+    assert_eq!(save.characters[0].progress.bank, 700);
 }
 
 fn resident(id: u32) -> Character {
@@ -1169,7 +1209,7 @@ async fn friends_are_found_saved_and_told_when_they_come() {
         let Ok(Request::Find { reply, .. }) = requests.try_recv() else {
             panic!("a search is expected");
         };
-        reply.send(Ok(tenant)).unwrap();
+        reply.send(Ok(tenant.map(known))).unwrap();
         assert_eq!(game.seeks.len(), 1);
     };
     let mut found = found;
@@ -1839,7 +1879,7 @@ async fn players_say_who_finds_them_in_optional_pvp() {
         account: 9,
         name: "Tester 9".into(),
     };
-    reply.send(Ok(Some(tenant))).unwrap();
+    reply.send(Ok(Some(known(tenant)))).unwrap();
     let answer = game.seeks.join_next().await.unwrap();
     game.finish_find(answer);
     game.flush();

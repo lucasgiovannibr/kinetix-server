@@ -346,6 +346,7 @@ impl Game {
             self.collect_mail();
             self.scripts.settle(now);
             self.start_orders();
+            self.collect_names();
             self.let_go();
             self.save_due(now);
             self.flush();

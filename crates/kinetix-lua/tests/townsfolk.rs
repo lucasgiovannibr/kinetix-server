@@ -190,8 +190,47 @@ fn npcs_of_canary_talk_trade_and_keep_money() {
     assert_eq!(game.world.borrow().purse(me), 1_234);
     assert_eq!(game.world.borrow().bank(me), before - 1_234);
     println!("{:?}", game.talk("balance"));
+    gold_for_who_is_away(&mut game);
     println!("{:?}", game.talk("bye"));
     assert_eq!(game.world.borrow().topic(banker, me), None);
+}
+
+/// The bank asks who has the name before it says anything.
+fn gold_for_who_is_away(game: &mut Game) {
+    let me = game.player;
+    let before = game.world.borrow().bank(me);
+    let ask = |game: &mut Game, found: Option<(u32, &str, u8)>| {
+        let said = game.talk("transfer 100 to bia the brave");
+        assert_eq!(said, Vec::<String>::new());
+        let sought = game.world.borrow_mut().take_sought();
+        assert_eq!(sought, [(me, "bia the brave".to_owned())]);
+        game.engine.named(me, "bia the brave", found, game.now);
+        game.live(4_000);
+        let events = game.events().into_iter();
+        let said = events.filter_map(|event| match event {
+            GameEvent::Answered { text, .. } => Some(text.to_string()),
+            _ => None,
+        });
+        said.collect::<Vec<_>>().join(" ")
+    };
+    assert!(ask(game, None).contains("does not exist"));
+    // The answer is good for a while.
+    let said = game.talk("transfer 100 to Bia the Brave").join(" ");
+    assert!(said.contains("does not exist"), "{said}");
+    game.engine
+        .named(me, "bia the brave", Some((9, "Bia the Brave", 4)), game.now);
+    let said = game.talk("transfer 100 to bia the brave").join(" ");
+    assert!(
+        said.contains("transfer 100 gold to Bia The Brave"),
+        "{said}"
+    );
+    println!("{:?}", game.talk("yes"));
+    assert_eq!(game.world.borrow().bank(me), before - 100);
+    let paid = game.world.borrow_mut().take_payments();
+    let [paid] = &*paid else {
+        panic!("one payment is expected: {paid:?}");
+    };
+    assert_eq!((paid.character, paid.gold), (9, 100));
 }
 
 /// Greets every kind of NPC, one of each.

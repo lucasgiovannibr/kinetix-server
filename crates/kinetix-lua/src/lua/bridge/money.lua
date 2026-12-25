@@ -14,6 +14,8 @@ local function amount_of(value)
 	return math.floor(value)
 end
 
+local money = { amount_of = amount_of }
+
 local function player_of(value)
 	local player = Player(value)
 	if not player and type(value) ~= "string" and type(value) ~= "number" then
@@ -21,6 +23,80 @@ local function player_of(value)
 	end
 	return player
 end
+
+------------------------------------------------- names of who may be away
+
+-- Scripts expect to know at once if a name exists, but only the database does
+-- and the game does not wait for it. So a script that asks about someone who
+-- is away stops there, before it did anything, and runs again from the start
+-- once the answer is known.
+local KEPT = 120 -- seconds an answer is good for
+local UNKNOWN = {} -- the error that stops the script
+local known = {} -- by name in small letters
+local waiting = {} -- { who, name, run }
+local asking -- the player the running script deals with
+
+function money.with_names(who, run)
+	local before = asking
+	asking = who
+	local ok, problem = pcall(run)
+	asking = before
+	if ok then
+		return
+	elseif problem ~= UNKNOWN then
+		error(problem, 0)
+	end
+	waiting[#waiting + 1] = { who = who, name = UNKNOWN.name, run = run }
+end
+
+-- Who has a name: { character, name, vocation }.
+local function whom(name)
+	local player = type(name) == "string" and Player(name)
+	if player then
+		return { character = native.creature(player, "character"), name = player:getName(), vocation = native.creature(player, "vocation") }
+	elseif type(name) ~= "string" then
+		return nil
+	end
+	local key = name:match("^%s*(.-)%s*$"):lower()
+	local found = known[key]
+	if found and found.at + KEPT > os.time() then
+		return found.character and found or nil
+	elseif asking and native.seek_name(asking, key) then
+		UNKNOWN.name = key
+		error(UNKNOWN, 0)
+	end
+	return nil
+end
+
+function kinetix.hooks.named(who, name, character, right, vocation)
+	local now = os.time()
+	for key, it in pairs(known) do
+		if it.at + KEPT <= now then
+			known[key] = nil
+		end
+	end
+	known[name] = { character = character, name = right, vocation = vocation, at = now }
+	local ready, rest = {}, {}
+	for _, it in ipairs(waiting) do
+		local list = it.who == who and it.name == name and ready or rest
+		-- Who left does not deal with anyone any more.
+		if native.creature(it.who, "name") then
+			list[#list + 1] = it
+		end
+	end
+	waiting = rest
+	for _, it in ipairs(ready) do
+		money.with_names(it.who, it.run)
+	end
+end
+
+-- The right spelling of a name.
+function Game.getNormalizedPlayerName(name)
+	local found = whom(name)
+	return found and found.name
+end
+
+----------------------------------------------------------------------- gold
 
 function Player:getMoney()
 	return native.purse(self) or 0
@@ -71,8 +147,15 @@ function Bank.debit(who, amount)
 end
 
 function Bank.transfer(from, to, amount)
-	from, to = player_of(from), player_of(to)
-	return from ~= nil and to ~= nil and (native.transfer(from, to, amount_of(amount)))
+	from = player_of(from)
+	local there = player_of(to)
+	if not from then
+		return false
+	elseif there then
+		return (native.transfer(from, there, amount_of(amount)))
+	end
+	local away = whom(to)
+	return away ~= nil and (native.send_money(from, away.character, away.vocation, amount_of(amount)))
 end
 
 function Bank.deposit(who, amount, destination)
@@ -99,13 +182,6 @@ end
 
 function Player:getFreeBackpackSlots()
 	return native.creature(self, "free_places") or 0
-end
-
--- The right spelling of a name. Only of who is in the world: nobody else can
--- be given money yet.
-function Game.getNormalizedPlayerName(name)
-	local player = type(name) == "string" and Player(name)
-	return player and player:getName() or nil
 end
 
 ---------------------------------------------------------- points of the tasks
@@ -150,7 +226,6 @@ function Player:removeTaskHuntingPoints(amount, invested)
 	return true
 end
 
-local money = { amount_of = amount_of }
 
 -- The library of Canary takes from the purse and from the bank in two steps;
 -- here it is one.

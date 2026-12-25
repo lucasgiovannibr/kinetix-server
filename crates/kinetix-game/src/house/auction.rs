@@ -315,7 +315,7 @@ impl World {
     }
 
     /// Puts gold in the bank of a character, in the world or not.
-    pub(crate) fn pay_character(&mut self, character: u32, gold: u64) {
+    pub fn pay_character(&mut self, character: u32, gold: u64) {
         if let Some(id) = self.player_of(character) {
             return self.set_bank(id, self.bank(id).saturating_add(gold));
         }

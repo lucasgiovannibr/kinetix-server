@@ -210,7 +210,9 @@ function TalkAction:register()
 		error("the command " .. self:getName() .. " has no onSay or no groupType", 2)
 	end
 	local number = kinetix.keep(function(player, word, rest)
-		run(old(player), word, rest, TALKTYPE_SAY)
+		parts.money.with_names(player, function()
+			run(old(player), word, rest, TALKTYPE_SAY)
+		end)
 		return true
 	end, run)
 	commands[#commands + 1] = { command = self, number = number }

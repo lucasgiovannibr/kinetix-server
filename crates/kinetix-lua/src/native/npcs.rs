@@ -185,7 +185,20 @@ fn add_money(natives: &Natives<'_>) -> mlua::Result<()> {
         |world: &mut World, (from, to, amount): (Who, Who, u64)| {
             outcome(world.transfer_money(from.0, to.0, amount))
         },
-    )
+    )?;
+    natives.change(
+        "send_money",
+        |world: &mut World, (from, to, vocation, amount): (Who, u32, u8, u64)| {
+            outcome(world.send_money(from.0, to, vocation, amount))
+        },
+    )?;
+    natives.change("pay_character", |world, (to, amount): (u32, u32)| {
+        world.pay_character(to, amount.into());
+    })?;
+    // The answer comes to `kinetix.hooks.named`.
+    natives.change("seek_name", |world, (who, name): (Who, String)| {
+        world.seek_name(who.0, &name)
+    })
 }
 
 fn read(

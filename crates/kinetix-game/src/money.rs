@@ -165,7 +165,8 @@ impl World {
     /// Moves gold from one bank account to another, both in the world.
     ///
     /// # Errors
-    /// Fails if there is not that much, or for oneself; nothing changes.
+    /// Fails if there is not that much, for oneself, or for who has no
+    /// vocation yet; nothing changes.
     pub fn transfer_money(
         &mut self,
         from: CreatureId,
@@ -173,13 +174,53 @@ impl World {
         amount: u64,
     ) -> Result<(), Refusal> {
         let there = self.creature(to).and_then(Creature::player);
-        let there = there.ok_or(Refusal::NotPossible)?.bank;
-        if from == to || amount == 0 {
+        let there = there.ok_or(Refusal::NotPossible)?;
+        if from == to || amount == 0 || there.vocation == 0 {
             return Err(Refusal::NotPossible);
         }
-        let balance = there.checked_add(amount).ok_or(Refusal::NotPossible)?;
+        let balance = there.bank.checked_add(amount).ok_or(Refusal::NotPossible)?;
         self.withdraw_from_bank(from, amount)?;
         self.set_bank(to, balance);
         Ok(())
+    }
+
+    /// The same for a character who may be away. Both are saved together.
+    ///
+    /// # Errors
+    /// Fails as [`transfer_money`](Self::transfer_money) does.
+    pub fn send_money(
+        &mut self,
+        from: CreatureId,
+        character: u32,
+        vocation: u8,
+        amount: u64,
+    ) -> Result<(), Refusal> {
+        if let Some(to) = self.player_of(character) {
+            return self.transfer_money(from, to, amount);
+        }
+        // Payments are signed.
+        if amount == 0 || vocation == 0 || i64::try_from(amount).is_err() {
+            return Err(Refusal::NotPossible);
+        }
+        self.withdraw_from_bank(from, amount)?;
+        self.pay_character(character, amount);
+        Ok(())
+    }
+
+    /// Asks who has a name, for a script a player deals with. The answer
+    /// comes later, as it may take the database. False if nobody can have it.
+    pub fn seek_name(&mut self, id: CreatureId, name: &str) -> bool {
+        const LONGEST: usize = 29;
+        let name = name.trim();
+        let may_exist = !name.is_empty() && name.chars().count() <= LONGEST;
+        if may_exist {
+            self.sought.push((id, name.to_owned()));
+        }
+        may_exist
+    }
+
+    /// Names asked for since the last call.
+    pub fn take_sought(&mut self) -> Vec<(CreatureId, String)> {
+        std::mem::take(&mut self.sought)
     }
 }

@@ -127,6 +127,8 @@ pub struct World {
     pub(crate) to_save: Vec<CreatureId>,
     /// What players do with coins, to be answered from outside.
     pub(crate) orders: Vec<(CreatureId, crate::Order)>,
+    /// Names a script wants to know about, and for which player.
+    pub(crate) sought: Vec<(CreatureId, String)>,
     /// How many times each product of the store was bought.
     pub(crate) sales: FxHashMap<Box<str>, u32>,
     /// Those that serve each master.

@@ -118,7 +118,9 @@ function kinetix.hooks.heard(npc, by, text, privately)
 	if native.monster_key(npc) then
 		return parts.monsters.hear(npc, by, text)
 	end
-	call(npc, "onSay", old(by), privately and TALKTYPE_PRIVATE_PN or TALKTYPE_SAY, text)
+	parts.money.with_names(by, function()
+		call(npc, "onSay", old(by), privately and TALKTYPE_PRIVATE_PN or TALKTYPE_SAY, text)
+	end)
 end
 
 function kinetix.hooks.parted(npc, by)

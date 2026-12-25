@@ -248,6 +248,17 @@ impl Engine {
         }
     }
 
+    /// Tells scripts who has a name they asked about for a player: the
+    /// character, how it is written and the vocation.
+    pub fn named(&self, id: CreatureId, name: &str, found: Option<(u32, &str, u8)>, now: u64) {
+        self.context.now.set(now);
+        let (character, right, vocation) = match found {
+            Some((character, right, vocation)) => (Some(character), Some(right), Some(vocation)),
+            None => (None, None, None),
+        };
+        self.fire("named", (Who(id), name, character, right, vocation));
+    }
+
     /// Tells scripts that a player entered. False if one of them turned the
     /// player away.
     #[must_use]

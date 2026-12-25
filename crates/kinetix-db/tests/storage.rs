@@ -608,7 +608,7 @@ async fn an_exchange_is_saved_whole_and_a_duplicate_is_refused(fixture: &Fixture
 async fn a_delivery_waits_for_who_is_away(fixture: &Fixture) {
     let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
     // Beto was never in this world, and is brought over with what he had.
-    let beto = storage.find("beto".into()).await.unwrap().unwrap();
+    let beto = storage.find("beto".into()).await.unwrap().unwrap().tenant;
     assert_eq!((beto.character, beto.account, &*beto.name), (2, 2, "Beto"));
     assert_eq!(storage.find("Nobody".into()).await.unwrap(), None);
     let mut ana = storage.load(pass(1)).await.unwrap();
@@ -1049,7 +1049,7 @@ async fn what_was_refused_is_written_once_when_it_can(fixture: &Fixture) {
     storage.save(together(vec![save_of(&eva, true)]));
     let eva = storage.load(renamed).await.unwrap();
     assert_eq!((eva.name.as_str(), eva.account), ("Davi", 2));
-    let found = storage.find("Davi".into()).await.unwrap().unwrap();
+    let found = storage.find("Davi".into()).await.unwrap().unwrap().tenant;
     assert_eq!((found.character, found.account), (5, 2));
     // Everything as it was, for who comes next.
     storage.save(together(vec![save_of(&eva, true)]));
@@ -1284,7 +1284,7 @@ async fn what_the_website_keeps_is_sold_at_once(fixture: &Fixture) {
     let fine = storage.charge(to_beto(250, Goods::Name("Bento".into())));
     assert_eq!(paid(fine.await.unwrap()).1, coins(0, 500));
     let found = storage.find("Bento".into()).await.unwrap();
-    assert!(found.is_none() || found.is_some_and(|it| it.character == 2));
+    assert!(found.is_none() || found.is_some_and(|it| it.tenant.character == 2));
     let named = Pass {
         name: "Bento".into(),
         ..pass(2)

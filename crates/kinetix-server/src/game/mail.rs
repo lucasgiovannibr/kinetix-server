@@ -3,12 +3,13 @@
 
 //! Takes letters and parcels to their receivers, in the world or not.
 
-use kinetix_core::Tenant;
-use kinetix_db::{Delivery, LoadError};
+use kinetix_db::{Delivery, Known, LoadError};
 use kinetix_game::{CreatureId, Posted, World};
 use tracing::{error, warn};
 
 use super::{Game, houses::Bequest};
+
+const LATER: &str = "This is not possible right now. Please try again later.";
 
 /// Why a character is looked for by its name.
 pub enum Sought {
@@ -20,10 +21,12 @@ pub enum Sought {
     Friend(CreatureId),
     /// A player lets it find it with a spell.
     Listed(CreatureId),
+    /// A script a player deals with has to know if it exists.
+    Named(CreatureId, String),
 }
 
 /// What was looked for and whom it found, if anyone has that name.
-pub type Found = (Sought, Result<Option<Tenant>, LoadError>);
+pub type Found = (Sought, Result<Option<Known>, LoadError>);
 
 impl Game {
     /// Looks for the receivers of what was just posted.
@@ -46,7 +49,12 @@ impl Game {
             Ok(found) => found,
             Err(error) => return error!("a search crashed: {error}"),
         };
+        if let Sought::Named(id, name) = sought {
+            return self.finish_naming(id, &name, result);
+        }
+        let result = result.map(|found| found.map(|found| found.tenant));
         let posted = match sought {
+            Sought::Named(..) => return,
             Sought::Receiver(posted) => posted,
             Sought::Heir(bequest) => {
                 self.sought_one(bequest.by());
@@ -65,6 +73,43 @@ impl Game {
             Err(problem) => {
                 warn!("could not look for {:?}: {problem}", posted.to);
                 self.world.borrow_mut().return_mail(&posted);
+            }
+        }
+    }
+
+    /// Looks for the names scripts asked about.
+    pub fn collect_names(&mut self) {
+        let sought = self.world.borrow_mut().take_sought();
+        for (id, name) in sought {
+            // Every search is a question to the database.
+            let waiting = self.seeking.entry(id).or_default();
+            if *waiting >= super::friends::MOST_SOUGHT {
+                self.notify(id, LATER);
+                continue;
+            }
+            *waiting += 1;
+            let find = self.storage.find(name.clone());
+            self.seeks
+                .spawn(async move { (Sought::Named(id, name), find.await) });
+        }
+    }
+
+    fn finish_naming(
+        &mut self,
+        id: CreatureId,
+        name: &str,
+        result: Result<Option<Known>, LoadError>,
+    ) {
+        self.sought_one(id);
+        match result {
+            Ok(found) => {
+                let found = found.as_ref();
+                let found = found.map(|it| (it.tenant.character, &*it.tenant.name, it.vocation));
+                self.scripts.named(id, name, found, self.now());
+            }
+            Err(problem) => {
+                warn!("could not look for {name:?}: {problem}");
+                self.notify(id, LATER);
             }
         }
     }

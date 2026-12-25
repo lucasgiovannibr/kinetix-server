@@ -142,7 +142,7 @@ kinetix.events.timer = kinetix.keep(function(number)
 end)
 
 -- What happens to creatures. Each has one answer, given by the bridge.
-for _, event in ipairs({ "say", "cast", "weapon", "think", "born", "hurt", "dying", "death", "advance", "region", "echo", "period", "heard", "party", "parted", "buying", "sold", "packet", "store" }) do
+for _, event in ipairs({ "say", "cast", "weapon", "think", "born", "hurt", "dying", "death", "advance", "region", "echo", "period", "heard", "party", "parted", "buying", "sold", "packet", "store", "named" }) do
 	kinetix.events[event] = kinetix.keep(function(...)
 		local run = kinetix.hooks[event]
 		if run then
