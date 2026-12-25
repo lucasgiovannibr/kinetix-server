@@ -102,6 +102,16 @@ impl Sessions {
         }
     }
 
+    /// Tells something to all in a channel.
+    pub fn announce(&mut self, channel: Channel, text: &str) {
+        let number = self.quotes.next();
+        let sessions = self.by_player.values_mut();
+        for session in sessions.filter(|it| it.channels.contains(&channel)) {
+            let heard = Heard::Notice(channel.number());
+            session.write(|writer| protocol::talk(writer, number, "", 0, heard, text));
+        }
+    }
+
     /// Takes a channel away from one player, or from all who are in it.
     fn close_channel(&mut self, id: Option<CreatureId>, number: u16) {
         let sessions = self.by_player.iter_mut();
@@ -137,7 +147,7 @@ impl Sessions {
         let Some(position) = world.creature(id).map(Creature::position) else {
             return;
         };
-        self.tell_viewers(world, position, |session, world, viewer| {
+        self.tell_seers(world, id, position, |session, world, viewer| {
             view::write_again(session, world, viewer, id);
         });
     }
@@ -179,6 +189,20 @@ impl Sessions {
 
     /// Turns what happened in the world into messages for who can see it.
     pub fn tell(&mut self, world: &World, events: Vec<GameEvent>) {
+        // Tiles that someone hidden just left.
+        let haunted: HashSet<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                GameEvent::Moved { id, from, .. } if world.is_hidden(*id) => Some(*from),
+                GameEvent::Hidden { position, .. }
+                | GameEvent::Disappeared {
+                    position,
+                    hidden: true,
+                    ..
+                } => Some(*position),
+                _ => None,
+            })
+            .collect();
         // What is shown whole, as it is now, needs none of its changes.
         let whole_tiles: HashSet<_> = events
             .iter()
@@ -187,6 +211,12 @@ impl Sessions {
                     position, things, ..
                 } if *things > MAX_THINGS => Some(*position),
                 GameEvent::GroundReplaced { position } => Some(*position),
+                // Not everyone counts who is hidden among the things there.
+                GameEvent::GroundChanged { position, .. }
+                    if haunted.contains(position) || world.has_hidden_at(*position) =>
+                {
+                    Some(*position)
+                }
                 _ => None,
             })
             .collect();
@@ -374,20 +404,39 @@ impl Sessions {
                     self.message(id, Message::Failure, &reason.to_string())
                 }
                 GameEvent::Appeared { id, position } => {
-                    self.tell_viewers(world, position, |session, world, viewer| {
+                    self.tell_seers(world, id, position, |session, world, viewer| {
                         if viewer != id {
                             view::write_appearance(session, world, viewer, id);
                         }
                     });
                 }
                 GameEvent::Disappeared {
-                    position, index, ..
+                    position,
+                    index,
+                    hidden,
+                    ..
                 } => {
-                    self.tell_viewers(world, position, |session, _, _| {
-                        view::write_removal(session, position, index);
+                    self.tell_viewers(world, position, |session, world, viewer| {
+                        if !hidden || world.sees_hidden(viewer) {
+                            view::write_removal(session, position, index);
+                        }
                     });
                     self.show_what_was_hidden(world, position);
                 }
+                GameEvent::Hidden {
+                    id,
+                    position,
+                    index,
+                    hidden,
+                } => self.tell_viewers(world, position, |session, world, viewer| {
+                    if viewer == id || world.sees_hidden(viewer) {
+                        view::write_whole_tile(session, world, viewer, position);
+                    } else if hidden {
+                        view::write_removal(session, position, index);
+                    } else {
+                        view::write_appearance(session, world, viewer, id);
+                    }
+                }),
                 GameEvent::Moved {
                     id,
                     from,
@@ -403,7 +452,7 @@ impl Sessions {
                     let viewers: Vec<_> = self
                         .viewers(world, from)
                         .chain(self.viewers(world, to))
-                        .filter(|&viewer| viewer != id)
+                        .filter(|&viewer| viewer != id && !world.hides_from(id, viewer))
                         .collect();
                     let mut told = Vec::with_capacity(viewers.len());
                     for viewer in viewers {
@@ -418,7 +467,7 @@ impl Sessions {
                 }
                 GameEvent::Turned { id } => {
                     if let Some(position) = world.creature(id).map(Creature::position) {
-                        self.tell_viewers(world, position, |session, world, viewer| {
+                        self.tell_seers(world, id, position, |session, world, viewer| {
                             view::write_turn(session, world, viewer, id);
                         });
                     }
@@ -569,7 +618,7 @@ impl Sessions {
                     }
                     None => {
                         if let Some(position) = world.creature(id).map(Creature::position) {
-                            self.tell_viewers(world, position, |session, world, viewer| {
+                            self.tell_seers(world, id, position, |session, world, viewer| {
                                 podium::write_closeness(session, world, viewer, id);
                             });
                         }
@@ -817,7 +866,7 @@ impl Sessions {
             }
             GameEvent::IconsChanged { id } => {
                 if let Some(position) = world.creature(id).map(Creature::position) {
-                    self.tell_viewers(world, position, |session, world, viewer| {
+                    self.tell_seers(world, id, position, |session, world, viewer| {
                         status::write_icons(session, world, viewer, id);
                     });
                 }
@@ -834,7 +883,7 @@ impl Sessions {
             GameEvent::SkullChanged { id } => {
                 if let Some(creature) = world.creature(id) {
                     let number = creature.number();
-                    self.tell_viewers(world, creature.position(), |session, world, viewer| {
+                    self.tell_seers(world, id, creature.position(), |session, world, viewer| {
                         let skull = world.skull_seen(viewer, id) as u8;
                         session.write(|writer| protocol::creature_skull(writer, number, skull));
                     });
@@ -843,7 +892,7 @@ impl Sessions {
             }
             GameEvent::Renewed { id } => {
                 if let Some(position) = world.creature(id).map(Creature::position) {
-                    self.tell_viewers(world, position, |session, world, viewer| {
+                    self.tell_seers(world, id, position, |session, world, viewer| {
                         view::write_again(session, world, viewer, id);
                     });
                 }
@@ -896,7 +945,10 @@ impl Sessions {
         let Some(creature) = world.creature(id) else {
             return;
         };
-        let mut viewers: Vec<_> = self.viewers(world, creature.position()).collect();
+        let mut viewers: Vec<_> = self
+            .viewers(world, creature.position())
+            .filter(|&viewer| !world.hides_from(id, viewer))
+            .collect();
         for companion in world.companions(id) {
             if !viewers.contains(&companion) {
                 viewers.push(companion);
@@ -932,6 +984,9 @@ impl Sessions {
         only: Option<CreatureId>,
     ) {
         for listener in self.witnesses(world, [position; 2], only) {
+            if world.hides_from(speaker, listener) {
+                continue;
+            }
             self.talk(world, speaker, listener, heard, text);
         }
     }
@@ -956,8 +1011,8 @@ impl Sessions {
         write: impl Fn(&mut Writer, &Creature),
     ) {
         if let Some(creature) = world.creature(id) {
-            self.show(world, [creature.position(); 2], None, |writer| {
-                write(writer, creature);
+            self.tell_seers(world, id, creature.position(), |session, _, _| {
+                session.write(|writer| write(writer, creature));
             });
         }
     }
@@ -973,6 +1028,21 @@ impl Sessions {
     fn show_whole_tile(&mut self, world: &World, position: Position) {
         self.tell_viewers(world, position, |session, world, viewer| {
             view::write_whole_tile(session, world, viewer, position);
+        });
+    }
+
+    /// The same, of who sees a creature that may be hidden.
+    fn tell_seers(
+        &mut self,
+        world: &World,
+        id: CreatureId,
+        position: Position,
+        mut write: impl FnMut(&mut Session, &World, CreatureId),
+    ) {
+        self.tell_viewers(world, position, |session, world, viewer| {
+            if !world.hides_from(id, viewer) {
+                write(session, world, viewer);
+            }
         });
     }
 

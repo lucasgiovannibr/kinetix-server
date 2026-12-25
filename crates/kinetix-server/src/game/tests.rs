@@ -217,7 +217,7 @@ fn pass(character: &Character) -> Pass {
         account: character.account,
         name: character.name.clone(),
         premium_until: 0,
-        rank: 1,
+        rank: character.rank,
     }
 }
 
@@ -226,6 +226,7 @@ fn arrive(game: &mut Game, session: u64, character: &Character) -> Receiver<Vec<
     game.handle(Command::Enter {
         session: SessionId(session),
         pass: pass(character),
+        address: IpAddr::from([127, 0, 0, 1]),
         outbox,
     });
     game.flush();
@@ -596,6 +597,122 @@ async fn channels_are_for_who_opened_them() {
     drain(&mut first);
     say(&mut game, 1, ClientMessage::OpenPrivate("Nobody".into()));
     assert_eq!(first_byte(&mut first), Some(NOTICE));
+}
+
+#[tokio::test]
+async fn players_do_not_notice_who_of_the_staff_hides() {
+    const TILE: u8 = 0x69;
+    let (mut game, mut requests) = game();
+    let mut keeper = character(1, 1020);
+    keeper.rank = 4;
+    let mut inboxes = Vec::new();
+    for character in [keeper, character(2, 1022)] {
+        let both = (&mut game, &mut requests);
+        inboxes.push(enter(both, character.id.into(), character).await);
+    }
+    let [keeper, guest] = &mut inboxes[..] else {
+        unreachable!()
+    };
+    let hide = |game: &Game, hidden| {
+        let id = player(game, 1);
+        game.world.borrow_mut().hide(id, hidden);
+        game.scripts.settle(game.now());
+    };
+    drain(guest);
+    hide(&game, true);
+    game.flush();
+    assert_eq!(first_byte(guest), Some(REMOVED));
+    drain(keeper);
+
+    // It walks and speaks, and nobody knows.
+    say(&mut game, 1, ClientMessage::Walk(Direction::East));
+    assert_eq!(first_byte(keeper), Some(MOVED));
+    say(&mut game, 1, talk(Speech::Say, "boo"));
+    say(&mut game, 1, ClientMessage::Turn(Direction::North));
+    assert!(drain(guest).is_empty());
+    let here = Speech::Private("Tester 1".into());
+    say(&mut game, 2, talk(here, "are you there?"));
+    assert!(heard(guest, "is not online"));
+    assert!(!heard(keeper, "are you there?"));
+
+    // What falls where it stands is counted by each as each sees it.
+    let place = Position::new(1021, 1020, 7);
+    let mut world = game.world.borrow_mut();
+    let coin = world.create_item(COIN, 1).unwrap();
+    world.lay_down(place, coin).unwrap();
+    drop(world);
+    game.scripts.settle(game.now());
+    game.flush();
+    assert_eq!(first_byte(guest), Some(TILE));
+    assert_eq!(first_byte(keeper), Some(TILE));
+
+    hide(&game, false);
+    game.flush();
+    assert_eq!(first_byte(guest), Some(ADDED));
+}
+
+#[tokio::test]
+async fn tutors_keep_order_in_the_channel_of_help() {
+    let (mut game, mut requests) = game();
+    let mut tutor = character(1, 1005);
+    tutor.rank = 2;
+    let mut inboxes = Vec::new();
+    for character in [tutor, character(2, 1035)] {
+        let both = (&mut game, &mut requests);
+        let session = character.id.into();
+        inboxes.push(enter(both, session, character).await);
+        say(&mut game, session, ClientMessage::OpenChannel(7));
+    }
+    let [tutor, guest] = &mut inboxes[..] else {
+        unreachable!()
+    };
+    let help = Speech::Channel(7);
+    say(&mut game, 2, talk(help.clone(), "!mute Tester 1"));
+    assert!(heard(tutor, "!mute Tester 1"), "only words for a player");
+    say(&mut game, 1, talk(help.clone(), "!mute tester 2"));
+    let news = "Tester 2 has been muted by Tester 1";
+    assert!(heard(tutor, news) && heard(guest, news));
+    say(&mut game, 2, talk(help.clone(), "why?"));
+    assert!(!heard(tutor, "why?") && heard(guest, "You are muted from the Help channel"));
+    say(&mut game, 1, talk(help.clone(), "!unmute Tester 2"));
+    say(&mut game, 2, talk(help, "thank you"));
+    assert!(heard(tutor, "thank you"));
+}
+
+#[tokio::test]
+async fn silence_and_closing_reach_the_clients() {
+    let (mut game, mut requests) = game();
+    let mut keeper = character(1, 1020);
+    keeper.rank = 4;
+    let mut keeper = enter((&mut game, &mut requests), 1, keeper).await;
+    let mut guest = enter((&mut game, &mut requests), 2, character(2, 1022)).await;
+    let id = player(&game, 2);
+    let mut world = game.world.borrow_mut();
+    assert!(world.silence(id, kinetix_game::Silence::Everywhere, 60));
+    drop(world);
+    say(&mut game, 2, talk(Speech::Say, "listen"));
+    assert!(!heard(&mut keeper, "listen") && heard(&mut guest, "You are muted for"));
+    // It may still ask the staff why.
+    let private = Speech::Private("Tester 1".into());
+    say(&mut game, 2, talk(private, "why me?"));
+    assert!(heard(&mut keeper, "why me?"));
+
+    let mut world = game.world.borrow_mut();
+    world.set_gate(kinetix_game::Gate::Closed);
+    drop(world);
+    assert!(game.meet_demands());
+    game.flush();
+    drain(&mut guest);
+    assert!(guest.is_closed() && !keeper.is_closed());
+    // The silence goes with the character.
+    let saved = saves(&mut requests).concat();
+    let saved = saved.iter().find(|save| save.character == 2).unwrap();
+    assert!(!saved.data.is_empty());
+    let mut late = arrive(&mut game, 3, &character(3, 1025));
+    assert_eq!(first_byte(&mut late), Some(REFUSED));
+
+    game.world.borrow_mut().demand(Demand::Shutdown);
+    assert!(!game.meet_demands());
 }
 
 fn in_guild(id: u32, x: u16, level: u8) -> Character {

@@ -700,7 +700,10 @@ impl World {
                     .and_then(Creature::monster)
                     .is_some_and(|other| other.kind.pushable)
         };
-        !self.leads_away(tile) && self.creatures_at(tile).all(pushes)
+        !self.leads_away(tile)
+            && self
+                .creatures_at(tile)
+                .all(|id| pushes(id) || self.is_hidden(id))
     }
 
     /// Whether a monster goes through a tile that others avoid.

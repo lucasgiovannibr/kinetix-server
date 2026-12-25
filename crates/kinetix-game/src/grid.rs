@@ -19,11 +19,11 @@ pub struct Grid {
 }
 
 impl Grid {
-    pub fn insert(&mut self, position: Position, id: CreatureId) {
-        self.cells
-            .entry(cell(position))
-            .or_default()
-            .push((position, id));
+    /// Puts a creature on a tile after all others, or right before one.
+    pub fn insert(&mut self, position: Position, id: CreatureId, before: Option<CreatureId>) {
+        let cell = self.cells.entry(cell(position)).or_default();
+        let index = before.and_then(|it| cell.iter().position(|&(_, other)| other == it));
+        cell.insert(index.unwrap_or(cell.len()), (position, id));
     }
 
     pub fn remove(&mut self, position: Position, id: CreatureId) {

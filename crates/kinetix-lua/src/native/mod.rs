@@ -23,6 +23,7 @@ mod places;
 mod powers;
 mod proficiency;
 mod regions;
+mod staff;
 mod values;
 mod wardrobe;
 mod wheel;
@@ -133,6 +134,7 @@ pub fn table(lua: &Lua) -> mlua::Result<Table> {
     items::add(&natives)?;
     places::add(&natives)?;
     values::add(&natives)?;
+    staff::add(&natives)?;
     files::add(&natives)?;
     add_objects(&natives)?;
     add_events(&natives)?;

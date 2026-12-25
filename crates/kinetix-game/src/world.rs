@@ -129,6 +129,9 @@ pub struct World {
     pub(crate) orders: Vec<(CreatureId, crate::Order)>,
     /// Names a script wants to know about, and for which player.
     pub(crate) sought: Vec<(CreatureId, String)>,
+    pub(crate) gate: crate::Gate,
+    /// What only the server can do for the staff.
+    pub(crate) demands: Vec<crate::Demand>,
     /// How many times each product of the store was bought.
     pub(crate) sales: FxHashMap<Box<str>, u32>,
     /// Those that serve each master.
@@ -232,7 +235,7 @@ impl World {
         if heeds.has(Heeds::BORN) {
             self.triggers.push_back(Trigger::Born { id });
         }
-        self.grid.insert(position, id);
+        self.settle_on_tile(id);
         self.cross_regions(id, None, position);
         id
     }
@@ -319,6 +322,7 @@ impl World {
             id,
             position: creature.position,
             index,
+            hidden: creature.is_hidden(),
         });
         Some(creature)
     }
@@ -355,6 +359,24 @@ impl World {
         Some(below + self.grid.at(position).position(|other| other == id)?)
     }
 
+    /// Puts a creature on its tile after all others, but before those who are
+    /// hidden: who does not see them counts the same as who does.
+    pub(crate) fn settle_on_tile(&mut self, id: CreatureId) {
+        let Some(creature) = self.creatures.get(id) else {
+            return;
+        };
+        let position = creature.position;
+        let before = match creature.is_hidden() {
+            true => None,
+            false => {
+                let mut there = self.grid.at(position);
+                there.find(|&other| other != id && self.is_hidden(other))
+            }
+        };
+        self.grid.remove(position, id);
+        self.grid.insert(position, id, before);
+    }
+
     pub fn turn(&mut self, id: CreatureId, direction: Direction) {
         let facing = direction.facing();
         if let Some(creature) = self.creatures.get_mut(id)
@@ -376,7 +398,7 @@ impl World {
         };
         let from = std::mem::replace(&mut creature.position, to);
         self.grid.remove(from, id);
-        self.grid.insert(to, id);
+        self.settle_on_tile(id);
         self.events.push(GameEvent::Moved {
             id,
             from,

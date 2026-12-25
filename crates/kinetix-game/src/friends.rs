@@ -221,9 +221,11 @@ impl World {
                 list.any(|friend| friend.character == character)
             })
         };
+        // Only the staff knows of those of them who are hidden.
         let friends: Vec<_> = self
             .players()
             .filter(|&(id, creature)| id != of && has_it(creature))
+            .filter(|&(id, _)| !self.is_hidden(of) || !is_here || !self.hides_from(of, id))
             .map(|(id, _)| id)
             .collect();
         for id in friends {

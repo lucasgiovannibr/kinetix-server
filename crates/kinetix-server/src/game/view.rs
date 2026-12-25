@@ -478,7 +478,8 @@ fn write_tile(
     let mut own_shown = false;
     for id in world.creatures_at(position) {
         let is_own = id == viewer;
-        let Some(creature) = world.creature(id).filter(|_| is_own || room > 0) else {
+        let shows = (is_own || room > 0) && !world.hides_from(id, viewer);
+        let Some(creature) = world.creature(id).filter(|_| shows) else {
             continue;
         };
         let shown = creature_view(world, creature, id, viewer);

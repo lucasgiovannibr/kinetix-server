@@ -448,7 +448,7 @@ impl World {
         if self.is_safe_zone(position) || self.tile_flags(position) & zone::NO_LOGOUT != 0 {
             return;
         }
-        let occupied = self.creatures_at(position).next().is_some();
+        let occupied = !self.is_free(position);
         if kind.blocks && occupied {
             return;
         }

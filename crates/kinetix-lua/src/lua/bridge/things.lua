@@ -57,11 +57,6 @@ function Creature:isRemoved()
 	return native.creature(self, "name") == nil
 end
 
--- There is no way to be a ghost yet, so no one is.
-function Creature:isInGhostMode()
-	return false
-end
-
 function Creature:getPosition()
 	return position_of(native.creature_position, self)
 end

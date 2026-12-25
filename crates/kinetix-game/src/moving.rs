@@ -434,8 +434,7 @@ impl World {
             return Err(Refusal::NotPossible);
         }
         // ASSUMED(15.40): nothing covers an echo.
-        if self.has_echo(position) || (kind.blocks && self.creatures_at(position).next().is_some())
-        {
+        if self.has_echo(position) || (kind.blocks && !self.is_free(position)) {
             return Err(Refusal::NoRoom);
         }
         let mut count = 0;

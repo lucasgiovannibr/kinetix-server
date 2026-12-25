@@ -137,6 +137,12 @@ impl Creature {
         &self.conditions
     }
 
+    /// Whether only the staff sees it.
+    #[must_use]
+    pub fn is_hidden(&self) -> bool {
+        self.player().is_some_and(|player| player.hidden)
+    }
+
     #[must_use]
     pub fn is_invisible(&self) -> bool {
         self.conditions

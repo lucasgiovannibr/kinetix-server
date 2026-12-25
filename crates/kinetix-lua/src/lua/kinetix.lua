@@ -330,6 +330,17 @@ function Player:worn(slot)
 	return native.worn(self, slot)
 end
 
+-- Keeps the player from speaking for some seconds; zero ends it. False for
+-- those of the staff, who cannot be silenced.
+function Player:silence(seconds)
+	return native.silence(self, "everywhere", whole(seconds, "seconds", 0, 2 ^ 31))
+end
+
+-- Seconds left until it may speak again.
+function Player:silent_for()
+	return native.silent_for(self, "everywhere")
+end
+
 -- What scripts keep about the player. It is saved together with the items.
 function Player:data(name)
 	return native.data(self, name)

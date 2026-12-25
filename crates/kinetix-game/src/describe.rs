@@ -98,7 +98,7 @@ impl World {
         if let (CREATURE, Spot::Tile(position)) = (type_id, spot) {
             let below = self.items_below(position);
             let index = usize::from(stack).saturating_sub(below);
-            let there: Vec<_> = self.creatures_at(position).collect();
+            let there: Vec<_> = self.seen_at(position, id).collect();
             let creature = there.get(index).or_else(|| there.first()).copied();
             return match creature {
                 Some(other) => self.look_at_creature(id, other),

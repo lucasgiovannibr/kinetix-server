@@ -176,6 +176,7 @@ impl World {
             target.filter(|&target| self.has_room(target))
         } else {
             self.step_target(from, direction)
+                .or_else(|| self.hidden_target(id, from.step(direction)))
         };
         let target = target.filter(|&target| match self.check_zone(id, target) {
             Ok(()) => true,
@@ -398,8 +399,15 @@ impl World {
         })
     }
 
-    fn is_free(&self, position: Position) -> bool {
-        self.creatures_at(position).next().is_none()
+    /// Whether nobody is there. Who is hidden is in nobody's way.
+    pub(crate) fn is_free(&self, position: Position) -> bool {
+        self.creatures_at(position).all(|id| self.is_hidden(id))
+    }
+
+    /// Who is hidden goes through others, but not through walls.
+    fn hidden_target(&self, id: CreatureId, to: Option<Position>) -> Option<Position> {
+        let traits = to.map(|to| self.traits(to))?;
+        to.filter(|_| self.is_hidden(id) && traits.has_ground() && !traits.blocks())
     }
 
     fn has_room(&self, position: Position) -> bool {

@@ -3,7 +3,7 @@
 
 //! Who hears what.
 
-use kinetix_game::{Channel, Creature, CreatureId};
+use kinetix_game::{Channel, Creature, CreatureId, Silence};
 use kinetix_protocol::{self as protocol, Heard, Message, Speech};
 
 use super::{Game, view};
@@ -14,6 +14,10 @@ const LONGEST: usize = 255;
 /// ASSUMED(15.40): all distances and refusals here come from Canary.
 const VOICE: (u16, u16) = (8, 6);
 const YELL: (u16, u16) = (18, 14);
+/// The first rank that answers for the channel of help.
+const TUTOR: u8 = 2;
+/// Seconds that a tutor silences someone there.
+const SILENT_IN_HELP: u32 = 3 * 60;
 
 impl Game {
     pub(super) fn talk(&mut self, id: CreatureId, speech: Speech, text: &str) {
@@ -42,6 +46,12 @@ impl Game {
             return Ok(());
         };
         let (from, level, premium) = (speaker.position(), player.level, player.premium_until != 0);
+        let rank = player.rank;
+        let to_staff = matches!(&speech, Speech::Private(name) if world.has_staff_named(name));
+        let silent = world.silent_for(id, Silence::Everywhere);
+        if silent > 0 && !to_staff {
+            return Err(format!("You are muted for {silent} seconds."));
+        }
         let Some(voice) = world.voice_mut(id) else {
             return Ok(());
         };
@@ -84,7 +94,7 @@ impl Game {
                 }
             }
             Speech::Private(name) => {
-                let receiver = self.online(&name)?;
+                let receiver = self.online(id, &name)?;
                 self.tell(id, receiver, Heard::Private, text);
                 let name = self.name_of(receiver);
                 self.notify(id, &format!("Message sent to {name}."));
@@ -102,7 +112,21 @@ impl Game {
                 let Some(channel) = channel else {
                     return Ok(());
                 };
-                if level == 1 {
+                if channel == Channel::Help && rank >= TUTOR {
+                    if let Some(name) = text.strip_prefix("!mute ") {
+                        return self.silence_in_help(id, name, true);
+                    }
+                    if let Some(name) = text.strip_prefix("!unmute ") {
+                        return self.silence_in_help(id, name, false);
+                    }
+                }
+                if channel == Channel::Help && self.world.borrow().silent_for(id, Silence::Help) > 0
+                {
+                    return Err(
+                        "You are muted from the Help channel for using it inappropriately.".into(),
+                    );
+                }
+                if level == 1 && rank < TUTOR {
                     return Err(
                         "You may not speak into channels as long as you are on level 1.".into(),
                     );
@@ -127,7 +151,11 @@ impl Game {
                     .map(|(&id, _)| id)
                     .filter(|&member| self.world.borrow().share_channel(id, member, channel))
                     .collect();
-                let answers = channel == Channel::Guild && self.world.borrow().is_officer(id);
+                let answers = match channel {
+                    Channel::Guild => self.world.borrow().is_officer(id),
+                    Channel::Help => rank >= TUTOR,
+                    _ => false,
+                };
                 let heard = if answers {
                     Heard::Officer(number)
                 } else {
@@ -138,6 +166,39 @@ impl Game {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// A tutor silences someone in the channel of help, or ends that.
+    /// ASSUMED(15.40): the words and the time of Canary.
+    fn silence_in_help(&mut self, id: CreatureId, name: &str, silent: bool) -> Result<(), String> {
+        let other = self.online(id, name)?;
+        let mut world = self.world.borrow_mut();
+        let rank = |id| {
+            let player = world.creature(id).and_then(Creature::player);
+            player.map_or(0, |player| player.rank)
+        };
+        let word = if silent { "mute" } else { "unmute" };
+        if rank(id) <= rank(other) {
+            return Err(format!("You are not authorized to {word} that player."));
+        }
+        match (silent, world.silent_for(other, Silence::Help) > 0) {
+            (true, true) => return Err("That player is already muted.".into()),
+            (false, false) => return Err("That player is not muted.".into()),
+            _ => {}
+        }
+        let seconds = if silent { SILENT_IN_HELP } else { 0 };
+        world.silence(other, Silence::Help, seconds);
+        drop(world);
+        let other = self.name_of(other);
+        let news = match silent {
+            true => format!(
+                "{other} has been muted by {} for using Help Channel inappropriately.",
+                self.name_of(id)
+            ),
+            false => format!("{other} has been unmuted."),
+        };
+        self.clients.get().announce(Channel::Help, &news);
         Ok(())
     }
 
@@ -160,7 +221,7 @@ impl Game {
         };
         world
             .creatures_around(from, width.max(height), floors)
-            .filter(|id| clients.by_player.contains_key(id))
+            .filter(|&id| clients.by_player.contains_key(&id) && !world.hides_from(speaker, id))
             .filter(|&id| {
                 world.creature(id).is_some_and(|listener| {
                     let place = listener.position();
@@ -231,7 +292,7 @@ impl Game {
     }
 
     pub(super) fn open_private(&mut self, id: CreatureId, name: &str) {
-        match self.online(name) {
+        match self.online(id, name) {
             Ok(other) if other == id => {
                 self.notify(
                     id,
@@ -248,7 +309,8 @@ impl Game {
         }
     }
 
-    fn online(&self, name: &str) -> Result<CreatureId, String> {
+    /// Someone in the world, as far as `asker` may know.
+    fn online(&self, asker: CreatureId, name: &str) -> Result<CreatureId, String> {
         let world = self.world.borrow();
         self.players
             .values()
@@ -257,6 +319,7 @@ impl Game {
                 world
                     .creature(id)
                     .is_some_and(|player| player.name.eq_ignore_ascii_case(name.trim()))
+                    && !world.hides_from(id, asker)
             })
             .ok_or_else(|| "A player with this name is not online.".into())
     }

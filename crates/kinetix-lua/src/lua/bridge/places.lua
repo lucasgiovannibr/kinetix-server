@@ -455,10 +455,6 @@ function Game.getClientVersion()
 	return { min = 1540, max = 1540, string = "15.40" }
 end
 
-function Game.getGameState()
-	return classes.loading and GAME_STATE_INIT or GAME_STATE_NORMAL
-end
-
 local ladders
 function Game.getLadderIds()
 	if not ladders then

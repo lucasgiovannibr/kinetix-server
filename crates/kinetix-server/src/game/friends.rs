@@ -104,14 +104,15 @@ pub fn write_groups(session: &mut Session, world: &World, id: CreatureId) {
     session.write(|writer| protocol::friend_groups(writer, &groups, free));
 }
 
-fn write_one(session: &mut Session, world: &World, friend: &Friend) {
+fn write_one(session: &mut Session, world: &World, viewer: CreatureId, friend: &Friend) {
+    let there = world.player_of(friend.character);
     let view = FriendView {
         character: friend.character,
         name: &friend.name,
         description: &friend.description,
         icon: friend.icon,
         notify: friend.notify,
-        is_here: world.player_of(friend.character).is_some(),
+        is_here: there.is_some_and(|there| !world.hides_from(there, viewer)),
     };
     session.write(|writer| protocol::friend(writer, view, friend.group_numbers()));
 }
@@ -119,7 +120,7 @@ fn write_one(session: &mut Session, world: &World, friend: &Friend) {
 pub fn write_friend(session: &mut Session, world: &World, id: CreatureId, character: u32) {
     let friends = world.friends(id).map_or(&[][..], |it| &it.list);
     if let Some(friend) = friends.iter().find(|it| it.character == character) {
-        write_one(session, world, friend);
+        write_one(session, world, id, friend);
     }
 }
 
@@ -127,7 +128,7 @@ pub fn write_friend(session: &mut Session, world: &World, id: CreatureId, charac
 pub fn write_friends(session: &mut Session, world: &World, id: CreatureId) {
     write_groups(session, world, id);
     for friend in world.friends(id).map_or(&[][..], |it| &it.list) {
-        write_one(session, world, friend);
+        write_one(session, world, id, friend);
     }
 }
 

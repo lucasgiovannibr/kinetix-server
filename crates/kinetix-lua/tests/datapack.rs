@@ -154,3 +154,24 @@ fn game_index(world: &World, at: Position, type_id: u16) -> u8 {
         .position(|marks| marks.type_id == type_id);
     u8::try_from(index.unwrap()).unwrap()
 }
+
+/// Not a test: lists what the scripts of Canary still ask for.
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn what_scripts_wait_for() {
+    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
+    let read = |path: &str| fs::read(canary.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
+    types.apply_xml(&read("data/items/items.xml")).unwrap();
+    let world = World::new(BaseMap::default(), types);
+    let game = Game::new(world, Position::new(32_369, 32_241, 7));
+    let folders = Folders {
+        kinetix: own_scripts(),
+        canary: Some(canary),
+    };
+    let report = game.engine.load(&folders).unwrap();
+    for reason in report.broken.iter().chain(&report.waiting) {
+        println!("{reason}");
+    }
+    println!("{:?}\n{:?}", report.missing, report.unheard);
+}

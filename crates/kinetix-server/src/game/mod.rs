@@ -36,6 +36,7 @@ mod wheel;
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet, VecDeque},
+    net::IpAddr,
     rc::Rc,
     thread::{self, JoinHandle},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -46,7 +47,8 @@ use kinetix_core::{MarketChanges, Spot};
 use kinetix_data::spawns::Spawn;
 use kinetix_db::{Character, Delivery, LoadError, Pass, Save, Storage};
 use kinetix_game::{
-    CreatureId, Deal, Dress, MoveOrder, Posted, Refusal, Stow, Tactics, UseOn, UseOrder, World,
+    Creature, CreatureId, Deal, Demand, Dress, MoveOrder, Posted, Refusal, Stow, Tactics, UseOn,
+    UseOrder, World,
 };
 use kinetix_lua::{Engine, Folders, Report, ScriptError, SharedWorld};
 use kinetix_protocol::{
@@ -74,6 +76,7 @@ pub enum Command {
     Enter {
         session: SessionId,
         pass: Pass,
+        address: IpAddr,
         /// Where the messages for the client go. Dropping it disconnects.
         outbox: mpsc::Sender<Vec<u8>>,
     },
@@ -136,6 +139,7 @@ pub async fn start(
 struct Arrival {
     session: SessionId,
     character: u32,
+    address: IpAddr,
     outbox: mpsc::Sender<Vec<u8>>,
 }
 
@@ -348,8 +352,12 @@ impl Game {
             self.start_orders();
             self.collect_names();
             self.let_go();
+            let goes_on = self.meet_demands();
             self.save_due(now);
             self.flush();
+            if !goes_on {
+                break;
+            }
         }
         self.scripts.shutdown(self.now());
         self.finish_mail().await;
@@ -367,6 +375,39 @@ impl Game {
         while self.reports.join_next().await.is_some() {}
         while self.desks.errands.join_next().await.is_some() {}
         info!("the world is closed");
+    }
+
+    /// Does what the staff asked of the server. False if it is to end.
+    fn meet_demands(&mut self) -> bool {
+        let demands = self.world.borrow_mut().take_demands();
+        let mut goes_on = true;
+        for demand in demands {
+            match demand {
+                Demand::Save => {
+                    info!("saving everything, as the staff asked");
+                    self.saves.iter_mut().for_each(|(when, _)| *when = 0);
+                    self.world_saved_at = 0;
+                }
+                Demand::Close => {
+                    info!("the world is only for the staff now");
+                    for id in self.everyone() {
+                        let world = self.world.borrow();
+                        let player = world.creature(id).and_then(Creature::player);
+                        let stays =
+                            player.is_none_or(|player| world.why_shut(player.rank).is_none());
+                        drop(world);
+                        if !stays && let Some(session) = self.remove(id) {
+                            session.end();
+                        }
+                    }
+                }
+                Demand::Shutdown => {
+                    info!("ending, as the staff asked");
+                    goes_on = false;
+                }
+            }
+        }
+        goes_on
     }
 
     /// Apart from the loop above, which must not hold the world while scripts run.
@@ -437,8 +478,9 @@ impl Game {
             Command::Enter {
                 session,
                 pass,
+                address,
                 outbox,
-            } => self.arrive(session, pass, outbox),
+            } => self.arrive(session, pass, address, outbox),
             Command::Input { session, message } => {
                 if let Some(&id) = self.players.get(&session) {
                     self.input(id, message);
@@ -794,7 +836,9 @@ impl Game {
             ClientMessage::OpenOwnChannel => self.world.borrow_mut().open_own_channel(id),
             ClientMessage::InviteToChannel { name, comes } => {
                 let mut world = self.world.borrow_mut();
-                let found = world.player_named(name.trim());
+                let found = world
+                    .player_named(name.trim())
+                    .filter(|&other| !world.hides_from(other, id));
                 match found {
                     Some(other) if comes => world.invite_to_channel(id, other),
                     Some(other) => world.exclude_from_channel(id, other),
@@ -1003,7 +1047,16 @@ impl Game {
 
     /// Receives a client: the character is either in the world, and changes
     /// hands, or has to be read first.
-    fn arrive(&mut self, session: SessionId, pass: Pass, outbox: mpsc::Sender<Vec<u8>>) {
+    fn arrive(
+        &mut self,
+        session: SessionId,
+        pass: Pass,
+        address: IpAddr,
+        outbox: mpsc::Sender<Vec<u8>>,
+    ) {
+        if let Some(reason) = self.world.borrow().why_shut(pass.rank) {
+            return refuse(&outbox, reason);
+        }
         let one_only = "You may only login with one character\nof your account at the same time.";
         let online = self.everyone().into_iter().find_map(|id| {
             let world = self.world.borrow();
@@ -1021,12 +1074,13 @@ impl Game {
                 old.end();
             }
             self.stranded.remove(&id);
-            return self.show_world(id, session, outbox);
+            return self.show_world(id, session, address, outbox);
         }
         let account = pass.account;
         let arrival = Arrival {
             session,
             character: pass.character,
+            address,
             outbox,
         };
         match self.arrivals.get_mut(&account) {
@@ -1081,6 +1135,11 @@ impl Game {
         let items = std::mem::take(&mut character.items);
         let temple = self.world.borrow().temple(character.progress.town);
         let creature = creature_from(&character, unix_time());
+        // The world may have closed while the character was read.
+        let rank = creature.player().map_or(0, |player| player.rank);
+        if let Some(reason) = self.world.borrow().why_shut(rank) {
+            return refuse(&arrival.outbox, reason);
+        }
         let returned = character.homecoming;
         let welcome = returned.and_then(|_| {
             let world = self.world.borrow();
@@ -1114,7 +1173,7 @@ impl Game {
         self.world.borrow_mut().leave_foreign_house(id);
         self.world.borrow_mut().fill_preys(id);
         self.saves.push_back((self.now() + SAVE_EVERY, id));
-        self.show_world(id, arrival.session, arrival.outbox);
+        self.show_world(id, arrival.session, arrival.address, arrival.outbox);
         // Now that the player sees it, scripts may answer to the arrival.
         self.scripts.settle(self.now());
         if !self.scripts.login(id, self.now())
@@ -1129,9 +1188,18 @@ impl Game {
     }
 
     /// Gives a client control of a player.
-    fn show_world(&mut self, id: CreatureId, session: SessionId, outbox: mpsc::Sender<Vec<u8>>) {
+    fn show_world(
+        &mut self,
+        id: CreatureId,
+        session: SessionId,
+        address: IpAddr,
+        outbox: mpsc::Sender<Vec<u8>>,
+    ) {
         self.players.insert(session, id);
         let mut world = self.world.borrow_mut();
+        if let Some(player) = world.creature_mut(id).and_then(Creature::player_mut) {
+            player.address = Some(address);
+        }
         world.close_all(id);
         world.note_activity(id);
         // Whoever is already here learns about the newcomer before the

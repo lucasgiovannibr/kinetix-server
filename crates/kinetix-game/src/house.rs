@@ -819,7 +819,7 @@ impl World {
             if kind.role == Role::Bed && self.bed_halves(house) >= usize::from(most_beds) * 2 {
                 return Err(Refusal::TooManyBeds);
             }
-            if kind.blocks && self.creatures_at(position).next().is_some() {
+            if kind.blocks && !self.is_free(position) {
                 return Err(Refusal::NoRoom);
             }
             let amount = attribute(AMOUNT).and_then(|amount| u16::try_from(amount).ok());

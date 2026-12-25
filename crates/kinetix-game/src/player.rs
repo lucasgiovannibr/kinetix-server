@@ -31,6 +31,10 @@ pub struct Player {
     pub account: u32,
     /// Rank of the account: 1 is any player, 6 has every command.
     pub rank: u8,
+    /// Whether only the staff sees it.
+    pub(crate) hidden: bool,
+    /// Where its client is, which only the staff may ask.
+    pub address: Option<std::net::IpAddr>,
     pub vocation: u8,
     pub level: u32,
     pub experience: u64,

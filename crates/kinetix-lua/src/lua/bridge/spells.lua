@@ -244,7 +244,7 @@ local function aim(spell, player, param)
 		local target
 		if param and facts.hasPlayerNameParam then
 			target = Player(param)
-			if not target then
+			if not target or native.hides_from(target, player) then
 				fizzle(player, "A player with this name is not online.")
 				return
 			end

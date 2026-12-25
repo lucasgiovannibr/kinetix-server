@@ -16,7 +16,7 @@ use kinetix_data::{
     map::BaseMap,
     otbm::{RawDetails, RawItem, RawTile},
 };
-use kinetix_game::{GameEvent, UseOn, World};
+use kinetix_game::{Creature, GameEvent, Silence, UseOn, World};
 use kinetix_lua::Folders;
 
 const GRASS: u16 = 100;
@@ -918,4 +918,47 @@ fn a_changed_wound_may_heal() {
         let world = game.world.borrow();
         assert_eq!(world.creature(game.player).unwrap().health(), health);
     }
+}
+
+#[test]
+fn the_staff_hides_silences_and_closes_the_world() {
+    let game = game();
+    let id = game.player;
+    let mut folders = canary(
+        "staff",
+        r#"
+        local command = TalkAction("!staff")
+        function command.onSay(player)
+            assert(player:setGhostMode(true) and player:isInGhostMode())
+            player:setGhostMode(false)
+            assert(not player:isInGhostMode())
+            assert(player:getIp() == 0 and Game.convertIpToString(0) == "none")
+            assert(Game.getGameState() == GAME_STATE_NORMAL)
+            Game.setGameState(GAME_STATE_CLOSED)
+            assert(Game.getGameState() == GAME_STATE_CLOSED)
+            Game.setGameState(GAME_STATE_NORMAL)
+            saveServer()
+            assert(cleanMap() == 0)
+            player:sendTextMessage(MESSAGE_LOOK, "all done")
+            return true
+        end
+        command:groupType("gamemaster")
+        command:register()
+        "#,
+    );
+    folders.kinetix = common::own_scripts();
+    game.load(&folders);
+    let set_rank = |rank| {
+        let mut world = game.world.borrow_mut();
+        let player = world.creature_mut(id).and_then(Creature::player_mut);
+        player.unwrap().rank = rank;
+    };
+    let silent = || game.world.borrow().silent_for(id, Silence::Everywhere);
+    assert!(!game.engine.say(id, "/mute Tester, 5", game.now));
+    set_rank(4);
+    assert!(game.engine.say(id, "/mute Tester, 5", game.now));
+    assert_eq!(game.told(), ["You cannot mute someone of the staff."]);
+    assert_eq!(silent(), 0);
+    let _ = game.engine.say(id, "!staff", game.now);
+    assert_eq!(game.told(), ["all done"]);
 }

@@ -89,6 +89,16 @@ pub enum GameEvent {
         id: CreatureId,
         position: Position,
         index: usize,
+        /// Whether only the staff saw it.
+        hidden: bool,
+    },
+    /// Someone of the staff hid from the players, or shows itself again.
+    /// `index` is where it was in its tile.
+    Hidden {
+        id: CreatureId,
+        position: Position,
+        index: usize,
+        hidden: bool,
     },
     Moved {
         id: CreatureId,
