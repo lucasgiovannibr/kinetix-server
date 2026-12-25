@@ -470,6 +470,43 @@ fn walks_to_what_is_far_before_taking_it() {
 }
 
 #[test]
+fn goes_around_who_steps_in_the_way() {
+    let far = at(6, 6);
+    // With one way left, and with none.
+    for closed in [false, true] {
+        let mut world = world([(far, pile(HELMET, 1))]);
+        let id = player(&mut world, at(0, 0));
+        go(&mut world, id, Spot::Tile(far), HELMET, Spot::Body(0), 1);
+        let here = world.creature(id).unwrap().position();
+        assert_ne!(here, at(0, 0), "it went at once");
+        let near = (0..9).map(|n| Position::new(here.x + n % 3 - 1, here.y + n / 3 - 1, 7));
+        let left = Position::new(here.x + 1, here.y + 1, here.z);
+        for place in near {
+            if place != here && (closed || place != left) {
+                world.add_creature(Creature::new("Rat", place, 100));
+            }
+        }
+        world.take_events();
+        let end = world.now() + 60_000;
+        while let Some(when) = world.next_due_at().filter(|&when| when < end) {
+            while world.take_due(when) {}
+        }
+        let taken = worn(&world, id, 1) == Some((HELMET, 1));
+        assert_eq!(taken, !closed);
+        let no_way = |event: &GameEvent| {
+            matches!(
+                event,
+                GameEvent::Refused {
+                    reason: Refusal::NoWay,
+                    ..
+                }
+            )
+        };
+        assert_eq!(world.take_events().iter().any(no_way), closed);
+    }
+}
+
+#[test]
 fn what_the_world_does_not_know_is_saved_as_it_was() {
     let mut world = world([]);
     let id = player(&mut world, HERE);

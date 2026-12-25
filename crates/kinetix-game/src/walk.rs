@@ -33,7 +33,12 @@ pub(crate) struct Walk {
     scheduled: bool,
     /// What to do once the path ends.
     intent: Option<Intent>,
+    /// Ways it had to look for since its last step.
+    detours: u8,
 }
+
+/// Other ways looked for at once when someone stands in the way.
+const MOST_DETOURS: u8 = 2;
 
 impl Walk {
     /// Whether the last step is still going on.
@@ -150,6 +155,25 @@ impl World {
         self.teleport(id, to)
     }
 
+    /// Someone stepped in the way of who goes to do something: does it from
+    /// here or along another way. False if there was nothing to do.
+    fn go_around(&mut self, id: CreatureId, now: u64) -> bool {
+        let Some(creature) = self.creature_mut(id) else {
+            return false;
+        };
+        let walk = &mut creature.walk;
+        if walk.detours >= MOST_DETOURS {
+            return false;
+        }
+        let Some(intent) = walk.intent.take() else {
+            return false;
+        };
+        walk.detours += 1;
+        walk.path.clear();
+        self.act(id, intent, now, true);
+        true
+    }
+
     fn step(&mut self, id: CreatureId, direction: Direction, now: u64) {
         let direction = self.stagger(id, direction);
         let Some(creature) = self.creature_mut(id) else {
@@ -178,9 +202,11 @@ impl World {
             self.step_target(id, from, direction)
                 .or_else(|| self.hidden_target(id, from.step(direction)))
         };
+        let mut barred = rooted;
         let target = target.filter(|&target| match self.check_zone(id, target) {
             Ok(()) => true,
             Err(reason) => {
+                barred = true;
                 self.refuse(id, reason);
                 false
             }
@@ -188,6 +214,9 @@ impl World {
         let Some(target) = target else {
             if let Some(to) = from.step(direction).filter(|_| !rooted) {
                 self.blame_blockers(id, to);
+            }
+            if !barred && self.go_around(id, now) {
+                return;
             }
             let mut turned = false;
             if let Some(creature) = self.creature_mut(id) {
@@ -232,6 +261,7 @@ impl World {
         let cost = cost * self.reluctance(id);
         if let Some(creature) = self.creature_mut(id) {
             creature.walk.ready_at = now + step_duration(speed, ground) * cost;
+            creature.walk.detours = 0;
             if target != to {
                 // The rest of the path was drawn for the place left behind.
                 creature.walk.path.clear();
