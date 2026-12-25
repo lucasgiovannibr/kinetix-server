@@ -388,10 +388,12 @@ impl World {
         }
     }
 
-    /// A player stepped on a tile.
+    /// A player stepped on a tile. Staff that hides does not wake anything.
     pub(crate) fn tread(&mut self, id: CreatureId, at: Position) {
         if self.echoes.waiting.contains_key(&at)
-            && self.creature(id).is_some_and(|it| it.player().is_some())
+            && self
+                .creature(id)
+                .is_some_and(|it| it.player().is_some() && !it.is_hidden())
         {
             self.wake_echo(id, at);
         }

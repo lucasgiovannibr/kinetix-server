@@ -167,6 +167,19 @@ fn a_player_wakes_a_raid_that_goes_away() {
 }
 
 #[test]
+fn hidden_staff_wakes_nothing() {
+    let mut world = world();
+    let hero = player(&mut world, at(29, 30));
+    world.creature_mut(hero).unwrap().player_mut().unwrap().rank = 6;
+    world.hide(hero, true);
+    assert!(world.is_hidden(hero));
+    assert!(world.place_echo(at(30, 30), RAT, None));
+    world.teleport(hero, at(30, 30)).unwrap();
+    assert!(monsters(&world).is_empty());
+    assert!(world.echoes().any(|(place, _)| place == at(30, 30)));
+}
+
+#[test]
 fn some_raids_are_of_influenced_monsters() {
     let mut world = world();
     let (_, came) = wake(&mut world, Formation::Influenced);
