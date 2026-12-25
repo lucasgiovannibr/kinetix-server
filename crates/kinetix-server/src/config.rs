@@ -27,6 +27,10 @@ pub struct World {
     pub name: String,
     #[serde(default)]
     pub pvp: Pvp,
+    /// Days away after which an account gets something for coming back; zero
+    /// gives nothing.
+    #[serde(default)]
+    pub welcome_back_after: u16,
 }
 
 /// How much players may fight each other.
@@ -64,7 +68,7 @@ pub struct Database {
     pub password: String,
     /// Belongs to this world only; the server creates the tables.
     pub name: String,
-    /// The database of the website, which is only read.
+    /// The database of the website, where little is written.
     pub website: String,
 }
 

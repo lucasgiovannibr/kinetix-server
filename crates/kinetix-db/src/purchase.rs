@@ -225,7 +225,8 @@ pub(crate) async fn charge(
     match &bill.goods {
         Goods::InGame | Goods::Market => {}
         Goods::Premium { days } => {
-            premium_until = Some(extend_premium(&mut transaction, bill.account, *days).await?);
+            premium_until =
+                Some(extend_premium(&mut transaction, bill.account, *days, true).await?);
         }
         Goods::Name(name) => {
             let taken = sqlx::query("SELECT id FROM players WHERE name = ? AND id <> ? FOR UPDATE")
@@ -291,11 +292,13 @@ pub(crate) async fn charge(
     })
 }
 
-/// Adds days of premium the way the website does.
-async fn extend_premium(
+/// Adds days of premium the way the website does. Only those that were bought
+/// count for loyalty.
+pub(crate) async fn extend_premium(
     connection: &mut MySqlConnection,
     account: u32,
     days: u16,
+    are_bought: bool,
 ) -> Result<u32, sqlx::Error> {
     let row = sqlx::query(
         "SELECT lastday, CAST(UNIX_TIMESTAMP() AS SIGNED) AS now FROM accounts WHERE id = ?",
@@ -311,7 +314,7 @@ async fn extend_premium(
     )
     .bind(ends)
     .bind((ends - now) / SECONDS_A_DAY)
-    .bind(days)
+    .bind(if are_bought { days } else { 0 })
     .bind(account)
     .execute(connection)
     .await?;

@@ -8,6 +8,11 @@ name = "Kinetix"
 # "open": players may attack each other. "optional": only guilds at war may, and
 # players choose who can find them with a spell.
 pvp = "open"
+# Accounts nobody played for this many days get 7 days of premium, an XP boost
+# and blessings when they come back; 0 turns it off. The website announces it
+# and must use the same number. On a world that was closed for longer than
+# this, everybody would get it.
+# welcome_back_after = 180
 
 [network]
 # Address clients connect to for the game.
@@ -27,7 +32,8 @@ password = "change-me"
 name = "kinetix"
 # The database of the website, with accounts and sessions, on the same
 # server. Besides reading it, the game takes and gives the coins of accounts
-# there, adds premium and renames characters, as the store and the market need.
+# there, adds premium and renames characters, as the store and the market need,
+# adds the premium of welcome_back_after and notes when characters come and go.
 website = "website"
 
 [data]

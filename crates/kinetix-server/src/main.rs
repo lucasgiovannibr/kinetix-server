@@ -72,7 +72,8 @@ async fn main() -> Result<()> {
         website: &config.database.website,
     })
     .await
-    .with_context(|| format!("could not open the database {:?}", config.database))?;
+    .with_context(|| format!("could not open the database {:?}", config.database))?
+    .welcoming_after(config.world.welcome_back_after);
     let mut world = load_world(&config.data)?;
     world.rates = config.rates.check()?;
     world.name = name;

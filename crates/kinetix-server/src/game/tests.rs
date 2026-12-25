@@ -188,6 +188,7 @@ fn character(id: u32, x: u16) -> Character {
             ..Progress::default()
         },
         guild: None,
+        homecoming: None,
         items: vec![
             item(id, 1, ItemPlace::Body(BACK), BAG, 1),
             item(id, 2, ItemPlace::Inside(number(id, 1)), COIN, 50),
@@ -2028,4 +2029,21 @@ async fn coins_are_only_in_the_market_once_the_account_paid() {
     game.finish_order(answered);
     assert_eq!(given_back(&mut requests), Some(82));
     assert_eq!(game.world.borrow().offers_of(1).count(), 1);
+}
+
+#[tokio::test]
+async fn who_comes_back_is_saved_with_the_gift() {
+    let (mut game, mut requests) = game();
+    let mut ana = character(1, 1020);
+    ana.homecoming = Some(77);
+    let mut inbox = enter((&mut game, &mut requests), 1, ana).await;
+    game.flush();
+    assert!(tells(&drain(&mut inbox), "Welcome back!"));
+    say(&mut game, 1, ClientMessage::Quit);
+    let saved = saves(&mut requests);
+    let saved: Vec<_> = saved.into_iter().flatten().collect();
+    // Told once, along with the first save that has it.
+    assert_eq!(saved[0].homecoming, Some(77));
+    assert_eq!(saved[0].progress.blessings, [0, 1, 1, 1, 1, 1, 1, 1]);
+    assert!(saved[1..].iter().all(|save| save.homecoming.is_none()));
 }

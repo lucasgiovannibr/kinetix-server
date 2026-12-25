@@ -29,7 +29,7 @@ use crate::{
     chronicle::{self, Measure, Ranked},
     coin_market,
     data::{self, Changes, Owner, Pending},
-    guild,
+    guild, homecoming,
     house::{self, Estate},
     item::{self, attributes_to_json, item_from},
     legacy,
@@ -57,6 +57,8 @@ pub struct CharacterSave {
     pub data: Changes,
     /// Numbers of what was bought in the store and is now with it.
     pub purchases: Vec<u64>,
+    /// The gift for coming back that is now with it.
+    pub homecoming: Option<u64>,
     /// Whether the character has left the world.
     pub leaving: bool,
 }
@@ -664,6 +666,11 @@ impl Worker {
         character.account = pass.account;
         character.premium_until = pass.premium_until;
         character.rank = pass.rank;
+        // Before the login is noted, which makes the account a present one.
+        if let Some(gift) = homecoming::welcome(&self.database, &pass).await? {
+            character.homecoming = Some(gift.number);
+            character.premium_until = gift.premium_until;
+        }
         self.saved.insert(character.id, saved);
         Ok(character)
     }
@@ -734,6 +741,30 @@ impl Worker {
                 .await;
         if let Err(error) = noted {
             warn!("could not note the login of character {id}: {error}");
+        }
+        let told = sqlx::query("UPDATE players SET lastlogin = UNIX_TIMESTAMP() WHERE id = ?")
+            .bind(id)
+            .execute(&self.database.website)
+            .await;
+        if let Err(error) = told {
+            warn!("the website does not know of the login of character {id}: {error}");
+        }
+    }
+
+    /// Tells the website, which sees by it who still plays, that characters
+    /// left. They are saved already, whatever happens here.
+    async fn tell_logouts(&self, characters: &[u32]) {
+        for some in characters.chunks(BATCH) {
+            let mut query =
+                QueryBuilder::new("UPDATE players SET lastlogout = UNIX_TIMESTAMP() WHERE id IN (");
+            let mut ids = query.separated(", ");
+            for id in some {
+                ids.push_bind(id);
+            }
+            query.push(")");
+            if let Err(error) = query.build().execute(&self.database.website).await {
+                warn!("the website does not know that {some:?} left: {error}");
+            }
         }
     }
 
@@ -835,9 +866,11 @@ impl Worker {
         }
         self.saves = number;
         self.owes |= !save.market.coins.is_empty();
+        let mut left = Vec::new();
         for (character, items) in after {
             let id = character.character;
             if character.leaving {
+                left.push(id);
                 self.saved.remove(&id);
             } else {
                 let progress = character.progress.clone();
@@ -845,6 +878,7 @@ impl Worker {
             }
         }
         self.saved_houses.extend(houses);
+        self.tell_logouts(&left).await;
         Ok(Ok(()))
     }
 
@@ -1152,6 +1186,9 @@ impl Worker {
         let bought = save.characters.iter();
         let bought = bought.flat_map(|character| &character.purchases);
         purchase::deliver(&mut transaction, bought.copied()).await?;
+        let returned = save.characters.iter();
+        let returned = returned.filter_map(|character| character.homecoming);
+        homecoming::deliver(&mut transaction, returned).await?;
         transaction.commit().await?;
         Ok(())
     }
@@ -1269,6 +1306,7 @@ fn merge(saves: impl IntoIterator<Item = Save>) -> Save {
                 let mut purchases = std::mem::take(&mut old.purchases);
                 purchases.append(&mut character.purchases);
                 character.purchases = purchases;
+                character.homecoming = character.homecoming.or(old.homecoming);
                 *old = character;
             } else {
                 all.characters.push(character);

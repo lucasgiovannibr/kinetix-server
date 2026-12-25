@@ -85,6 +85,7 @@ mod tests {
             progress: Progress::default(),
             items: Vec::new(),
             guild: None,
+            homecoming: None,
             data: vec![
                 number(10_001_001, (128 << 16) | 3),
                 number(10_002_001, 0b101),

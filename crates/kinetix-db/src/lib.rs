@@ -10,6 +10,7 @@ mod data;
 mod exiva;
 mod friends;
 mod guild;
+mod homecoming;
 mod house;
 mod item;
 mod legacy;
@@ -58,8 +59,8 @@ pub struct Address<'a> {
     /// The database of this world, shared with no other. Its tables are
     /// created when missing.
     pub name: &'a str,
-    /// The database of the website, on the same server. Only what the store
-    /// sells is written there.
+    /// The database of the website, on the same server. What the store
+    /// sells, gifts of premium and the last visits are written there.
     pub website: &'a str,
 }
 
@@ -80,6 +81,7 @@ pub struct Database {
     website: MySqlPool,
     /// Name of the first one, ready to be put in a query of the second.
     game_name: Box<str>,
+    homecoming_days: u16,
 }
 
 impl Database {
@@ -142,6 +144,15 @@ impl Database {
             game,
             website,
             game_name,
+            homecoming_days: 0,
         })
+    }
+
+    /// Gives something to accounts that come back after this many days; zero
+    /// gives nothing.
+    #[must_use]
+    pub fn welcoming_after(mut self, days: u16) -> Self {
+        self.homecoming_days = days;
+        self
     }
 }

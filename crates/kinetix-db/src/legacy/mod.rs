@@ -285,6 +285,7 @@ fn character_from(row: &MySqlRow) -> Result<Character, sqlx::Error> {
         progress,
         items: Vec::new(),
         guild: None,
+        homecoming: None,
         data: Vec::new(),
     })
 }

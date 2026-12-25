@@ -84,6 +84,8 @@ pub struct Player {
     pub(crate) concoctions: Vec<(u16, u32)>,
     pub(crate) risk: crate::hazard::Risk,
     pub(crate) wallet: crate::coins::Wallet,
+    /// The gift for coming back that it has and is not saved with yet.
+    pub(crate) homecoming: Option<u64>,
     /// Monsters it hunts for the task board.
     pub(crate) quarries: Vec<crate::Quarry>,
     /// Tiles it looks into.

@@ -245,6 +245,7 @@ async fn scenarios(fixture: Arc<Fixture>) {
     what_the_website_keeps_is_sold_at_once(&fixture).await;
     gifts_go_from_one_account_to_another(&fixture).await;
     coins_of_the_market_are_paid_once(&fixture).await;
+    who_comes_back_is_welcomed_once(&fixture).await;
     only_the_latest_server_of_the_right_world_writes(&fixture).await;
 }
 
@@ -265,6 +266,7 @@ fn save_of(character: &Character, leaving: bool) -> CharacterSave {
         items: character.items.clone(),
         data: Vec::new(),
         purchases: Vec::new(),
+        homecoming: None,
         leaving,
     }
 }
@@ -542,6 +544,13 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     }
     let seen = "SELECT COUNT(*) FROM characters WHERE id = 1 AND last_login_at IS NOT NULL AND last_logout_at IS NOT NULL";
     assert_eq!(fixture.count(seen).await, 1);
+    // The website knows of it, and nothing changed for who did not play.
+    let told = "SELECT id FROM players WHERE lastlogin > UNIX_TIMESTAMP() - 60 AND lastlogout > UNIX_TIMESTAMP() - 60";
+    let told: Vec<i32> = sqlx::query_scalar(told)
+        .fetch_all(&fixture.website)
+        .await
+        .unwrap();
+    assert_eq!(told, [1]);
     drop(storage);
     task.await.unwrap().unwrap();
 }
@@ -1581,6 +1590,7 @@ async fn real_characters_come_over_whole() {
             items: first.items.clone(),
             data: Vec::new(),
             purchases: Vec::new(),
+            homecoming: None,
             leaving: true,
         }]));
         let again = storage.load(pass).await.unwrap();
@@ -1588,4 +1598,127 @@ async fn real_characters_come_over_whole() {
         assert_eq!((&again.items, &again.data), (&first.items, &first.data));
         println!("character {id}: {items} items, {} values", first.data.len());
     }
+}
+
+async fn who_comes_back_is_welcomed_once(fixture: &Fixture) {
+    const DAY: u64 = 86_400;
+    let start = async |days| {
+        let database = fixture.database().await.welcoming_after(days);
+        let Opened { storage, task, .. } = Storage::start(database).await.unwrap();
+        (storage, task)
+    };
+    // Days since the account of a character was last here, everywhere.
+    let leave = async |account: u32, days: u32| {
+        sqlx::query(
+            "UPDATE characters SET last_login_at = UTC_TIMESTAMP() - INTERVAL ? DAY, \
+             last_logout_at = NULL WHERE account_id = ?",
+        )
+        .bind(days)
+        .bind(account)
+        .execute(&fixture.game)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE players SET lastlogin = UNIX_TIMESTAMP() - ? * 86400, lastlogout = 0 \
+             WHERE account_id = ?",
+        )
+        .bind(days)
+        .bind(account)
+        .execute(&fixture.website)
+        .await
+        .unwrap();
+    };
+    let premium = async || -> (i64, i32) {
+        sqlx::query_as(
+            "SELECT CAST(lastday AS SIGNED) - UNIX_TIMESTAMP(), premdays_purchased \
+             FROM accounts WHERE id = 2",
+        )
+        .fetch_one(&fixture.website)
+        .await
+        .unwrap()
+    };
+    let is_about = |seconds: i64, days: u64| {
+        let wanted = i64::try_from(days * DAY).unwrap();
+        (wanted - 60..=wanted).contains(&seconds)
+    };
+    let clear =
+        "UPDATE accounts SET lastday = 0, premdays = 0, premdays_purchased = 0 WHERE id = 2";
+    sqlx::query(clear).execute(&fixture.website).await.unwrap();
+
+    // Turned off, or not away for long enough.
+    leave(2, 400).await;
+    let (storage, task) = start(0).await;
+    assert_eq!(storage.load(pass(2)).await.unwrap().homecoming, None);
+    drop(storage);
+    task.await.unwrap().unwrap();
+    leave(2, 179).await;
+    let (storage, task) = start(180).await;
+    assert_eq!(storage.load(pass(2)).await.unwrap().homecoming, None);
+    drop(storage);
+    task.await.unwrap().unwrap();
+    // Seen lately in the old database only.
+    leave(2, 400).await;
+    let lately = "UPDATE players SET lastlogout = UNIX_TIMESTAMP() - 9 WHERE id = 2";
+    sqlx::query(lately).execute(&fixture.website).await.unwrap();
+    let (storage, task) = start(180).await;
+    assert_eq!(storage.load(pass(2)).await.unwrap().homecoming, None);
+    assert!(premium().await.0 < 0);
+
+    leave(2, 181).await;
+    let beto = storage.load(pass(2)).await.unwrap();
+    let gift = beto.homecoming.unwrap();
+    let (left, bought) = premium().await;
+    assert!(is_about(left, 7) && bought == 0, "{left} {bought}");
+    let ends: u32 = sqlx::query_scalar("SELECT lastday FROM accounts WHERE id = 2")
+        .fetch_one(&fixture.website)
+        .await
+        .unwrap();
+    assert_eq!(beto.premium_until, ends);
+    drop(storage);
+    task.await.unwrap().unwrap();
+
+    // The server fell before the character was saved: it gets its part again,
+    // and the account nothing more.
+    let (storage, task) = start(180).await;
+    let again = storage.load(pass(2)).await.unwrap();
+    assert_eq!(again.homecoming, Some(gift));
+    assert!(is_about(premium().await.0, 7));
+    let mut save = save_of(&again, true);
+    save.homecoming = again.homecoming;
+    storage.save(together(vec![save]));
+    // Even if its last visit was not noted.
+    storage.load(pass(2)).await.unwrap();
+    leave(2, 400).await;
+    assert_eq!(storage.load(pass(2)).await.unwrap().homecoming, None);
+    assert!(is_about(premium().await.0, 7));
+    assert_eq!(fixture.count("SELECT COUNT(*) FROM returns").await, 1);
+
+    // Much later it may come back once more, on top of what is left.
+    sqlx::query("UPDATE returns SET at = at - 200 * 86400")
+        .execute(&fixture.game)
+        .await
+        .unwrap();
+    leave(2, 200).await;
+    let later = storage.load(pass(2)).await.unwrap().homecoming;
+    assert!(later.is_some_and(|later| later != gift));
+    assert!(is_about(premium().await.0, 14));
+
+    // Another character of an account that is welcomed gets nothing.
+    leave(1, 300).await;
+    assert!(storage.load(pass(1)).await.unwrap().homecoming.is_some());
+    assert_eq!(storage.load(pass(5)).await.unwrap().homecoming, None);
+
+    // Who never played is new.
+    sqlx::query("DELETE FROM returns")
+        .execute(&fixture.game)
+        .await
+        .unwrap();
+    leave(2, 0).await;
+    let never = "UPDATE characters SET last_login_at = NULL WHERE account_id = 2";
+    sqlx::query(never).execute(&fixture.game).await.unwrap();
+    let never = "UPDATE players SET lastlogin = 0 WHERE account_id = 2";
+    sqlx::query(never).execute(&fixture.website).await.unwrap();
+    assert_eq!(storage.load(pass(2)).await.unwrap().homecoming, None);
+    drop(storage);
+    task.await.unwrap().unwrap();
 }

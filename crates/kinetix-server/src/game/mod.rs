@@ -1080,7 +1080,12 @@ impl Game {
         let items = std::mem::take(&mut character.items);
         let temple = self.world.borrow().temple(character.progress.town);
         let creature = creature_from(&character, unix_time());
-        let places = [Some(character.progress.position), temple];
+        let returned = character.homecoming;
+        let welcome = returned.and_then(|_| {
+            let world = self.world.borrow();
+            world.homecoming_place(character.progress.town)
+        });
+        let places = [welcome, Some(character.progress.position), temple];
         let entered = self
             .world
             .borrow_mut()
@@ -1115,6 +1120,9 @@ impl Game {
             && let Some(session) = self.remove(id)
         {
             return session.end();
+        }
+        if let Some(number) = returned {
+            self.world.borrow_mut().welcome_back(id, number);
         }
         self.count_reports(id);
     }

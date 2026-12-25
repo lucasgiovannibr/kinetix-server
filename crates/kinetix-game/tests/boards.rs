@@ -80,6 +80,14 @@ fn world() -> World {
         name: "Meadow".into(),
         temple: at(1, 1),
     });
+    // Away from every zone.
+    for (id, name, x) in [(2, "Thais", 9), (3, "Rookgaard", 17)] {
+        map.towns.push(Town {
+            id,
+            name: name.into(),
+            temple: at(x, 20),
+        });
+    }
     let mut world = World::new(map, types);
     world.choose_luck(1);
     world.set_epoch(1_000_000_000);
@@ -302,4 +310,23 @@ fn boosts_multiply_what_a_hunt_teaches() {
     // Hunting takes the time of both, the calendar has none.
     assert_eq!((boosts.store, boosts.daily), ((50, 3_540), (25, 1_740)));
     assert_eq!(boosts.calendar, 10);
+}
+
+#[test]
+fn who_comes_back_gets_a_gift_once() {
+    let mut world = world();
+    // Beginners stay where they were, and so does who has no town.
+    let places = [1, 2, 3, 9].map(|town| world.homecoming_place(town));
+    assert_eq!(places, [Some(at(9, 20)), Some(at(9, 20)), None, None]);
+
+    let hero = hero(&mut world, at(1, 1));
+    player(&mut world, hero).blessings = [0, 0, 1, 5, 9, 0, 0, 0];
+    world.set_store_boost(hero, Some(50), Some(600));
+    world.welcome_back(hero, 7);
+    let back = player(&mut world, hero);
+    assert_eq!(back.blessings, [0, 1, 2, 5, 9, 1, 1, 1]);
+    assert_eq!(back.boosts().store, (50, 4_200));
+    assert_eq!(back.take_homecoming(), Some(7));
+    assert_eq!(back.take_homecoming(), None);
+    assert_eq!(world.take_asked_saves(), [hero]);
 }

@@ -23,6 +23,8 @@ pub struct Character {
     /// Everything worn or carried; containers may come after their contents.
     pub items: Vec<StoredItem>,
     pub guild: Option<Membership>,
+    /// The gift it has to get for coming back after a long time.
+    pub homecoming: Option<u64>,
     /// What scripts keep about the character.
     pub data: Vec<(String, Data)>,
 }
@@ -41,6 +43,7 @@ impl Character {
             progress: Progress::from_row(row)?,
             items: Vec::new(),
             guild: None,
+            homecoming: None,
             data: Vec::new(),
         })
     }

@@ -211,6 +211,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
     };
     let data = creature.player_mut()?.data.take_changes();
     let purchases = creature.player_mut()?.take_delivered();
+    let homecoming = creature.player_mut()?.take_homecoming();
     let player = creature.player()?;
     let skill = |skill: Skill| kinetix_db::Skill {
         level: skill.level,
@@ -293,6 +294,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
         items,
         data,
         purchases,
+        homecoming,
         leaving,
     })
 }

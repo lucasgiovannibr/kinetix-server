@@ -16,7 +16,7 @@ use kinetix_data::{
     map::BaseMap,
     otbm::{RawItem, RawTile},
 };
-use kinetix_game::{GameEvent, Order, Player, Reply, Wanted, World};
+use kinetix_game::{GameEvent, Order, Player, Reply, UseOn, Wanted, World};
 use kinetix_lua::Folders;
 
 const OPEN: u8 = 0xFA;
@@ -633,4 +633,29 @@ fn a_line_about_coins_of_the_market_can_be_examined() {
         wanted.extend(gold.to_le_bytes());
     }
     assert_eq!(answer(&sent, EXAMINED), wanted);
+}
+
+/// The official game has neither: scrolls became Tibia Coins when the store
+/// opened, and coins were never items. The scripts Canary has for them would
+/// give premium and coins for nothing, so they stay without effect.
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn no_item_gives_premium_or_coins() {
+    const PREMIUM_SCROLL: u16 = 14758;
+    const TIBIA_COINS: u16 = 22118;
+    let mut shop = start();
+    let here = shop.game.position();
+    for type_id in [PREMIUM_SCROLL, TIBIA_COINS] {
+        shop.old(&format!(
+            "{ME} assert(Game.createItem({type_id}, 1, me:getPosition()))"
+        ));
+        let itself = UseOn::Itself { window: 0 };
+        shop.game.use_at(here, type_id, itself);
+        shop.settle();
+        assert!(
+            shop.game.types_at(here).contains(&type_id),
+            "it is not spent"
+        );
+        assert_eq!((shop.coins, shop.premium), (Coins::default(), None));
+    }
 }
