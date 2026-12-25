@@ -122,6 +122,7 @@ fn own(name: &str, script: &str) -> Folders {
     Folders {
         kinetix: folder(name, &[("scripts/test.lua", script)]),
         canary: None,
+        festivals: false,
     }
 }
 
@@ -162,6 +163,7 @@ fn canary(name: &str, script: &str) -> Folders {
     Folders {
         kinetix: folder(&format!("{name}/kinetix"), &[("scripts/none.lua", "")]),
         canary: Some(canary),
+        festivals: false,
     }
 }
 
@@ -317,6 +319,7 @@ fn a_file_that_never_ends_only_leaves_itself_out() {
     let folders = Folders {
         kinetix: folder,
         canary: None,
+        festivals: false,
     };
     game.engine
         .limit_scripts(std::time::Duration::from_millis(50));
@@ -591,6 +594,7 @@ fn whoever_arrives_hears_the_news() {
     let report = game.engine.load(&Folders {
         kinetix: common::own_scripts(),
         canary: None,
+        festivals: false,
     });
     assert_eq!(report.unwrap().broken, Vec::<String>::new());
     let vocation = |change: &dyn Fn(&mut kinetix_game::Player)| {

@@ -3,7 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
-use kinetix_data::map::BaseMap;
+use kinetix_data::{
+    festivals::{self, Festival, Moment},
+    map::BaseMap,
+};
+use mlua::{Lua, Table};
 
 use crate::context::Context;
 
@@ -39,7 +43,46 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             Ok((Some(lua.create_string(bytes)?), None))
         }
         Err(error) => Ok((None, Some(format!("{path}: {error}")))),
+    })?;
+    // The events of the year in the text of a file, and what is wrong in it.
+    natives.add("festivals", |lua, source: String| {
+        let (festivals, refused) =
+            festivals::read(&source).map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        let year = festivals.into_iter().map(|it| festival_table(lua, it));
+        Ok((year.collect::<mlua::Result<Vec<_>>>()?, refused))
     })
+}
+
+fn festival_table(lua: &Lua, festival: Festival) -> mlua::Result<Table> {
+    let moment = |at: Moment| {
+        let table = lua.create_table()?;
+        table.set("year", at.year)?;
+        table.set("month", at.month)?;
+        table.set("day", at.day)?;
+        table.set("hour", at.hour)?;
+        table.set("min", at.minute)?;
+        table.set("sec", at.second)?;
+        Ok::<_, mlua::Error>(table)
+    };
+    let own = festival.changes;
+    let changes = lua.create_table()?;
+    changes.set("experience", own.experience)?;
+    changes.set("skill", own.skill)?;
+    changes.set("loot", own.loot)?;
+    changes.set("boss_loot", own.boss_loot)?;
+    changes.set("births", own.births)?;
+    changes.set("forge", own.forge)?;
+    changes.set("boss_wait", own.boss_wait)?;
+    changes.set("double_bestiary", own.double_bestiary)?;
+    changes.set("double_bosstiary", own.double_bosstiary)?;
+    changes.set("fast_exercise", own.fast_exercise)?;
+    let table = lua.create_table()?;
+    table.set("name", festival.name)?;
+    table.set("from", moment(festival.from)?)?;
+    table.set("till", moment(festival.until)?)?;
+    table.set("script", festival.script)?;
+    table.set("changes", changes)?;
+    Ok(table)
 }
 
 fn collect(folder: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {

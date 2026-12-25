@@ -32,6 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let folders = Folders {
         kinetix,
         canary: paths.next(),
+        festivals: false,
     };
 
     let resident = || memory_stats::memory_stats().map_or(0, |stats| stats.physical_mem);

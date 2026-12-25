@@ -160,7 +160,9 @@ impl World {
             let factor = times * share * (1.0 + share).powf(score * count);
             let own = odds.iter().find(|(it, _)| *it == who);
             let draw = Draw {
-                factor,
+                // Double loot does not reach these bosses; they have an event
+                // of their own.
+                factor: factor * self.festivity.boss_loot(),
                 unique: order == 0,
                 odds: own.map_or(&[], |(_, odds)| odds),
                 ..Draw::usual()

@@ -278,6 +278,11 @@ impl World {
     pub(crate) fn await_birth(&mut self, spawn: u32) {
         if let Some(cradle) = self.cradles.get(spawn as usize) {
             let whole = u64::from(cradle.seconds) * 1000;
+            // Bosses take as long as always.
+            let whole = match cradle.kind.boss {
+                Some(_) => whole,
+                None => self.festivity.wait(whole),
+            };
             let when = self.now + if cradle.hastened { whole / 2 } else { whole };
             self.schedule(
                 when,

@@ -110,6 +110,7 @@ async fn main() -> Result<()> {
     let scripts = Folders {
         kinetix: config.scripts.folder,
         canary: config.scripts.canary,
+        festivals: config.scripts.festivals,
     };
 
     let (commands, inbox) = mpsc::channel(COMMAND_QUEUE);

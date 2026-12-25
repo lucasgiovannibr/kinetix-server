@@ -739,7 +739,7 @@ impl World {
 
     /// Counts tries towards the next level of a skill.
     pub fn train(&mut self, id: CreatureId, skill: usize, tries: u64) {
-        let tries = times(tries, self.rates.skill);
+        let tries = times(tries, self.rates.skill * self.festivity.skill());
         let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) else {
             return;
         };
@@ -768,6 +768,8 @@ impl World {
     /// result. Magic is the one after all skills. False if nothing changed.
     pub fn train_away(&mut self, id: CreatureId, skill: usize, tries: u64, most: u16) -> bool {
         const MAGIC: u8 = 13;
+        // What counts is the event of when it comes back.
+        let tries = times(tries, self.festivity.skill());
         let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) else {
             return false;
         };
@@ -903,7 +905,7 @@ impl World {
 
     /// Counts mana as if it had been spent on spells.
     pub fn study(&mut self, id: CreatureId, mana: u64) {
-        let rate = self.rates.magic;
+        let rate = self.rates.magic * self.festivity.skill();
         let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) else {
             return;
         };

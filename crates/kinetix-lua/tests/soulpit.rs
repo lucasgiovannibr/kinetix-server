@@ -31,6 +31,7 @@ fn start() -> Game {
     let folders = Folders {
         kinetix: common::own_scripts(),
         canary: Some(canary),
+        festivals: false,
     };
     game.engine.load(&folders).unwrap();
     game.engine.startup(game.now);

@@ -49,6 +49,7 @@ fn start() -> Game {
     let folders = Folders {
         kinetix: common::own_scripts(),
         canary: Some(canary),
+        festivals: false,
     };
     game.engine.load(&folders).unwrap();
     // The calendar runs once a year: here today is its second day. Its days

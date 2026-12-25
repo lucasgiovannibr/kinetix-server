@@ -195,6 +195,11 @@ impl World {
             let twice = kind.boss.is_none() && self.learns_twice(hunter);
             let times = self.rates.bestiary * if twice { 2 } else { 1 };
             let times = times * self.betterment(hunter);
+            let is_double = match kind.boss {
+                Some(_) => self.festivity.double_bosstiary,
+                None => self.festivity.double_bestiary,
+            };
+            let times = times * if is_double { 2 } else { 1 };
             if !is_uncounted {
                 self.count_kills(hunter, &kind, times);
             }
@@ -257,6 +262,7 @@ impl World {
                 0,
                 Draw {
                     gut,
+                    factor: self.festivity.loot(),
                     ..Draw::usual()
                 },
             );

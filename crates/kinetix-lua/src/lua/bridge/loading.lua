@@ -58,7 +58,7 @@ local function replace()
 	parts.hirelings.after_library()
 end
 
-return function(folder)
+return function(folder, has_festivals)
 	read_settings(folder)
 	parts.folder = folder
 	local core = folder .. "/" .. configManager.getString("CORE_DIRECTORY")
@@ -215,6 +215,9 @@ return function(folder)
 	parts.echoes.after_scripts()
 	parts.hirelings.after_scripts()
 	parts.follow_arrivals()
+	if has_festivals then
+		parts.festivals.open(core, run)
+	end
 	table.insert(kinetix.after_loading, parts.monsters.finish)
 	table.insert(kinetix.after_loading, parts.npcs.finish)
 	table.insert(kinetix.after_loading, parts.finish_weapons)

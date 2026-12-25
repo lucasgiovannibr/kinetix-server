@@ -29,6 +29,8 @@ pub struct Folders {
     pub kinetix: PathBuf,
     /// A folder of Canary whose scripts also run, through the bridge.
     pub canary: Option<PathBuf>,
+    /// Whether the events of the year in that folder take place.
+    pub festivals: bool,
 }
 
 /// How loading went.
@@ -59,7 +61,7 @@ pub struct Engine {
 const KINETIX: &str = include_str!("lua/kinetix.lua");
 const CHECK: &str = include_str!("lua/check.lua");
 /// In the order they run; each receives what the first one returned.
-const BRIDGE: [(&str, &str); 35] = [
+const BRIDGE: [(&str, &str); 36] = [
     ("constants", include_str!("lua/bridge/constants.lua")),
     ("settings", include_str!("lua/bridge/settings.lua")),
     ("names", include_str!("lua/bridge/names.lua")),
@@ -85,6 +87,7 @@ const BRIDGE: [(&str, &str); 35] = [
     ("signals", include_str!("lua/bridge/signals.lua")),
     ("bosses", include_str!("lua/bridge/bosses.lua")),
     ("records", include_str!("lua/bridge/records.lua")),
+    ("festivals", include_str!("lua/bridge/festivals.lua")),
     ("hazard", include_str!("lua/bridge/hazard.lua")),
     ("soulpit", include_str!("lua/bridge/soulpit.lua")),
     ("echoes", include_str!("lua/bridge/echoes.lua")),
@@ -169,7 +172,7 @@ impl Engine {
                 parts.set(name, part)?;
             }
             let load: Function = parts.get("loading")?;
-            load.call::<()>(text(canary))?;
+            load.call::<()>((text(canary), folders.festivals))?;
             let ignored: Table = parts.get("ignored")?;
             for pair in ignored.pairs::<String, u32>() {
                 unheard.push(pair?);

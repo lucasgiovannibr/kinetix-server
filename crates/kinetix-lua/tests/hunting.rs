@@ -37,6 +37,7 @@ fn start() -> Game {
     let folders = Folders {
         kinetix: nothing,
         canary: Some(canary),
+        festivals: false,
     };
     game.engine.load(&folders).unwrap();
     game.engine.startup(game.now);

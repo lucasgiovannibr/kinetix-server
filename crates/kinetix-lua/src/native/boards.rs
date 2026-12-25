@@ -32,6 +32,21 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("set_event_experience", |world, percent: u16| {
         world.set_event_experience(percent);
     })?;
+    natives.change(
+        "celebrate",
+        |world, (rates, beasts, bosses): ([u16; 5], bool, bool)| {
+            let [skill, loot, boss_loot, births, forge] = rates;
+            world.celebrate(kinetix_game::Festivity {
+                skill,
+                loot,
+                boss_loot,
+                births,
+                forge: i16::try_from(i32::from(forge) - 100).unwrap_or(i16::MAX),
+                double_bestiary: beasts,
+                double_bosstiary: bosses,
+            });
+        },
+    )?;
     natives.change("set_calendar_boost", |world, (who, percent): (Who, u16)| {
         world.set_calendar_boost(who.0, percent);
     })?;

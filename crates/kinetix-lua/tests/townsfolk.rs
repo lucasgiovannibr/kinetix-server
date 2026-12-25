@@ -34,6 +34,7 @@ fn start() -> Game {
     let folders = Folders {
         kinetix: own_scripts(),
         canary: Some(canary.clone()),
+        festivals: false,
     };
     let report = game.engine.load(&folders).unwrap();
     println!("broken: {:#?}", report.broken);

@@ -209,6 +209,13 @@ pub struct Scripts {
     pub folder: PathBuf,
     /// A folder of Canary whose scripts also run. It is only read.
     pub canary: Option<PathBuf>,
+    /// Whether the events of the year of that server take place.
+    #[serde(default = "yes")]
+    pub festivals: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Config {

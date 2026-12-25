@@ -53,6 +53,7 @@ fn levers_chests_and_doors_of_canary_work() {
                 nothing
             },
             canary: Some(canary.clone()),
+            festivals: false,
         };
         let report = game.engine.load(&folders).unwrap();
         assert!(report.broken.len() < 5, "{:#?}", report.broken);
@@ -168,6 +169,7 @@ fn what_scripts_wait_for() {
     let folders = Folders {
         kinetix: own_scripts(),
         canary: Some(canary),
+        festivals: false,
     };
     let report = game.engine.load(&folders).unwrap();
     for reason in report.broken.iter().chain(&report.waiting) {

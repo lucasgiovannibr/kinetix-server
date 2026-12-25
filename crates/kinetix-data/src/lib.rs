@@ -3,6 +3,7 @@
 
 //! Readers for the static files the server loads at startup.
 
+pub mod festivals;
 pub mod gear;
 pub mod houses;
 pub mod imbuements;

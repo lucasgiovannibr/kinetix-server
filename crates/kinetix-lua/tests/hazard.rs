@@ -50,6 +50,7 @@ fn start() -> (Game, Report) {
     let folders = Folders {
         kinetix: common::own_scripts(),
         canary: Some(canary),
+        festivals: false,
     };
     let report = game.engine.load(&folders).unwrap();
     game.engine.startup(game.now);

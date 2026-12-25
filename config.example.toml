@@ -70,6 +70,9 @@ folder = "data"
 # The main folder of a Canary server, to also run the scripts it has. It is
 # only read. Scripts of the folder above come first where both do the same.
 # canary = "../canary"
+# The events of the year of that server (json/eventscheduler/events.json) begin
+# and end by themselves. False leaves them out.
+# festivals = true
 
 # How much faster than usual players grow; 1 is the usual.
 [rates]

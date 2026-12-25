@@ -378,6 +378,60 @@ fn monsters_return_twice_as_fast_in_an_improved_area() {
 }
 
 #[test]
+fn events_change_what_everyone_gets() {
+    use kinetix_game::Festivity;
+    let mut world = world(&[]);
+    let mut rat = rat();
+    // Only an event makes it certain.
+    rat.loot.truncate(1);
+    rat.loot[0].chance = 50_000;
+    rat.loot[0].count = (1, 1);
+    let mut boss = rat.clone();
+    (boss.name, boss.key) = ("Rat King".into(), "".into());
+    boss.boss = Some(kinetix_game::Boss {
+        race: 77,
+        rank: kinetix_game::BossRank::Bane,
+    });
+    world.define_monster(rat);
+    world.define_monster(boss);
+    let spawn = |name: &str, x| Spawn {
+        name: name.into(),
+        position: at(x, 10),
+        seconds: 60,
+    };
+    world.populate(&[spawn("Rat", 5), spawn("Rat King", 15)]);
+    world.celebrate(Festivity {
+        skill: 200,
+        loot: 200,
+        births: 200,
+        double_bosstiary: true,
+        ..Festivity::default()
+    });
+    let hero = world.add_creature(knight("Hero", 1, 20, at(5, 5)));
+    world.train(hero, 2, 10);
+    let player = world.creature(hero).unwrap().player().unwrap();
+    assert_eq!(player.skills[2].tries, 20);
+    world.take_events();
+    for x in [5, 15] {
+        let prey = world.creatures_at(at(x, 10)).next().unwrap();
+        world.strike(Some(hero), Aim::Creature(prey), &hurt(500));
+    }
+    assert_eq!(world.hunts(hero).unwrap().kills(77), 2);
+    // Nobody sees them come back.
+    world.teleport(hero, at(23, 23)).unwrap();
+    let events = live(&mut world, 35);
+    let loot = told(&events, MessageKind::Loot);
+    assert!(
+        loot.len() == 2 && loot.iter().all(|it| it.ends_with(": gold coin.")),
+        "{loot:?}"
+    );
+    let count = |world: &World| [5, 15].map(|x| world.creatures_at(at(x, 10)).count());
+    assert_eq!(count(&world), [1, 0], "bosses take as long as always");
+    live(&mut world, 30);
+    assert_eq!(count(&world), [1, 1]);
+}
+
+#[test]
 fn a_corpse_belongs_to_who_earned_it_and_rots() {
     let mut world = world(&[]);
     world.define_monster(rat());

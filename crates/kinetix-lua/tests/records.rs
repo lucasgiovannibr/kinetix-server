@@ -19,6 +19,10 @@ const FIRST: Position = Position::new(34_330, 32_360, 10);
 const SECOND: Position = Position::new(34_329, 32_360, 10);
 
 fn start() -> (Game, Report) {
+    start_with(false)
+}
+
+fn start_with(festivals: bool) -> (Game, Report) {
     let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
     let read = |path: &str| fs::read(canary.join(path)).unwrap();
     let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
@@ -31,6 +35,7 @@ fn start() -> (Game, Report) {
     let folders = Folders {
         kinetix: common::own_scripts(),
         canary: Some(canary),
+        festivals,
     };
     let report = game.engine.load(&folders).unwrap();
     game.engine.startup(game.now);
@@ -300,4 +305,54 @@ fn the_party_of_the_anniversary_teaches_more_while_it_lasts() {
     assert_eq!(rate(&game), 115);
     check(&game, "TibiaAnniversary.stopParty()");
     assert_eq!(rate(&game), 100);
+}
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn events_of_the_year_begin_and_end_at_their_hour() {
+    let (game, _) = start_with(true);
+    let at = |date: &str| {
+        let source = format!("EventsScheduler.look(os.time({{ {date} }}))");
+        check(&game, &source);
+        let world = game.world.borrow();
+        let now = world.festivity();
+        let rate = world.experience_rates(game.player).0;
+        (rate, now.skill, now.loot, now.births)
+    };
+    assert_eq!(
+        at("year = 2026, month = 12, day = 5, hour = 12"),
+        (100, 100, 100, 200)
+    );
+    assert_eq!(
+        at("year = 2026, month = 12, day = 7, hour = 6, min = 1"),
+        (100, 100, 100, 100)
+    );
+    assert_eq!(
+        at("year = 2026, month = 12, day = 20, hour = 12"),
+        (100, 100, 200, 100)
+    );
+    assert_eq!(
+        at("year = 2026, month = 12, day = 24, hour = 12"),
+        (200, 200, 100, 100)
+    );
+    let source = "assert(EventsScheduler.getEventSExp() == 200 and SCHEDULE_SKILL_RATE == 200)";
+    check(&game, source);
+    // The party of the anniversary counts on top of the event, and only for as
+    // long as it lasts.
+    check(&game, "assert(TibiaAnniversary.startParty())");
+    assert_eq!(at("year = 2026, month = 12, day = 24, hour = 12").0, 230);
+    assert_eq!(at("year = 2026, month = 12, day = 29, hour = 12").0, 115);
+    check(&game, "TibiaAnniversary.stopParty()");
+    let quiet = "year = 2026, month = 12, day = 29, hour = 13";
+    assert_eq!(at(quiet), (100, 100, 100, 100));
+    at("year = 2027, month = 1, day = 9, hour = 12");
+    check(&game, "assert(Game.getBossCooldownTime(100) == 50)");
+    at("year = 2027, month = 1, day = 30, hour = 12");
+    check(
+        &game,
+        "assert(Game.getBossCooldownTime(100) == 100)
+        assert(KV.scoped('eventscheduler'):get('fast-exercise') == true)",
+    );
+    at("year = 2027, month = 1, day = 16, hour = 12");
+    assert_eq!(game.world.borrow().festivity().forge, 20);
 }

@@ -48,6 +48,7 @@ fn start() -> Game {
     let folders = Folders {
         kinetix: common::own_scripts(),
         canary: Some(canary.clone()),
+        festivals: false,
     };
     game.engine.load(&folders).unwrap();
     let places = fs::read_to_string(canary.join("data-otservbr-global/world/otservbr-npc.xml"));

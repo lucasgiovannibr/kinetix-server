@@ -588,7 +588,7 @@ impl World {
         } else {
             SUCCESS
         };
-        let worked = converges || self.chance.percent(rate);
+        let worked = converges || self.chance.percent(self.festivity.fusion(rate));
         let luck = if converges {
             Luck::None
         } else if worked {

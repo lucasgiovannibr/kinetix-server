@@ -101,6 +101,7 @@ fn game(door: u16, action_id: u16) -> Game {
     let report = game.load(&Folders {
         kinetix: own_scripts(),
         canary: None,
+        festivals: false,
     });
     assert!(report.ready > 5 && report.waiting.is_empty());
     game
