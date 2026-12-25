@@ -18,7 +18,8 @@ use kinetix_data::{
 };
 use kinetix_game::{
     Achievement, Aim, Beast, Blow, Boss, BossRank, Creature, CreatureId, CreatureKind, GameEvent,
-    MonsterKind, Origin, Player, Refusal, ShapeAct, ShapeOrder, SpellRules, Strike, World, slot,
+    Masteries, MonsterKind, Origin, PerkOffer as Offer, Player, Refusal, ShapeAct, ShapeOrder,
+    SpellRules, Strike, World, slot,
 };
 
 const GRASS: u16 = 1;
@@ -686,6 +687,40 @@ fn reshaping_offers_three_others_that_are_good_for_once() {
     shape(&mut world, id, 0, ShapeAct::Take(1));
     assert!(refused(&mut world, &Refusal::NotPossible));
     assert_eq!(world.mastery(id, SWORD).unwrap().shaped[0], offer.shapes[2]);
+}
+
+#[test]
+fn an_offer_that_was_paid_for_waits_for_who_left() {
+    let (mut world, id) = shaper(SAFE);
+    world.study_weapon(id, SWORD, u32::MAX);
+    world.pick_perks(id, SWORD, &[(0, 0)]);
+    shape(&mut world, id, 0, ShapeAct::Shape);
+    shape(&mut world, id, 0, ShapeAct::Reshape);
+    let offered = |world: &mut World| {
+        let events = world.take_events();
+        events.contains(&GameEvent::PerksOffered { id })
+    };
+    assert!(offered(&mut world));
+    let known = world.masteries(id).unwrap().clone();
+    let owed = known.owed().unwrap().clone();
+
+    let back = Offer::loaded(SWORD, owed.shapes.clone());
+    let player = world.creature_mut(id).unwrap().player_mut().unwrap();
+    player.masteries = Masteries::loaded(known.weapons.clone(), back);
+    assert!(world.masteries(id).unwrap().owed().is_some());
+    world.open_proficiency(id, SWORD);
+    assert!(offered(&mut world));
+    // Seen twice, it is not kept any longer, but it still can be taken.
+    assert!(world.masteries(id).unwrap().owed().is_none());
+    world.open_proficiency(id, SWORD);
+    assert!(!offered(&mut world));
+    shape(&mut world, id, 0, ShapeAct::Take(1));
+    assert_eq!(world.mastery(id, SWORD).unwrap().shaped[0], owed.shapes[1]);
+
+    let mut strange = owed.shapes;
+    strange[2].option = 9_999;
+    assert_eq!(Offer::loaded(SWORD, strange), None);
+    assert_eq!(Offer::loaded(SWORD, Vec::new()), None);
 }
 
 #[test]

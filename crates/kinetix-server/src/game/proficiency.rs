@@ -12,7 +12,7 @@ impl Game {
     pub(super) fn act_on_proficiency(&mut self, id: CreatureId, request: ProficiencyRequest) {
         let mut world = self.world.borrow_mut();
         match request {
-            ProficiencyRequest::Show(weapon) => world.show_proficiency(id, weapon),
+            ProficiencyRequest::Show(weapon) => world.open_proficiency(id, weapon),
             ProficiencyRequest::ShowAll => world.show_proficiencies(id),
             ProficiencyRequest::Pick { weapon, perks } => world.pick_perks(id, weapon, &perks),
             ProficiencyRequest::Shape {

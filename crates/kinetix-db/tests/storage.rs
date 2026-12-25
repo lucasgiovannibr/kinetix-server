@@ -498,6 +498,15 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
         perks: Vec::new(),
     };
     progress.weapons = [(3264, other), (3300, fresh)].into();
+    progress.perk_offers = [285_u16, 1, 322]
+        .map(|shape| kinetix_db::StoredOffer {
+            weapon: 3264,
+            level: 1,
+            place: 3,
+            shape,
+            rank: 6,
+        })
+        .to_vec();
     progress.dust = 120;
     progress.dust_limit = 140;
     progress.forgings = [3_u16, 5]

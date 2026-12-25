@@ -40,7 +40,7 @@ pub use house::Estate;
 pub use legacy::ImportError;
 pub use login::{LoginError, Pass};
 pub use market::MarketState;
-pub use proficiency::{StoredPerk, StoredWeapon, StoredWeapons};
+pub use proficiency::{StoredOffer, StoredPerk, StoredWeapon, StoredWeapons};
 pub use progress::{Progress, Skill, StoredForging, StoredHunt, StoredPrey};
 pub use purchase::{Bill, Charge, Gift, GiftAnswer, Goods};
 pub use report::{Answer, Report, Waiting};

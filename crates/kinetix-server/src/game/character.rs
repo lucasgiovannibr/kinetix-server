@@ -6,14 +6,15 @@
 use kinetix_core::Data;
 use kinetix_db::{
     Character, CharacterSave, Progress, StoredChronicle, StoredFall, StoredForging, StoredFriend,
-    StoredFriends, StoredGem, StoredHunt, StoredPerk, StoredPrey, StoredVictim, StoredWeapon,
-    StoredWeapons, StoredWheel,
+    StoredFriends, StoredGem, StoredHunt, StoredOffer, StoredPerk, StoredPrey, StoredVictim,
+    StoredWeapon, StoredWeapons, StoredWheel,
 };
 use kinetix_game::{
     Affliction, BossPlaces, Charm, Chronicle, Closet, Creature, CreatureId, CreatureKind, Fall,
     Forge, ForgeWork, Forging, Friend, Friends, Gem, Luck, MOST_SHAPED, Masteries, Mastery, Murder,
-    OwnCharm, Player, Prey, PreyBonus, PreyRenewal, Purpose, Quality, Ranking, Shape, Skill, Skull,
-    Standing, Store, Tally, Victim, Virtue, Vocation, Wheel, World, level_for_experience,
+    OwnCharm, PerkOffer as Offer, Player, Prey, PreyBonus, PreyRenewal, Purpose, Quality, Ranking,
+    Shape, Skill, Skull, Standing, Store, Tally, Victim, Virtue, Vocation, Wheel, World,
+    level_for_experience,
 };
 use tracing::{error, warn};
 
@@ -103,7 +104,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     player.chronicle = chronicle_from(&stored.chronicle);
     player.forge = forge_from(stored);
     player.wheel = wheel_from(&stored.wheel);
-    player.masteries = masteries_from(&stored.weapons);
+    player.masteries = masteries_from(&stored.weapons, &stored.perk_offers);
     player.preys.cards = stored.prey_cards;
     player.preys.all_open = stored.all_preys;
     for (prey, stored) in player.preys.slots.iter_mut().zip(&stored.preys) {
@@ -265,6 +266,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             forgings: player.forge.history.iter().map(stored_forging).collect(),
             wheel: stored_wheel(&player.wheel),
             weapons: stored_weapons(&player.masteries),
+            perk_offers: stored_offers(&player.masteries),
             is_staff: profile::is_staff(player.rank),
             scores: [
                 (Ranking::BossPoints, score.into()),
@@ -341,7 +343,7 @@ fn wheel_from(stored: &StoredWheel) -> Wheel {
     wheel
 }
 
-fn masteries_from(stored: &StoredWeapons) -> Masteries {
+fn masteries_from(stored: &StoredWeapons, offers: &[StoredOffer]) -> Masteries {
     let weapons = stored.iter().map(|(&weapon, stored)| {
         let mut mastery = Mastery {
             experience: stored.experience,
@@ -363,7 +365,28 @@ fn masteries_from(stored: &StoredWeapons) -> Masteries {
         }
         (weapon, mastery)
     });
-    Masteries::loaded(weapons.collect())
+    let shapes = offers.iter().map(|it| Shape {
+        level: it.level,
+        place: it.place,
+        option: it.shape,
+        rank: it.rank,
+    });
+    let weapon = offers.first().map(|it| it.weapon);
+    let offer = weapon.and_then(|weapon| Offer::loaded(weapon, shapes.collect()));
+    Masteries::loaded(weapons.collect(), offer)
+}
+
+fn stored_offers(masteries: &Masteries) -> Vec<StoredOffer> {
+    let owed = masteries.owed().into_iter();
+    let owed = owed.flat_map(|offer| offer.shapes.iter().map(|it| (offer.weapon, it)));
+    owed.map(|(weapon, it)| StoredOffer {
+        weapon,
+        level: it.level,
+        place: it.place,
+        shape: it.option,
+        rank: it.rank,
+    })
+    .collect()
 }
 
 fn stored_weapons(masteries: &Masteries) -> StoredWeapons {

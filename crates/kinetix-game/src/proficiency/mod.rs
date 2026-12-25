@@ -74,11 +74,18 @@ pub struct Masteries {
 
 impl Masteries {
     #[must_use]
-    pub fn loaded(weapons: BTreeMap<u16, Mastery>) -> Self {
+    pub fn loaded(weapons: BTreeMap<u16, Mastery>, offer: Option<Offer>) -> Self {
         Self {
             weapons,
+            offer,
             ..Self::default()
         }
+    }
+
+    /// What was paid for and must be there when the player comes back.
+    #[must_use]
+    pub fn owed(&self) -> Option<&Offer> {
+        self.offer.as_ref().filter(|offer| offer.outlives())
     }
 }
 
@@ -244,6 +251,12 @@ impl World {
         if !self.weapon_levels(weapon).is_empty() {
             self.tell_once(GameEvent::ProficiencyShown { id, weapon });
         }
+    }
+
+    /// What a player sees when opening the window of a weapon.
+    pub fn open_proficiency(&mut self, id: CreatureId, weapon: u16) {
+        self.show_proficiency(id, weapon);
+        self.recall_offer(id, weapon);
     }
 
     /// Shows everything a player knows.

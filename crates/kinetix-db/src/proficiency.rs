@@ -24,6 +24,16 @@ pub struct StoredPerk {
     pub rank: u8,
 }
 
+/// One of those a perk may be changed for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StoredOffer {
+    pub weapon: u16,
+    pub level: u8,
+    pub place: u8,
+    pub shape: u16,
+    pub rank: u8,
+}
+
 /// By item type.
 pub type StoredWeapons = BTreeMap<u16, StoredWeapon>;
 
@@ -114,6 +124,54 @@ pub async fn write(
         });
         query.build().execute(connection).await?;
     }
+    Ok(())
+}
+
+pub async fn read_offers(
+    connection: &mut MySqlConnection,
+    id: u32,
+) -> Result<Vec<StoredOffer>, sqlx::Error> {
+    let offers: Vec<(u16, u8, u8, u16, u8)> = sqlx::query_as(
+        "SELECT type_id, level, place, shape, shape_rank FROM character_perk_offers \
+         WHERE character_id = ? ORDER BY position",
+    )
+    .bind(id)
+    .fetch_all(connection)
+    .await?;
+    let offers = offers.into_iter();
+    let offers = offers.map(|(weapon, level, place, shape, rank)| StoredOffer {
+        weapon,
+        level,
+        place,
+        shape,
+        rank,
+    });
+    Ok(offers.collect())
+}
+
+pub async fn write_offers(
+    offers: &[StoredOffer],
+    connection: &mut MySqlConnection,
+    id: u32,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM character_perk_offers WHERE character_id = ?")
+        .bind(id)
+        .execute(&mut *connection)
+        .await?;
+    if offers.is_empty() {
+        return Ok(());
+    }
+    let mut query = QueryBuilder::<MySql>::new(
+        "INSERT INTO character_perk_offers \
+         (character_id, position, type_id, level, place, shape, shape_rank) ",
+    );
+    query.push_values((0_u8..).zip(offers), |mut row, (position, offer)| {
+        row.push_bind(id).push_bind(position);
+        row.push_bind(offer.weapon).push_bind(offer.level);
+        row.push_bind(offer.place).push_bind(offer.shape);
+        row.push_bind(offer.rank);
+    });
+    query.build().execute(connection).await?;
     Ok(())
 }
 

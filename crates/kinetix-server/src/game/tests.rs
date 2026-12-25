@@ -1666,6 +1666,16 @@ async fn weapons_are_learned_shown_and_kept() {
         perks: Vec::new(),
     };
     stored.progress.weapons = [(BLADE, known), (60_000, gone)].into();
+    stored.progress.perk_offers = [1_u16, 286, 285]
+        .map(|shape| kinetix_db::StoredOffer {
+            weapon: BLADE,
+            level: 0,
+            place: 1,
+            shape,
+            rank: 5,
+        })
+        .to_vec();
+    let owed = stored.progress.perk_offers.clone();
     let before = stored.progress.weapons.clone();
     let mut ana = enter((&mut game, &mut requests), 1, stored).await;
     let shown = drain(&mut ana);
@@ -1677,12 +1687,19 @@ async fn weapons_are_learned_shown_and_kept() {
     game.save(me, false);
     let saved = saves(&mut requests).pop().unwrap().pop().unwrap();
     assert_eq!(saved.progress.weapons, before);
+    assert_eq!(saved.progress.perk_offers, owed);
 
     let ask = |request| ClientMessage::Proficiency(request);
     say(&mut game, 1, ask(ProficiencyRequest::Show(BLADE)));
     let whole = [
         WEAPON, 109, 0, 0x30, 0x75, 0, 0, 1, 0, 1, 1, 0, 1, 0x1D, 1, 4,
     ];
+    let shown = drain(&mut ana);
+    assert_eq!(shown[..whole.len()], whole);
+    // What was paid for before is offered again, once.
+    let offers = [0xBB, 109, 0, 0, 1, 3, 1, 0, 5, 0x1E, 1, 5, 0x1D, 1, 5];
+    assert_eq!(shown[whole.len()..], offers);
+    say(&mut game, 1, ask(ProficiencyRequest::Show(BLADE)));
     assert_eq!(drain(&mut ana), whole);
     let pick = ProficiencyRequest::Pick {
         weapon: BLADE,

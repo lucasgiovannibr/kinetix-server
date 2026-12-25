@@ -88,6 +88,8 @@ pub struct Progress {
     pub forgings: Vec<StoredForging>,
     pub wheel: crate::StoredWheel,
     pub weapons: crate::StoredWeapons,
+    /// What a perk may be changed for, already paid, in the order shown.
+    pub perk_offers: Vec<crate::StoredOffer>,
     pub chronicle: crate::StoredChronicle,
     /// What only the game can work out for rankings, by the number of each.
     pub scores: Vec<(u8, u64)>,
@@ -372,6 +374,7 @@ impl Progress {
         self.exiva = crate::exiva::read(&mut *connection, id).await?;
         crate::wheel::read(&mut self.wheel, &mut *connection, id).await?;
         self.weapons = crate::proficiency::read(&mut *connection, id).await?;
+        self.perk_offers = crate::proficiency::read_offers(&mut *connection, id).await?;
         self.chronicle = crate::chronicle::read(&mut *connection, id).await?;
         self.forgings = sqlx::query_as(
             "SELECT forged_at, work, first_type, second_type, tier, worked, luck, cores, dust, \
@@ -493,6 +496,9 @@ impl Progress {
         crate::wheel::write(&self.wheel, wheel, &mut *connection, id).await?;
         let weapons = before.map(|old| &old.weapons);
         crate::proficiency::write(&self.weapons, weapons, &mut *connection, id).await?;
+        if before.map_or(&[][..], |old| &old.perk_offers) != self.perk_offers {
+            crate::proficiency::write_offers(&self.perk_offers, &mut *connection, id).await?;
+        }
         let chronicle = before.map(|old| &old.chronicle);
         crate::chronicle::write(&mut *connection, id, &self.chronicle, chronicle).await?;
         if before.map_or(!self.forgings.is_empty(), |old| {

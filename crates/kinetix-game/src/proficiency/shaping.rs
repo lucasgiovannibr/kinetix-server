@@ -61,6 +61,39 @@ impl Shape {
 pub struct Offer {
     pub weapon: u16,
     pub shapes: Vec<Shape>,
+    pub(super) fate: Fate,
+}
+
+/// The client never tells that a player preferred the old perk, so an offer
+/// comes back once more after the player left, and then no more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fate {
+    /// Shown when it was paid for.
+    Fresh,
+    /// Came back with the player and was not shown yet.
+    Waiting,
+    /// Shown for the second time.
+    Last,
+}
+
+impl Offer {
+    /// One that was saved. `None` when the numbers mean nothing.
+    #[must_use]
+    pub fn loaded(weapon: u16, shapes: Vec<Shape>) -> Option<Self> {
+        let first = shapes.first().map(|it| (it.level, it.place))?;
+        let same = |it: &Shape| it.is_valid() && (it.level, it.place) == first;
+        (shapes.len() <= OFFERS && shapes.iter().all(same)).then_some(Self {
+            weapon,
+            shapes,
+            fate: Fate::Waiting,
+        })
+    }
+
+    /// Whether it should be there when the player comes back.
+    #[must_use]
+    pub fn outlives(&self) -> bool {
+        self.fate != Fate::Last
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -265,7 +298,11 @@ impl World {
                 });
                 let shapes = shapes.collect();
                 if let Some(masteries) = self.masteries_mut(id) {
-                    masteries.offer = Some(Offer { weapon, shapes });
+                    masteries.offer = Some(Offer {
+                        weapon,
+                        shapes,
+                        fate: Fate::Fresh,
+                    });
                 }
                 self.emit(GameEvent::PerksOffered { id });
                 return Ok(());
@@ -334,6 +371,31 @@ impl World {
             _ => &[],
         };
         std::array::from_fn(|place| usual.contains(&place))
+    }
+
+    /// Shows again what was paid for before the player left.
+    pub(super) fn recall_offer(&mut self, id: CreatureId, weapon: u16) {
+        let offer = self.perk_offer(id).filter(|it| it.weapon == weapon);
+        let first = offer.filter(|it| it.fate == Fate::Waiting);
+        let Some(first) = first.and_then(|it| it.shapes.first()).copied() else {
+            return;
+        };
+        let shaped = self.mastery(id, weapon).map(|it| &it.shaped);
+        let is_there = shaped.into_iter().flatten();
+        let is_there = is_there
+            .into_iter()
+            .any(|it| (it.level, it.place) == (first.level, first.place));
+        let Some(masteries) = self.masteries_mut(id) else {
+            return;
+        };
+        if !is_there {
+            masteries.offer = None;
+            return;
+        }
+        if let Some(offer) = &mut masteries.offer {
+            offer.fate = Fate::Last;
+        }
+        self.emit(GameEvent::PerksOffered { id });
     }
 
     /// What was offered for a perk and not taken yet.
