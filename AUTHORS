@@ -7,3 +7,6 @@ Lucas Giovanni (https://github.com/lucasgiovannibr) - criador e responsável pel
 Regras, protocolo e parte das tabelas de scripts vêm do Canary, da OpenTibiaBR e
 seus colaboradores (https://github.com/opentibiabr/canary), também sob GPL-2.0.
 Os arquivos gerados a partir dele dizem isso na primeira linha.
+
+Parte do conteúdo em data/ também vem dele, com mudanças: data/README.md diz
+quais pastas são e o que mudou.

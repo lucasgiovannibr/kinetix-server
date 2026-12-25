@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use common::Game;
 use kinetix_core::{Data, Position};
@@ -29,10 +29,10 @@ const BOARD: u8 = 0x5F;
 const ME: &str = "local me = Game.getPlayers()[1] ";
 
 fn start() -> Game {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
     let tiles: Vec<_> = (0..400)
         .map(|n| RawTile {
             position: Position::new(100 + n % 20, 100 + n / 20, 7),
@@ -47,8 +47,8 @@ fn start() -> Game {
     world.number_items_from(1_000);
     let mut game = Game::new(world, Position::new(105, 105, 7));
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary),
+        own: common::own_scripts(),
+        ported: Some(content),
         festivals: false,
     };
     game.engine.load(&folders).unwrap();
@@ -138,7 +138,7 @@ fn has_text(message: &[u8], text: &str) -> bool {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_daily_reward_is_given_once_a_day() {
     let mut game = start();
     let wall = game.ask(WALL, &[]);
@@ -182,7 +182,7 @@ fn the_daily_reward_is_given_once_a_day() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_day_without_the_reward_ends_the_streak() {
     let mut game = start();
     game.at_shrine();
@@ -201,7 +201,7 @@ fn a_day_without_the_reward_ends_the_streak() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_calendar_gives_its_rewards() {
     let mut game = start();
     // Today it is the experience of weapons, for some hours of fighting.
@@ -225,7 +225,7 @@ fn the_calendar_gives_its_rewards() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn tasks_mark_their_monsters_and_count_them() {
     let mut game = start();
     let sent = game.ask(BOARD, &[0]);

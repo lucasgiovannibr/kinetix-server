@@ -103,6 +103,23 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("may_find", |world, (who, target): (Who, Who)| {
         world.may_find(who.0, target.0)
     })?;
+    // What the configuration of the server says that scripts also ask for.
+    natives.add("world_setting", |lua, name: String| {
+        let context = Context::of(lua)?;
+        let world = context.world();
+        let rates = &world.rates;
+        let first = rates.experience.first().map_or(1.0, |&(_, rate)| rate);
+        let number = match name.as_str() {
+            "SERVER_NAME" => return Ok(Value::String(lua.create_string(world.name.as_ref())?)),
+            // By level, which scripts ask for each player in another way.
+            "RATE_EXPERIENCE" => first,
+            "RATE_SKILL" => rates.skill,
+            "RATE_MAGIC" => rates.magic,
+            "RATE_LOOT" => rates.loot,
+            _ => return Ok(Value::Nil),
+        };
+        Ok(Value::Number(number))
+    })?;
     natives.ask("realm", |world, ()| {
         use kinetix_game::Realm;
         // As the configuration of Canary calls them.

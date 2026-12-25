@@ -3,12 +3,12 @@
 
 //! The scripts of Canary on the real map. Needs its folder:
 //!
-//! `KINETIX_CANARY=<folder> cargo test --release -p kinetix-lua --test datapack -- --ignored`
+//! `cargo test --release -p kinetix-lua --test datapack -- --ignored`
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 mod common;
 
-use std::{env, fs, fs::File, path::PathBuf};
+use std::{fs, fs::File, path::PathBuf};
 
 use common::{Game, own_scripts};
 use kinetix_core::{Attribute, Data, Position};
@@ -29,13 +29,13 @@ fn plain_door(game: &Game, type_id: u16) -> Position {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn levers_chests_and_doors_of_canary_work() {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
-    let map = canary.join("data-otservbr-global/world/otservbr.otbm");
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
+    let map = content.join("world/otservbr.otbm");
 
     for with_own_doors in [false, true] {
         let mut world = World::new(
@@ -47,12 +47,12 @@ fn levers_chests_and_doors_of_canary_work() {
         let nothing = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("nothing");
         fs::create_dir_all(nothing.join("scripts")).unwrap();
         let folders = Folders {
-            kinetix: if with_own_doors {
+            own: if with_own_doors {
                 own_scripts()
             } else {
                 nothing
             },
-            canary: Some(canary.clone()),
+            ported: Some(content.clone()),
             festivals: false,
         };
         let report = game.engine.load(&folders).unwrap();
@@ -158,17 +158,17 @@ fn game_index(world: &World, at: Position, type_id: u16) -> u8 {
 
 /// Not a test: lists what the scripts of Canary still ask for.
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn what_scripts_wait_for() {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
     let world = World::new(BaseMap::default(), types);
     let game = Game::new(world, Position::new(32_369, 32_241, 7));
     let folders = Folders {
-        kinetix: own_scripts(),
-        canary: Some(canary),
+        own: own_scripts(),
+        ported: Some(content),
         festivals: false,
     };
     let report = game.engine.load(&folders).unwrap();

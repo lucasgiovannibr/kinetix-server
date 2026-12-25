@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<modules>
+	<!-- GameStore -->
+	<!-- 0xC9 transaction details and 0xEC hireling name (15.40) -->
+	<module type="recvbyte" byte="201" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="232" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="233" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="236" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="239" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="250" delay="600" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="251" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="252" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="253" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="254" script="gamestore/gamestore.lua"/>
+
+	<!-- Quest Tracking -->
+	<module type="recvbyte" byte="208" script="questtrack/questtrack.lua"/>
+
+	<!-- Task Board official packet module -->
+	<module type="recvbyte" byte="95" script="taskboard/taskboard.lua"/>
+
+	<!-- Soulpit selection is owned by the Task Board module -->
+	<module type="recvbyte" byte="186" script="taskboard/taskboard.lua"/>
+
+	<!-- Cults of Tibia -->
+	<module type="recvbyte" byte="15" script="cults_of_tibia/death.lua" />
+
+	<!-- Daily Reward Wall -->
+	<module type="recvbyte" byte="216" script="daily_reward/daily_reward.lua" />
+	<module type="recvbyte" byte="217" script="daily_reward/daily_reward.lua" />
+	<module type="recvbyte" byte="218" script="daily_reward/daily_reward.lua" />
+
+	<!-- Anniversary Calendar -->
+	<module type="recvbyte" byte="94" script="anniversary_calendar/anniversary_calendar.lua" />
+
+	<!-- Boss Difficulty System (0xC2) -->
+	<module type="recvbyte" byte="194" script="boss_difficulty/boss_difficulty.lua" />
+
+	<!-- Social: friends system (0x81) -->
+	<module type="recvbyte" byte="129" script="friends/friends.lua" />
+
+	<!-- Cyclopedia Map (0xDB) -->
+	<module type="recvbyte" byte="219" script="cyclopedia_map/cyclopedia_map.lua" />
+
+	<!-- Hireling Outfit Helper -->
+	<module type="recvbyte" byte="211" script="hirelings/hireling_module.lua" />
+</modules>

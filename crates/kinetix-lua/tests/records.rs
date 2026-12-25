@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{env, fs, fs::File, path::PathBuf};
+use std::{fs, fs::File};
 
 use common::Game;
 use kinetix_core::Position;
@@ -23,18 +23,18 @@ fn start() -> (Game, Report) {
 }
 
 fn start_with(festivals: bool) -> (Game, Report) {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
-    let rooms = canary.join("data-otservbr-global/world/custom/make-believe.otbm");
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
+    let rooms = content.join("world/custom/make-believe.otbm");
     let map = BaseMap::load(File::open(rooms).unwrap(), &types).unwrap();
     let mut world = World::new(map, types);
     world.number_items_from(1_000);
     let mut game = Game::new(world, FIRST);
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary),
+        own: common::own_scripts(),
+        ported: Some(content),
         festivals,
     };
     let report = game.engine.load(&folders).unwrap();
@@ -71,7 +71,7 @@ fn check(game: &Game, source: &str) {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn what_read_the_database_is_ready() {
     let (_, report) = start();
     for file in [
@@ -94,7 +94,7 @@ fn what_read_the_database_is_ready() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_rotation_of_the_tibiadrome_ends_once_for_each_one() {
     let (mut game, _) = start();
     friend(&mut game);
@@ -128,7 +128,7 @@ fn a_rotation_of_the_tibiadrome_ends_once_for_each_one() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn weddings_and_accounts_are_remembered() {
     let (mut game, _) = start();
     let other = friend(&mut game);
@@ -159,7 +159,7 @@ fn weddings_and_accounts_are_remembered() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_memorial_shows_who_has_each_part() {
     let (mut game, _) = start();
     game.events();
@@ -184,7 +184,7 @@ fn the_memorial_shows_who_has_each_part() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_concoction_works_and_wears_off() {
     let (mut game, _) = start();
     let other = friend(&mut game);
@@ -248,7 +248,7 @@ fn a_concoction_works_and_wears_off() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_map_knows_which_monsters_live_in_each_part() {
     let (game, _) = start();
     // Three of one kind and a single one of another, near Thais.
@@ -277,7 +277,7 @@ fn the_map_knows_which_monsters_live_in_each_part() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn wealth_duplex_brings_the_loot_of_a_monster_twice() {
     let (mut game, _) = start();
     check(&game, "assert(Game.createItem(36727, 1, me:getPosition()))");
@@ -296,7 +296,7 @@ fn wealth_duplex_brings_the_loot_of_a_monster_twice() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_party_of_the_anniversary_teaches_more_while_it_lasts() {
     let (game, _) = start();
     let rate = |game: &Game| game.world.borrow().experience_rates(game.player).0;
@@ -308,7 +308,7 @@ fn the_party_of_the_anniversary_teaches_more_while_it_lasts() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn events_of_the_year_begin_and_end_at_their_hour() {
     let (game, _) = start_with(true);
     let at = |date: &str| {
@@ -358,7 +358,7 @@ fn events_of_the_year_begin_and_end_at_their_hour() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn what_only_some_classes_had_is_in_all_of_them() {
     let (game, _) = start();
     check(
@@ -390,7 +390,7 @@ fn what_only_some_classes_had_is_in_all_of_them() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn quests_are_found_by_what_they_keep() {
     let (game, _) = start();
     // Every storage of every quest, and as many that no quest has, against a

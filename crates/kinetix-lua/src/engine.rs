@@ -26,9 +26,9 @@ pub struct ScriptError(#[from] mlua::Error);
 #[derive(Clone, Debug)]
 pub struct Folders {
     /// Scripts written for this server.
-    pub kinetix: PathBuf,
-    /// A folder of Canary whose scripts also run, through the bridge.
-    pub canary: Option<PathBuf>,
+    pub own: PathBuf,
+    /// The folder with what came from Canary, which runs through the bridge.
+    pub ported: Option<PathBuf>,
     /// Whether the events of the year in that folder take place.
     pub festivals: bool,
 }
@@ -164,11 +164,16 @@ impl Engine {
 
     /// Runs the files and tells what they want to hear about in vain.
     fn load_files(&self, folders: &Folders) -> Result<Vec<(String, u32)>, ScriptError> {
-        let text = |path: &Path| path.to_string_lossy().replace('\\', "/");
+        // Scripts name files from their folder, so where that is has to be told
+        // from what is inside it.
+        let text = |path: &Path| {
+            let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+            path.to_string_lossy().replace('\\', "/")
+        };
         let load: Function = self.kinetix.get("load")?;
-        load.call::<()>(text(&folders.kinetix))?;
+        load.call::<()>(text(&folders.own))?;
         let mut unheard = Vec::new();
-        if let Some(canary) = &folders.canary {
+        if let Some(ported) = &folders.ported {
             let parts = self.lua.create_table()?;
             for (name, source) in BRIDGE {
                 let part = self.lua.load(source).set_name(format!("@bridge/{name}"));
@@ -176,7 +181,7 @@ impl Engine {
                 parts.set(name, part)?;
             }
             let load: Function = parts.get("loading")?;
-            load.call::<()>((text(canary), folders.festivals))?;
+            load.call::<()>((text(ported), folders.festivals))?;
             let ignored: Table = parts.get("ignored")?;
             for pair in ignored.pairs::<String, u32>() {
                 unheard.push(pair?);

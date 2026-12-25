@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use common::Game;
 use kinetix_core::{Data, Position, Spot, Tenant};
@@ -27,10 +27,10 @@ const INSIDE: Position = Position::new(105, 105, 7);
 const OUTSIDE: Position = Position::new(115, 105, 7);
 
 fn start() -> Game {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
     let tiles: Vec<_> = (0..400)
         .map(|n| RawTile {
             position: Position::new(100 + n % 20, 100 + n / 20, 7),
@@ -57,8 +57,8 @@ fn start() -> Game {
     }]);
     let mut game = Game::new(world, INSIDE);
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary),
+        own: common::own_scripts(),
+        ported: Some(content),
         festivals: false,
     };
     game.engine.load(&folders).unwrap();
@@ -131,7 +131,7 @@ impl Game {
 }
 
 #[test]
-#[ignore = "needs KINETIX_CANARY"]
+#[ignore = "needs the content and the map"]
 fn a_hireling_serves_what_it_learned() {
     let mut game = start();
     game.old("assert(me:addNewHireling('Rosa', HIRELING_SEX.FEMALE)) assert(me:getHirelingsCount() == 1)");
@@ -205,7 +205,7 @@ fn a_hireling_serves_what_it_learned() {
 }
 
 #[test]
-#[ignore = "needs KINETIX_CANARY"]
+#[ignore = "needs the content and the map"]
 fn dishes_are_paid_for_and_kept_in_the_store_inbox() {
     let mut game = start();
     game.old("me:addNewHireling('Otto', HIRELING_SEX.MALE) me:enableHirelingSkill('cooker')");
@@ -249,7 +249,7 @@ fn dishes_are_paid_for_and_kept_in_the_store_inbox() {
 }
 
 #[test]
-#[ignore = "needs KINETIX_CANARY"]
+#[ignore = "needs the content and the map"]
 fn only_its_master_dresses_it_and_sends_it_home() {
     let mut game = start();
     game.old("me:addNewHireling('Rosa', HIRELING_SEX.FEMALE)");
@@ -284,7 +284,7 @@ fn only_its_master_dresses_it_and_sends_it_home() {
 }
 
 #[test]
-#[ignore = "needs KINETIX_CANARY"]
+#[ignore = "needs the content and the map"]
 fn the_store_finds_what_it_asks_for() {
     let mut game = start();
     game.old(

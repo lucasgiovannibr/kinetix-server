@@ -28,10 +28,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     types.apply_xml(&fs::read(next()?)?)?;
     let map = BaseMap::load(File::open(next()?)?, &types)?;
     let world = Rc::new(RefCell::new(World::new(map, types)));
-    let kinetix = next()?;
+    let own = next()?;
     let folders = Folders {
-        kinetix,
-        canary: paths.next(),
+        own,
+        ported: paths.next(),
         festivals: false,
     };
 

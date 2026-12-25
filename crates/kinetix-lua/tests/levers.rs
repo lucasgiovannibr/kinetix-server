@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{env, fs, fs::File, path::PathBuf};
+use std::{fs, fs::File};
 
 use common::Game;
 use kinetix_core::{Data, Position};
@@ -94,18 +94,18 @@ fn window(message: &[u8]) -> Window {
 }
 
 fn start() -> Game {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
-    let rooms = canary.join("data-otservbr-global/world/custom/make-believe.otbm");
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
+    let rooms = content.join("world/custom/make-believe.otbm");
     let map = BaseMap::load(File::open(rooms).unwrap(), &types).unwrap();
     let mut world = World::new(map, types);
     world.number_items_from(1_000);
     let mut game = Game::new(world, FIRST);
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary),
+        own: common::own_scripts(),
+        ported: Some(content),
         festivals: false,
     };
     game.engine.load(&folders).unwrap();
@@ -223,7 +223,7 @@ impl Game {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_lever_opens_the_window_and_the_leader_starts_the_fight() {
     let mut game = start();
     let (leader, friend) = (game.player, game.friend());
@@ -283,7 +283,7 @@ fn the_lever_opens_the_window_and_the_leader_starts_the_fight() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_difficulty_changes_the_fight_and_what_it_leaves() {
     let mut game = start();
     let leader = game.player;
@@ -344,7 +344,7 @@ fn the_difficulty_changes_the_fight_and_what_it_leaves() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn learning_leaves_nothing_and_counts_for_nothing() {
     let mut game = start();
     let leader = game.player;

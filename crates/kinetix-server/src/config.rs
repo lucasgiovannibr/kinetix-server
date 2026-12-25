@@ -15,7 +15,6 @@ pub struct Config {
     pub network: Network,
     pub database: Database,
     pub data: Data,
-    pub scripts: Scripts,
     #[serde(default)]
     pub rates: Rates,
     pub status: Option<Status>,
@@ -35,6 +34,9 @@ pub struct World {
     /// gives nothing.
     #[serde(default)]
     pub welcome_back_after: u16,
+    /// Whether the events of the year take place.
+    #[serde(default = "yes")]
+    pub festivals: bool,
 }
 
 /// The kind of world, by the names of the official game.
@@ -97,35 +99,37 @@ impl fmt::Debug for Database {
     }
 }
 
+/// What the game is made of. Everything is in one folder.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Data {
-    /// The map. With several files, the later ones lie over the earlier.
+    pub folder: PathBuf,
+    /// The map, in the folder `world` of that one. With several files, the
+    /// later ones lie over the earlier.
     #[serde(deserialize_with = "one_or_more")]
     pub map: Vec<PathBuf>,
-    /// Item types, from the client files.
-    pub appearances: PathBuf,
-    /// Item rules the client files do not have.
-    pub items: PathBuf,
-    /// Where monsters live. Without it, only scripts bring them.
-    #[serde(default, deserialize_with = "one_or_more")]
-    pub monsters: Vec<PathBuf>,
-    /// Where NPCs stay.
-    #[serde(default, deserialize_with = "one_or_more")]
-    pub npcs: Vec<PathBuf>,
-    /// Which houses there are. Without it, nobody owns any.
-    #[serde(default, deserialize_with = "one_or_more")]
-    pub houses: Vec<PathBuf>,
-    /// The list of raids. Without it, only scripts bring them.
-    pub raids: Option<PathBuf>,
-    /// The list of imbuements. Without it there are none.
-    pub imbuements: Option<PathBuf>,
-    /// What can be learned about weapons, from the client files. Without it
-    /// there is nothing to learn.
-    pub proficiencies: Option<PathBuf>,
-    /// Lists of outfits, mounts and familiars.
-    #[serde(default)]
-    pub looks: Vec<PathBuf>,
+}
+
+impl Data {
+    pub fn item(&self, name: &str) -> PathBuf {
+        self.folder.join("items").join(name)
+    }
+
+    /// The files of the map.
+    pub fn maps(&self) -> impl Iterator<Item = PathBuf> {
+        let world = self.folder.join("world");
+        self.map.iter().map(move |map| world.join(map))
+    }
+
+    /// What goes along with each file of the map and has its name, as map
+    /// editors write it: `world.otbm` may have `world-house.xml`.
+    pub fn along(&self, what: &str) -> impl Iterator<Item = PathBuf> {
+        self.maps().filter_map(move |map| {
+            let mut name = map.file_stem()?.to_owned();
+            name.push(format!("-{what}.xml"));
+            Some(map.with_file_name(name)).filter(|path| path.exists())
+        })
+    }
 }
 
 /// Reads a path or a list of paths.
@@ -205,18 +209,6 @@ impl Rates {
     }
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Scripts {
-    /// Scripts written for this server.
-    pub folder: PathBuf,
-    /// A folder of Canary whose scripts also run. It is only read.
-    pub canary: Option<PathBuf>,
-    /// Whether the events of the year of that server take place.
-    #[serde(default = "yes")]
-    pub festivals: bool,
-}
-
 fn yes() -> bool {
     true
 }
@@ -291,31 +283,10 @@ impl Config {
     /// Paths are relative to the configuration file, wherever the server is
     /// started from.
     fn start_paths_at(&mut self, folder: &Path) {
-        let paths = [
-            &mut self.network.rsa_key,
-            &mut self.data.appearances,
-            &mut self.data.items,
-            &mut self.scripts.folder,
-        ];
-        let optional = [
-            &mut self.scripts.canary,
-            &mut self.data.raids,
-            &mut self.data.imbuements,
-            &mut self.data.proficiencies,
-        ];
-        for path in
-            paths
-                .into_iter()
-                .chain(optional.into_iter().flatten())
-                .chain(&mut self.data.looks)
-                .chain(&mut self.data.map)
-                .chain(&mut self.data.monsters)
-                .chain(&mut self.data.npcs)
-                .chain(&mut self.data.houses)
-                .chain(self.backup.iter_mut().flat_map(|backup| {
-                    [&mut backup.folder].into_iter().chain(&mut backup.programs)
-                }))
-        {
+        let paths = [&mut self.network.rsa_key, &mut self.data.folder];
+        let backup = self.backup.iter_mut();
+        let backup = backup.flat_map(|it| [&mut it.folder].into_iter().chain(&mut it.programs));
+        for path in paths.into_iter().chain(backup) {
             *path = folder.join(&*path);
         }
     }
@@ -330,23 +301,38 @@ mod tests {
         let mut config: Config =
             toml::from_str(include_str!("../../../config.example.toml")).unwrap();
         assert_eq!(config.world.name, "Kinetix");
-        assert_eq!(config.scripts.canary, None);
         let rates = config.rates.check().unwrap();
         assert_eq!(rates.experience, [(1, 1.0)]);
         config.rates.loot = f64::NAN;
         assert!(config.rates.check().is_err());
         assert!(!format!("{config:?}").contains(&config.database.password));
         assert_eq!(config.data.map.len(), 1);
-        assert!(config.data.npcs.is_empty());
-        config.data.npcs = vec!["one.xml".into(), "/other.xml".into()];
-        config.scripts.canary = Some("/elsewhere".into());
         config.start_paths_at(Path::new("/server"));
-        assert_eq!(config.scripts.folder, Path::new("/server/data"));
-        assert_eq!(config.scripts.canary, Some("/elsewhere".into()));
+        assert_eq!(config.data.folder, Path::new("/server/data"));
         assert_eq!(
-            config.data.npcs,
-            [Path::new("/server/one.xml"), Path::new("/other.xml")]
+            config.data.maps().collect::<Vec<_>>(),
+            [Path::new("/server/data/world/world.otbm")]
         );
+    }
+
+    #[test]
+    fn what_goes_along_with_a_map_has_its_name() {
+        let folder = std::env::temp_dir().join(format!("kinetix-maps-{}", std::process::id()));
+        fs::create_dir_all(folder.join("world/more")).unwrap();
+        for name in ["one-npc.xml", "more/two-npc.xml", "three-npc.xml"] {
+            fs::write(folder.join("world").join(name), "").unwrap();
+        }
+        let data = Data {
+            folder: folder.clone(),
+            map: vec!["one.otbm".into(), "more/two.otbm".into()],
+        };
+        let world = folder.join("world");
+        assert_eq!(
+            data.along("npc").collect::<Vec<_>>(),
+            [world.join("one-npc.xml"), world.join("more/two-npc.xml")]
+        );
+        assert_eq!(data.along("house").count(), 0);
+        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
@@ -373,10 +359,7 @@ mod tests {
     #[test]
     fn a_map_may_have_several_files() {
         let text = include_str!("../../../config.example.toml");
-        let several = text.replace(
-            "map = \"data/world/world.otbm\"",
-            "map = [\"one.otbm\", \"two.otbm\"]",
-        );
+        let several = text.replace("map = \"world.otbm\"", "map = [\"one.otbm\", \"two.otbm\"]");
         let config: Config = toml::from_str(&several).unwrap();
         assert_eq!(
             config.data.map,

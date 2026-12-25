@@ -30,3 +30,9 @@
 .vs/
 Thumbs.db
 .DS_Store
+
+# The map, too big for GitHub, and what comes from the client of the game.
+# The small maps that quests and events lay over it are in folders of their own.
+/data/world/*.otbm
+/data/items/appearances.dat
+/data/items/proficiencies.json

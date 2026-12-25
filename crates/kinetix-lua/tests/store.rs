@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{collections::BTreeMap, env, fs, path::PathBuf};
+use std::{collections::BTreeMap, fs};
 
 use common::Game;
 use kinetix_core::{CoinDetails, Coins, Data, Position, Price, Sibling, StoreEntry};
@@ -48,10 +48,10 @@ struct Shop {
 }
 
 fn start() -> Shop {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
     let tiles: Vec<_> = (0..400)
         .map(|n| RawTile {
             position: Position::new(100 + n % 20, 100 + n / 20, 7),
@@ -67,13 +67,13 @@ fn start() -> Shop {
     let mut world = World::new(BaseMap::from_tiles(&tiles, &types).unwrap(), types);
     world.number_items_from(1_000);
     for file in ["outfits", "mounts"] {
-        let text = fs::read_to_string(canary.join(format!("data/XML/{file}.xml"))).unwrap();
+        let text = fs::read_to_string(content.join(format!("items/{file}.xml"))).unwrap();
         world.wardrobe.read(&text).unwrap();
     }
     let game = Game::new(world, Position::new(105, 105, 7));
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary),
+        own: common::own_scripts(),
+        ported: Some(content),
         festivals: false,
     };
     game.engine.load(&folders).unwrap();
@@ -302,7 +302,7 @@ fn rich() -> Coins {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn every_kind_of_product_can_be_bought() {
     let mut shop = start();
     shop.coins = rich();
@@ -364,7 +364,7 @@ fn every_kind_of_product_can_be_bought() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn an_account_buys_another_main_character() {
     const CHOSEN: u8 = 4;
     let mut shop = start();
@@ -405,7 +405,7 @@ fn an_account_buys_another_main_character() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn no_character_leaves_for_a_world_that_is_not_there() {
     const WORLD: u8 = 2;
     let mut shop = start();
@@ -428,7 +428,7 @@ fn no_character_leaves_for_a_world_that_is_not_there() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn coins_leave_only_for_what_was_given() {
     let mut shop = start();
     let price = shop.offer("Gold Pouch").1;
@@ -496,7 +496,7 @@ fn coins_leave_only_for_what_was_given() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_bundle_is_given_whole_or_not_at_all() {
     let mut shop = start();
     shop.coins = rich();
@@ -531,7 +531,7 @@ fn a_bundle_is_given_whole_or_not_at_all() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_boost_costs_more_each_time_until_the_next_day() {
     let mut shop = start();
     shop.coins = rich();
@@ -553,7 +553,7 @@ fn the_boost_costs_more_each_time_until_the_next_day() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn names_and_hirelings_are_paid_when_they_are_told() {
     let mut shop = start();
     shop.coins = rich();
@@ -604,7 +604,7 @@ fn names_and_hirelings_are_paid_when_they_are_told() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn cosmetic_tokens_pay_only_for_looks() {
     let mut shop = start();
     shop.old(&format!("{ME} me:setCosmeticTokens(100000)"));
@@ -632,7 +632,7 @@ fn cosmetic_tokens_pay_only_for_looks() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn only_transferable_coins_are_given_to_others() {
     let mut shop = start();
     shop.coins = Coins {
@@ -658,7 +658,7 @@ fn only_transferable_coins_are_given_to_others() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_line_about_coins_of_the_market_can_be_examined() {
     let mut shop = start();
     let line = 77_u32.to_le_bytes();
@@ -720,7 +720,7 @@ fn a_line_about_coins_of_the_market_can_be_examined() {
 /// opened, and coins were never items. The scripts Canary has for them would
 /// give premium and coins for nothing, so they stay without effect.
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn no_item_gives_premium_or_coins() {
     const PREMIUM_SCROLL: u16 = 14758;
     const TIBIA_COINS: u16 = 22118;

@@ -1,7 +1,7 @@
 -- Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 -- SPDX-License-Identifier: GPL-2.0-only
 
--- Loads the folders of Canary in the order it does.
+-- Loads the content that came from Canary, in the order its scripts expect.
 local kinetix, parts = ...
 local native, classes = kinetix.native, parts.classes
 
@@ -17,21 +17,18 @@ debug = {
 }
 
 local function read_settings(folder)
-	for _, name in ipairs({ "config.lua", "config.lua.dist" }) do
-		local source = native.read(folder .. "/" .. name)
-		local chunk = source and loadstring(source, "@" .. name)
-		if chunk then
-			local values = {}
-			setfenv(chunk, setmetatable(values, { __index = { os = os, math = math, string = string } }))
-			chunk()
-			-- Only what scripts may know: passwords are not among the settings.
-			for _, setting in pairs(parts.settings) do
-				parts.config[setting[1]] = rawget(values, setting[1])
-			end
-			return
-		end
+	local path = folder .. "/settings.lua"
+	local source, reason = native.read(path)
+	local chunk = source and loadstring(source, "@settings.lua")
+	if not chunk then
+		error(reason or path .. " has a mistake", 0)
 	end
-	error("there is no config.lua in " .. folder, 0)
+	local values = {}
+	setfenv(chunk, setmetatable(values, { __index = { math = math } }))
+	chunk()
+	for _, setting in pairs(parts.settings) do
+		parts.config[setting[1]] = rawget(values, setting[1])
+	end
 end
 
 -- What the library of Canary does in a way that has no place here.
@@ -58,8 +55,7 @@ end
 return function(folder, has_festivals)
 	read_settings(folder)
 	parts.folder = folder
-	local core = folder .. "/" .. configManager.getString("CORE_DIRECTORY")
-	local pack = folder .. "/" .. configManager.getString("DATA_DIRECTORY")
+	local core, pack = folder .. "/base", folder .. "/global"
 
 	-- Scripts read what is in the folder and leave it as it is. They have no
 	-- way to run programs.
@@ -77,8 +73,7 @@ return function(folder, has_festivals)
 			end
 			local place = path:gsub("\\", "/")
 			local inside = place:sub(1, #folder + 1):lower() == folder:lower() .. "/"
-			-- The settings have the password of the database.
-			if not inside or place:find("..", 1, true) or place:lower():find("config.lua", 1, true) then
+			if not inside or place:find("..", 1, true) then
 				return nil, "scripts read only what is in their folder"
 			end
 			return open(path, mode)
@@ -137,62 +132,11 @@ return function(folder, has_festivals)
 		kinetix.run_file(chunk, reason, short(path))
 	end
 
-	-- Brings the database of Canary up to date; this server has its own.
-	local skipped = { ["register_migrations.lua"] = true, game_migrations = true }
-	-- Done by this server in another place.
-	local replaced = {
-		["creaturescripts/player/login.lua"] = true,
-		-- The world knows the costs of the forge and shares the dust itself.
-		["systems/item_tiers.lua"] = true,
-		["creaturescripts/monster/forge_kill.lua"] = true,
-		-- The engine keeps the deaths, the wars, the prizes of bosses and what
-		-- friends allow each other.
-		["creaturescripts/player/death.lua"] = true,
-		["creaturescripts/player/guild_motd.lua"] = true,
-		["globalevents/update_guild_war_status.lua"] = true,
-		["systems/reward_chest.lua"] = true,
-		["eventcallbacks/player/on_login_complete_friends.lua"] = true,
-		-- These put the database of Canary in order.
-		["globalevents/server_initialization.lua"] = true,
-		["globalevents/update.lua"] = true,
-		-- In `hazard.lua`. The bonus of loot is no longer in the game.
-		["systems/hazard_primal.lua"] = true,
-		["quests/the_primal_ordeal/creaturescripts_the_primal_menace_killed.lua"] = true,
-		["eventcallbacks/monster/ondroploot_hazard.lua"] = true,
-		["eventcallbacks/party/on_disband.lua"] = true,
-		-- In `soulpit.lua`.
-		["quests/soulpit/exalted_core.lua"] = true,
-		["quests/soulpit/ondroploot_soul_core.lua"] = true,
-		["quests/soulpit/soul_prism.lua"] = true,
-		["quests/soulpit/soulpit_creatureevents.lua"] = true,
-		["quests/soulpit/soulpit_fight.lua"] = true,
-		["quests/soulpit/soulpit_intensehex.lua"] = true,
-		["quests/soulpit/soulpit_opressor.lua"] = true,
-		-- In `echoes.lua`.
-		["globalevents/echo_raids.lua"] = true,
-		["talkactions/god/echo_raid.lua"] = true,
-		-- In `hirelings.lua`.
-		["npc/hireling.lua"] = true,
-		["actions/items/hireling_lamp.lua"] = true,
-		["globalevents/hireling_save.lua"] = true,
-		-- Premium time and coins are bought with coins, which are of the
-		-- website: no item gives them.
-		["actions/items/premium_scroll.lua"] = true,
-		["actions/items/store_coins.lua"] = true,
-		-- The engine has the welcome back gift.
-		["creaturescripts/others/returner.lua"] = true,
-		-- Not in the official game.
-		["talkactions/player/livestream_system.lua"] = true,
-		-- In `records.lua`.
-		["actions/other/outfit_memorial.lua"] = true,
-	}
-
 	local function run_folder(path, is_library)
 		for _, file in ipairs(native.files(path)) do
 			local parent, name = file:match("([^/]+)/([^/]+)$")
 			local other = not is_library and (parent == "lib" or parent == "events")
-			local ours = skipped[name] or skipped[parent] or replaced[file:match("scripts/(.*)$") or file:match("npc/.*$")]
-			if name:sub(1, 1) ~= "#" and not ours and not other then
+			if name:sub(1, 1) ~= "#" and not other then
 				run(file)
 			end
 		end
@@ -213,9 +157,9 @@ return function(folder, has_festivals)
 	run_folder(pack .. "/scripts/lib", true)
 	run_folder(pack .. "/scripts")
 	parts.monsters.take_over()
-	run_folder(pack .. "/monster")
+	run_folder(folder .. "/monsters")
 	parts.npcs.take_over()
-	run_folder(pack .. "/npc")
+	run_folder(folder .. "/npcs")
 	parts.records.after_scripts()
 	parts.soulpit.after_scripts()
 	parts.echoes.after_scripts()

@@ -9,9 +9,8 @@ mod common;
 
 use std::{
     collections::{HashMap, VecDeque},
-    env, fs,
+    fs,
     fs::File,
-    path::PathBuf,
 };
 
 use common::Game;
@@ -37,21 +36,21 @@ const WAYS: [Direction; 8] = [
 ];
 
 fn start() -> Game {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
-    let map = File::open(canary.join("data-otservbr-global/world/otservbr.otbm")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
+    let map = File::open(content.join("world/otservbr.otbm")).unwrap();
     let mut world = World::new(BaseMap::load(map, &types).unwrap(), types);
     world.number_items_from(1_000);
     let game = Game::new(world, Position::new(32_369, 32_241, 7));
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary.clone()),
+        own: common::own_scripts(),
+        ported: Some(content.clone()),
         festivals: false,
     };
     game.engine.load(&folders).unwrap();
-    let places = fs::read_to_string(canary.join("data-otservbr-global/world/otservbr-npc.xml"));
+    let places = fs::read_to_string(content.join("world/otservbr-npc.xml"));
     let places = spawns::read(&places.unwrap()).unwrap();
     game.world.borrow_mut().settle_npcs(&places);
     game.engine.startup(game.now);
@@ -191,7 +190,7 @@ impl Game {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_queen_of_the_banshees_from_the_first_lever_to_the_last_chest() {
     let mut game = start();
     {
@@ -408,7 +407,7 @@ fn no_entry(game: &mut Game) {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn taints_of_the_soul_war_make_its_monsters_hit_harder() {
     let mut game = start();
     // The first place of the furious crater where someone can stand.

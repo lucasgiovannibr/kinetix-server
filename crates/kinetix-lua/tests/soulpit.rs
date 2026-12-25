@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{env, fs, fs::File, path::PathBuf};
+use std::{fs, fs::File};
 
 use common::Game;
 use kinetix_core::{Position, Spot};
@@ -20,17 +20,17 @@ const OBELISK: Position = Position::new(32_375, 31_157, 8);
 const RAT: u16 = 21;
 
 fn start() -> Game {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
-    let map = File::open(canary.join("data-otservbr-global/world/otservbr.otbm")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
+    let map = File::open(content.join("world/otservbr.otbm")).unwrap();
     let mut world = World::new(BaseMap::load(map, &types).unwrap(), types);
     world.number_items_from(1_000);
     let game = Game::new(world, START);
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary),
+        own: common::own_scripts(),
+        ported: Some(content),
         festivals: false,
     };
     game.engine.load(&folders).unwrap();
@@ -144,7 +144,7 @@ impl Game {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_fight_goes_from_the_core_to_the_mastery() {
     let mut game = start();
     game.old(
@@ -196,7 +196,7 @@ fn a_fight_goes_from_the_core_to_the_mastery() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_fight_ends_by_itself() {
     let mut game = start();
     // The time is over.
@@ -224,7 +224,7 @@ fn a_fight_ends_by_itself() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn scripts_give_and_take_masteries() {
     let game = start();
     game.old(
@@ -280,7 +280,7 @@ fn changed(game: &mut Game, what: u16, core: u16) -> i32 {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn each_change_gives_one_core_of_the_right_difficulty() {
     const PRISM: u16 = 49_164;
     const EXALTED: u16 = 37_110;
@@ -309,7 +309,7 @@ fn each_change_gives_one_core_of_the_right_difficulty() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn only_fiendish_ones_leave_cores() {
     const TIMES: u32 = 400;
     let game = start();
@@ -367,7 +367,7 @@ fn only_fiendish_ones_leave_cores() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn an_oppressing_one_binds_frightens_and_weakens() {
     let mut game = start();
     game.place(Position::new(32_375, 31_145, 8));
@@ -415,7 +415,7 @@ fn an_oppressing_one_binds_frightens_and_weakens() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn masteries_of_the_old_server_are_known_on_arrival() {
     let mut game = start();
     game.run(

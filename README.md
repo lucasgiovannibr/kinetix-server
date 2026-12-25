@@ -18,7 +18,7 @@
 
 Servidor de MMORPG de código aberto para o protocolo 15.40. O motor é novo, feito em Rust, e o conteúdo do jogo fica em scripts Lua.
 
-O [Canary](https://github.com/opentibiabr/canary) serve de referência para o protocolo e as regras, e a maior parte dos scripts dele já roda aqui sem alteração.
+O [Canary](https://github.com/opentibiabr/canary) serve de referência para o protocolo e as regras, e parte do conteúdo em [`data/`](data/README.md) veio dele.
 
 > **Em desenvolvimento.** Já dá para jogar, mas o Kinetix ainda não está pronto para um servidor aberto ao público.
 
@@ -49,20 +49,19 @@ Medido em 24 de dezembro de 2026, no mesmo computador, com o mesmo mapa e os mes
 
 Pegue o pacote para Windows ou Linux na página de [downloads](https://github.com/lucasgiovannibr/kinetix-server/releases/tag/dev), extraia e siga o `LEIA-ME.txt`. Ele é refeito a cada mudança que passa nos testes.
 
-O pacote traz só o servidor. Para jogar você também precisa de:
+O pacote traz o servidor e o conteúdo do jogo. Para jogar você também precisa de:
 
 - um banco MySQL 8;
-- um servidor [Canary](https://github.com/lucasgiovannibr/canary), com o banco e os arquivos de itens;
-- o [mapa](https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm), com cerca de 185 MB, que o Canary baixa sozinho na primeira vez que é aberto;
-- o [site](https://github.com/lucasgiovannibr/kinetix-aac), que faz o login;
-- o [cliente](https://github.com/lucasgiovannibr/kinetix-otc).
+- o [site](https://github.com/lucasgiovannibr/kinetix-aac), que faz o login. Por enquanto, as contas ainda usam as tabelas do [Canary](https://github.com/lucasgiovannibr/canary);
+- o [cliente](https://github.com/lucasgiovannibr/kinetix-otc);
+- dois arquivos do seu cliente 15.40 e um mapa, como o [do Canary](https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm), com cerca de 185 MB. O [guia da pasta `data`](data/README.md) diz onde colocar cada um.
 
 ### Compilar
 
 Além da lista acima, você precisa do [Rust](https://rustup.rs) e de um compilador C.
 
 1. Copie `config.example.toml` para `config.toml`.
-2. Informe no arquivo a chave RSA, o mundo, os bancos, o mapa, os arquivos de itens e os scripts. Cada opção tem uma explicação ao lado.
+2. Informe no arquivo a chave RSA, o mundo, os bancos e o nome do mapa. Cada opção tem uma explicação ao lado.
 3. Execute:
 
 ```sh

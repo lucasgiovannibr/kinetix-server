@@ -17,6 +17,9 @@ pvp = "open"
 # and must use the same number. On a world that was closed for longer than
 # this, everybody would get it.
 # welcome_back_after = 180
+# The events of the year (data/base/json/eventscheduler/events.json) begin and
+# end by themselves. False leaves them out.
+# festivals = true
 
 [network]
 # Address clients connect to for the game.
@@ -42,37 +45,13 @@ name = "kinetix"
 website = "website"
 
 [data]
-# One file or a list of them; the later ones lie over the earlier.
-map = "data/world/world.otbm"
-# Item types: the appearances file of the 15.40 client.
-appearances = "data/items/appearances.dat"
-# Item rules the client file does not have, such as stairs.
-items = "data/items/items.xml"
-# Where monsters live, in the format of the map editors. Their kinds come from
-# the scripts. This, the NPCs and the houses may also be lists.
-# monsters = "data/world/monsters.xml"
-# The same for NPCs.
-# npcs = "data/world/npcs.xml"
-# Names, rents and sizes of the houses of the map.
-# houses = "data/world/houses.xml"
-# The list of raids, next to the files it names.
-# raids = "data/raids/raids.xml"
-# The imbuements there are.
-# imbuements = "data/imbuements.xml"
-# What there is to learn about weapons: the proficiencies file of the 15.40
-# client.
-# proficiencies = "data/items/proficiencies.json"
-# Outfits, mounts and familiars, in as many files as wanted.
-# looks = ["data/outfits.xml", "data/mounts.xml", "data/familiars.xml"]
-
-[scripts]
+# Everything the game is made of: items, world, monsters, NPCs, raids and
+# scripts. The README.md in it tells what each part is.
 folder = "data"
-# The main folder of a Canary server, to also run the scripts it has. It is
-# only read. Scripts of the folder above come first where both do the same.
-# canary = "../canary"
-# The events of the year of that server (json/eventscheduler/events.json) begin
-# and end by themselves. False leaves them out.
-# festivals = true
+# One file or a list of them, in data/world; the later ones lie over the earlier.
+# What map editors write next to a map comes along by its name: for world.otbm,
+# world-monster.xml, world-npc.xml and world-house.xml.
+map = "world.otbm"
 
 # A page that shows how the server is doing: pace, players, memory and database,
 # with the last hour. It has no password, so it only works on the computer of

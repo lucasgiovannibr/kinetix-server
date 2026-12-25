@@ -7,26 +7,29 @@ Faça cópia dos seus bancos antes de usar.
 
 O QUE VEM NESTE PACOTE
 
-O servidor já compilado e os scripts próprios do Kinetix. Não é preciso
-instalar o Rust.
+O servidor já compilado e a pasta data, com itens, monstros, NPCs, missões e
+scripts. Não é preciso instalar o Rust.
 
 
 O QUE VOCÊ PRECISA TER
 
 1. MySQL 8 instalado e funcionando.
-2. Um servidor Canary com o banco dele, onde ficam as contas e os
-   personagens:
-   https://github.com/lucasgiovannibr/canary
-   O appearances.dat e o items.xml já vêm com ele, na pasta data/items.
-3. O mapa, otservbr.otbm, com cerca de 185 MB. O Canary o baixa sozinho na
-   primeira vez que é aberto, para data-otservbr-global/world. Você também
-   pode baixar direto e colocar nessa pasta:
-   https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm
-4. A chave RSA (key.pem) que combina com o seu cliente. O Canary traz uma.
-5. O site, que faz o login do cliente:
+2. O site, que faz o login do cliente:
    https://github.com/lucasgiovannibr/kinetix-aac
-6. O cliente do jogo:
+   Por enquanto, as contas e os personagens ainda ficam em um banco com as
+   tabelas do Canary: https://github.com/lucasgiovannibr/canary
+3. O cliente do jogo:
    https://github.com/lucasgiovannibr/kinetix-otc
+4. Dois arquivos da pasta assets do seu cliente 15.40, copiados para
+   data/items com estes nomes:
+
+       appearances-....dat       vira   appearances.dat
+       proficiencies-....json    vira   proficiencies.json
+
+5. O mapa, em data/world. O conteúdo que vem no pacote foi feito para este,
+   com cerca de 185 MB:
+   https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm
+6. A chave RSA (key.pem) que combina com o seu cliente, na pasta do servidor.
 
 Nada disso vem neste pacote. Cada endereço acima explica como instalar a sua
 parte.
@@ -52,11 +55,11 @@ COMO USAR
    [network]    rsa_key: a chave RSA
    [database]   usuário e senha do MySQL; name: o banco criado no passo 1;
                 website: o banco do site, com as contas
-   [data]       map, appearances e items: onde estão os seus arquivos
-   [scripts]    canary: a pasta do Canary, para usar também os scripts dele
+   [data]       map: o nome do mapa em data/world, como "otservbr.otbm"
 
    Tire o # do começo de uma linha para ativar a opção. No Windows, escreva
-   os caminhos com barra normal: "C:/canary/data-otservbr-global/world/otservbr.otbm"
+   os caminhos com barra normal, "assim/key.pem". O arquivo
+   data/README.md explica o que há em cada pasta.
 
 4. Abra o iniciar.bat de novo, ou no Linux:
 
@@ -102,8 +105,9 @@ arquivo é a universal, três horas à frente de Brasília.
 
 ATUALIZAR
 
-Baixe o pacote novo e extraia por cima. O seu config.toml não vem no pacote,
-então continua como está.
+Baixe o pacote novo e extraia por cima. O config.toml, o mapa e os arquivos do
+cliente não vêm no pacote, então continuam como estão. Se você mudou algo na
+pasta data, guarde uma cópia antes.
 
 
 PROBLEMAS

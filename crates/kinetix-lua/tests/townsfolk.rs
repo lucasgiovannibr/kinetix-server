@@ -3,12 +3,12 @@
 
 //! The NPCs of Canary in their places. Needs its folder:
 //!
-//! `KINETIX_CANARY=<folder> cargo test --release -p kinetix-lua --test townsfolk -- --ignored`
+//! `cargo test --release -p kinetix-lua --test townsfolk -- --ignored`
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;
 
-use std::{collections::BTreeMap, env, fs, fs::File, path::PathBuf};
+use std::{collections::BTreeMap, fs, fs::File};
 
 use common::{Game, own_scripts};
 use kinetix_core::{GuildRank, GuildRecord, GuildSeat, Position};
@@ -22,18 +22,18 @@ const ROPE: u16 = 3003;
 const SHOVEL: u16 = 3457;
 
 fn start() -> Game {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
-    let map = canary.join("data-otservbr-global/world/otservbr.otbm");
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
+    let map = content.join("world/otservbr.otbm");
     let map = BaseMap::load(File::open(map).unwrap(), &types).unwrap();
     let mut world = World::new(map, types);
     world.number_items_from(1_000);
     let game = Game::new(world, Position::new(32_369, 32_241, 7));
     let folders = Folders {
-        kinetix: own_scripts(),
-        canary: Some(canary.clone()),
+        own: own_scripts(),
+        ported: Some(content.clone()),
         festivals: false,
     };
     let report = game.engine.load(&folders).unwrap();
@@ -61,7 +61,7 @@ fn start() -> Game {
     let mut needs: Vec<_> = needs.into_iter().collect();
     needs.sort_by_key(|(_, count)| -count);
     println!("{without} functions of NPCs wait for {needs:?}");
-    let places = fs::read_to_string(canary.join("data-otservbr-global/world/otservbr-npc.xml"));
+    let places = fs::read_to_string(content.join("world/otservbr-npc.xml"));
     let places = spawns::read(&places.unwrap()).unwrap();
     let (settled, unknown) = game.world.borrow_mut().settle_npcs(&places);
     println!("{settled} NPCs settled; without a kind: {unknown:?}");
@@ -146,7 +146,7 @@ impl Game {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn npcs_of_canary_talk_trade_and_keep_money() {
     let mut game = start();
     game.run("local it = world.players()[1]; assert(it:give(2854)); assert(it:give(3043, 3))");
@@ -309,7 +309,7 @@ fn gold_of_the_guild(game: &mut Game) {
 
 /// Greets every kind of NPC, one of each.
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn every_npc_of_canary_answers() {
     let mut game = start();
     let everyone: BTreeMap<String, CreatureId> = {

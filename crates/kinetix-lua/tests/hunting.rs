@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{env, fs, fs::File, path::PathBuf};
+use std::{fs, fs::File, path::PathBuf};
 
 use common::Game;
 use kinetix_core::{Element, Position, Spot};
@@ -22,11 +22,11 @@ const KNIGHT: u8 = 8;
 const SORCERER: u8 = 5;
 
 fn start() -> Game {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
-    let map = File::open(canary.join("data-otservbr-global/world/otservbr.otbm")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
+    let map = File::open(content.join("world/otservbr.otbm")).unwrap();
     let mut world = World::new(BaseMap::load(map, &types).unwrap(), types);
     world.number_items_from(1_000);
     world.choose_luck(7);
@@ -35,8 +35,8 @@ fn start() -> Game {
     let nothing = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("nothing");
     fs::create_dir_all(nothing.join("scripts")).unwrap();
     let folders = Folders {
-        kinetix: nothing,
-        canary: Some(canary),
+        own: nothing,
+        ported: Some(content),
         festivals: false,
     };
     game.engine.load(&folders).unwrap();
@@ -124,7 +124,7 @@ impl Game {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn spells_runes_and_monsters_of_canary_work() {
     let mut game = start();
     spells_of_a_sorcerer(&mut game);
@@ -315,7 +315,7 @@ fn monsters_fight_back(game: &mut Game) {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn monsters_of_two_sides_fight_each_other() {
     let mut game = start();
     game.become_hunter(KNIGHT, 1_000);
@@ -341,7 +341,7 @@ fn monsters_of_two_sides_fight_each_other() {
 /// Everything that follows `mark` between quotes, in the files of a folder.
 fn quoted(folder: &str, mark: &str) -> Vec<String> {
     let mut found = Vec::new();
-    let mut folders = vec![PathBuf::from(env::var_os("KINETIX_CANARY").unwrap()).join(folder)];
+    let mut folders = vec![common::content().join(folder)];
     while let Some(folder) = folders.pop() {
         for entry in fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
@@ -360,10 +360,10 @@ fn quoted(folder: &str, mark: &str) -> Vec<String> {
 
 /// Script errors go to the log, which this prints.
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn every_monster_of_canary_fights() {
     let mut game = start();
-    let names = quoted("data-otservbr-global/monster", "Game.createMonsterType(\"");
+    let names = quoted("monsters", "Game.createMonsterType(\"");
     assert!(names.len() > 1_600);
     for name in names {
         game.become_hunter(KNIGHT, 1_000);
@@ -401,11 +401,11 @@ fn every_monster_of_canary_fights() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn every_spell_of_canary_can_be_cast() {
     let mut game = start();
     let place = game.position();
-    for words in quoted("data/scripts/spells", ":words(\"") {
+    for words in quoted("base/scripts/spells", ":words(\"") {
         for vocation in [5, 6, 7, 8, 10] {
             println!("casting {words}");
             game.become_hunter(vocation, 1_000);
@@ -444,7 +444,7 @@ fn full_wheel() -> kinetix_game::Points {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_wheel_teaches_spells_of_canary() {
     const TWO_HANDED: u16 = 3265;
     const BOW: u16 = 3350;
@@ -555,7 +555,7 @@ fn the_wheel_teaches_spells_of_canary() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_scroll_of_canary_gives_points_once() {
     const SCROLL: u16 = 43_947;
     let mut game = start();

@@ -127,21 +127,18 @@ fn folder(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 fn own(name: &str, script: &str) -> Folders {
     Folders {
-        kinetix: folder(name, &[("scripts/test.lua", script)]),
-        canary: None,
+        own: folder(name, &[("scripts/test.lua", script)]),
+        ported: None,
         festivals: false,
     }
 }
 
-/// A small folder like the one of Canary.
+/// A small folder with scripts written for Canary.
 fn canary(name: &str, script: &str) -> Folders {
     let files = [
+        ("settings.lua", "houseBuyLevel = 100"),
         (
-            "config.lua",
-            "coreDirectory = 'data'\ndataPackDirectory = 'pack'\nserverName = 'Test'\nmysqlPass = 'secret'",
-        ),
-        (
-            "data/core.lua",
+            "base/core.lua",
             "function Player:sendCancelMessage(text) self:sendTextMessage(MESSAGE_FAILURE, text) end\n\
              rawgetmetatable('Action').__newindex = function(self, key, value)\n\
              if key == 'onUse' then self:onUse(value) return end rawset(self, key, value) end\n\
@@ -158,18 +155,18 @@ fn canary(name: &str, script: &str) -> Folders {
              if key == 'itemid' then return self:getId() elseif key == 'uid' then return self:getUniqueId() end\n\
              return getmetatable(self)[key] end",
         ),
-        ("data/npclib/load.lua", ""),
-        ("data/scripts/lib/none.lua", ""),
-        ("pack/scripts/lib/none.lua", ""),
-        ("pack/scripts/test.lua", script),
+        ("base/npclib/load.lua", ""),
+        ("base/scripts/lib/none.lua", ""),
+        ("global/scripts/lib/none.lua", ""),
+        ("global/scripts/test.lua", script),
     ];
     let canary = folder(&format!("{name}/canary"), &files);
-    // Every server of Canary has both.
-    fs::create_dir_all(canary.join("pack/monster")).unwrap();
-    fs::create_dir_all(canary.join("pack/npc")).unwrap();
+    // There are always both.
+    fs::create_dir_all(canary.join("monsters")).unwrap();
+    fs::create_dir_all(canary.join("npcs")).unwrap();
     Folders {
-        kinetix: folder(&format!("{name}/kinetix"), &[("scripts/none.lua", "")]),
-        canary: Some(canary),
+        own: folder(&format!("{name}/kinetix"), &[("scripts/none.lua", "")]),
+        ported: Some(canary),
         festivals: false,
     }
 }
@@ -324,8 +321,8 @@ fn a_file_that_never_ends_only_leaves_itself_out() {
         ],
     );
     let folders = Folders {
-        kinetix: folder,
-        canary: None,
+        own: folder,
+        ported: None,
         festivals: false,
     };
     game.engine
@@ -354,6 +351,7 @@ fn commands_ask_for_the_rank() {
 #[test]
 fn scripts_of_canary_run_through_the_bridge() {
     let mut game = game();
+    game.world.borrow_mut().name = "Test".into();
     let report = game.load(&canary(
         "bridge",
         "local lever = Action()
@@ -491,9 +489,9 @@ fn scripts_of_canary_cannot_reach_the_system() {
          assert(io.open('new.txt', 'w') == nil)
          assert(not pcall(require, 'ffi'))
          assert(require('os').execute == nil and require('io').popen == nil)
-         assert(io.open('config.lua') == nil and io.open('data/../config.lua') == nil)
+         assert(io.open('../settings.lua') == nil and io.open('base/../settings.lua') == nil)
          assert(io.open('C:/Windows/win.ini') == nil and io.open('/etc/hosts') == nil)
-         assert(io.open('data/core.lua'))
+         assert(io.open('base/core.lua'))
          assert(loadstring(string.dump(function() end)) == nil)
          assert(loadstring('return 5')() == 5)
          assert(not pcall(configManager.getString, 'MYSQL_PASS'))",
@@ -538,7 +536,7 @@ fn modules_of_canary_talk_to_the_client() {
          word:groupType('normal')
          word:register()",
     );
-    let modules = folders.canary.as_ref().unwrap().join("data/modules");
+    let modules = folders.ported.as_ref().unwrap().join("base/modules");
     fs::create_dir_all(modules.join("scripts")).unwrap();
     fs::write(
         modules.join("modules.xml"),
@@ -599,8 +597,8 @@ fn whoever_arrives_hears_the_news() {
     let game = game();
     game.world.borrow_mut().name = "Test".into();
     let report = game.engine.load(&Folders {
-        kinetix: common::own_scripts(),
-        canary: None,
+        own: common::own_scripts(),
+        ported: None,
         festivals: false,
     });
     assert_eq!(report.unwrap().broken, Vec::<String>::new());
@@ -1025,7 +1023,7 @@ fn the_staff_hides_silences_and_closes_the_world() {
         command:register()
         "#,
     );
-    folders.kinetix = common::own_scripts();
+    folders.own = common::own_scripts();
     game.load(&folders);
     let set_rank = |rank| {
         let mut world = game.world.borrow_mut();

@@ -99,8 +99,8 @@ fn game(door: u16, action_id: u16) -> Game {
     world.number_items_from(1_000);
     let game = Game::new(world, at(3, 2));
     let report = game.load(&Folders {
-        kinetix: own_scripts(),
-        canary: None,
+        own: own_scripts(),
+        ported: None,
         festivals: false,
     });
     assert!(report.ready > 5 && report.waiting.is_empty());

@@ -36,6 +36,12 @@ pub fn own_scripts() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")
 }
 
+/// The folder with everything the server runs on. The maps and the files of the
+/// client are not in the repository, so it may be elsewhere.
+pub fn content() -> PathBuf {
+    std::env::var_os("KINETIX_DATA").map_or_else(own_scripts, PathBuf::from)
+}
+
 impl Game {
     pub fn new(world: World, start: Position) -> Self {
         // Script errors show up when a test fails.

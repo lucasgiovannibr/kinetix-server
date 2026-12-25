@@ -138,8 +138,8 @@ async fn run(config: Config) -> Result<()> {
     world.rates = config.rates.check()?;
     world.name = name;
     world.realm = config.world.pvp.into();
-    let monsters = read_spawns(&config.data.monsters)?;
-    let npcs = read_spawns(&config.data.npcs)?;
+    let monsters = read_spawns(config.data.along("monster"))?;
+    let npcs = read_spawns(config.data.along("npc"))?;
     let listener = TcpListener::bind(config.network.listen)
         .await
         .with_context(|| format!("could not listen on {}", config.network.listen))?;
@@ -173,9 +173,10 @@ async fn run(config: Config) -> Result<()> {
     info!("{} offers in the market", market.offers.len());
     world.open_the_market(market.offers, market.deals);
     let scripts = Folders {
-        kinetix: config.scripts.folder,
-        canary: config.scripts.canary,
-        festivals: config.scripts.festivals,
+        ported: Some(config.data.folder.clone())
+            .filter(|folder| folder.join("base/core.lua").exists()),
+        own: config.data.folder,
+        festivals: config.world.festivals,
     };
 
     let (commands, inbox) = mpsc::channel(COMMAND_QUEUE);
@@ -249,17 +250,18 @@ fn load_world(files: &config::Data) -> Result<World> {
     let read =
         |path: &Path| fs::read(path).with_context(|| format!("could not read {}", path.display()));
     let invalid = |path: &Path| format!("invalid file {}", path.display());
-    let mut types = ItemTypes::from_appearances(&read(&files.appearances)?)
-        .with_context(|| invalid(&files.appearances))?;
+    let (appearances, rules) = (files.item("appearances.dat"), files.item("items.xml"));
+    let mut types =
+        ItemTypes::from_appearances(&read(&appearances)?).with_context(|| invalid(&appearances))?;
     types
-        .apply_xml(&read(&files.items)?)
-        .with_context(|| invalid(&files.items))?;
+        .apply_xml(&read(&rules)?)
+        .with_context(|| invalid(&rules))?;
     anyhow::ensure!(!files.map.is_empty(), "the configuration names no map");
     let mut map = MapBuilder::new(&types);
-    for path in &files.map {
+    for path in files.maps() {
         let file =
-            File::open(path).with_context(|| format!("could not open {}", path.display()))?;
-        map.read(file).with_context(|| invalid(path))?;
+            File::open(&path).with_context(|| format!("could not open {}", path.display()))?;
+        map.read(file).with_context(|| invalid(&path))?;
     }
     let map = map.finish();
     info!(
@@ -276,22 +278,23 @@ fn load_world(files: &config::Data) -> Result<World> {
         );
     }
     let mut world = World::new(map, types);
-    for path in &files.houses {
-        let text = fs::read_to_string(path)
-            .with_context(|| format!("could not read {}", path.display()))?;
-        world.load_houses(houses::read(&text).with_context(|| invalid(path))?);
+    let text = |path: &Path| {
+        fs::read_to_string(path).with_context(|| format!("could not read {}", path.display()))
+    };
+    for path in files.along("house") {
+        let houses = houses::read(&text(&path)?).with_context(|| invalid(&path))?;
+        world.load_houses(houses);
     }
-    if let Some(path) = &files.raids {
-        world.load_raids(read_raids(path)?);
+    // A server may go without the rest.
+    let there = |path: PathBuf| Some(path).filter(|path| path.exists());
+    if let Some(path) = there(files.folder.join("raids/raids.xml")) {
+        world.load_raids(read_raids(&path)?);
     }
-    if let Some(path) = &files.imbuements {
-        let text = fs::read_to_string(path)
-            .with_context(|| format!("could not read {}", path.display()))?;
-        world.imbuements = imbuements::read(&text).with_context(|| invalid(path))?;
+    if let Some(path) = there(files.item("imbuements.xml")) {
+        world.imbuements = imbuements::read(&text(&path)?).with_context(|| invalid(&path))?;
     }
-    if let Some(path) = &files.proficiencies {
-        let text = fs::read(path).with_context(|| format!("could not read {}", path.display()))?;
-        let all = Proficiencies::read(&text).with_context(|| invalid(path))?;
+    if let Some(path) = there(files.item("proficiencies.json")) {
+        let all = Proficiencies::read(&read(&path)?).with_context(|| invalid(&path))?;
         let (count, unknown) = (all.count(), all.unknown());
         info!("{count} kinds of weapon to learn about");
         if unknown > 0 {
@@ -299,10 +302,11 @@ fn load_world(files: &config::Data) -> Result<World> {
         }
         world.proficiencies = all;
     }
-    for path in &files.looks {
-        let text = fs::read_to_string(path)
-            .with_context(|| format!("could not read {}", path.display()))?;
-        world.wardrobe.read(&text).with_context(|| invalid(path))?;
+    for name in ["outfits.xml", "mounts.xml", "familiars.xml"] {
+        if let Some(path) = there(files.item(name)) {
+            let looks = world.wardrobe.read(&text(&path)?);
+            looks.with_context(|| invalid(&path))?;
+        }
     }
     Ok(world)
 }
@@ -348,10 +352,10 @@ fn read_raids(path: &Path) -> Result<Vec<Raid>> {
     Ok(all)
 }
 
-fn read_spawns(paths: &[PathBuf]) -> Result<Vec<Spawn>> {
+fn read_spawns(paths: impl Iterator<Item = PathBuf>) -> Result<Vec<Spawn>> {
     let mut all = Vec::new();
     for path in paths {
-        let text = fs::read_to_string(path)
+        let text = fs::read_to_string(&path)
             .with_context(|| format!("could not read {}", path.display()))?;
         let more = spawns::read(&text);
         all.append(&mut more.with_context(|| format!("invalid file {}", path.display()))?);

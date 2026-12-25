@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use common::Game;
 use kinetix_core::Position;
@@ -26,10 +26,10 @@ const INSIDE: Position = Position::new(33_510, 32_750, 13);
 const OUTSIDE: Position = Position::new(33_495, 32_750, 13);
 
 fn start() -> (Game, Report) {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
     let tiles: Vec<_> = (33_490..33_530)
         .flat_map(|x| (32_740..32_760).map(move |y| Position::new(x, y, 13)))
         .map(|position| RawTile {
@@ -44,12 +44,12 @@ fn start() -> (Game, Report) {
     let map = BaseMap::from_tiles(&tiles, &types).unwrap();
     let mut world = World::new(map, types);
     world.number_items_from(1_000);
-    let mounts = String::from_utf8(read("data/XML/mounts.xml")).unwrap();
+    let mounts = String::from_utf8(read("items/mounts.xml")).unwrap();
     world.wardrobe.read(&mounts).unwrap();
     let mut game = Game::new(world, OUTSIDE);
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary),
+        own: common::own_scripts(),
+        ported: Some(content),
         festivals: false,
     };
     let report = game.engine.load(&folders).unwrap();
@@ -95,7 +95,7 @@ fn check(game: &Game, source: &str) {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn all_of_it_is_ready() {
     let (game, report) = start();
     for part in ["hazard", "gnomadness", "primal"] {
@@ -117,7 +117,7 @@ fn all_of_it_is_ready() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_level_follows_the_choice_and_the_party() {
     let (mut game, _) = start();
     check(
@@ -149,7 +149,7 @@ fn the_level_follows_the_choice_and_the_party() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn prizes_come_once_and_at_their_levels() {
     let (game, _) = start();
     check(
@@ -169,7 +169,7 @@ fn prizes_come_once_and_at_their_levels() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn pods_hurt_the_late_and_open_alone() {
     let (mut game, _) = start();
     let hero = friend(&mut game);
@@ -203,7 +203,7 @@ fn pods_hurt_the_late_and_open_alone() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_boss_unlocks_the_next_level_for_who_was_at_the_last() {
     let (mut game, _) = start();
     friend(&mut game);

@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::{collections::BTreeSet, env, fs, fs::File, path::PathBuf};
+use std::{collections::BTreeSet, fs, fs::File};
 
 use common::Game;
 use kinetix_core::Position;
@@ -20,20 +20,20 @@ const ECHO: u16 = 54_133;
 const RAT: u16 = 21;
 
 fn start() -> Game {
-    let canary = PathBuf::from(env::var_os("KINETIX_CANARY").unwrap());
-    let read = |path: &str| fs::read(canary.join(path)).unwrap();
-    let mut types = ItemTypes::from_appearances(&read("data/items/appearances.dat")).unwrap();
-    types.apply_xml(&read("data/items/items.xml")).unwrap();
-    let map = File::open(canary.join("data-otservbr-global/world/otservbr.otbm")).unwrap();
+    let content = common::content();
+    let read = |path: &str| fs::read(content.join(path)).unwrap();
+    let mut types = ItemTypes::from_appearances(&read("items/appearances.dat")).unwrap();
+    types.apply_xml(&read("items/items.xml")).unwrap();
+    let map = File::open(content.join("world/otservbr.otbm")).unwrap();
     let mut world = World::new(BaseMap::load(map, &types).unwrap(), types);
     world.number_items_from(1_000);
     world.choose_luck(5);
     let game = Game::new(world, START);
-    let monsters = read("data-otservbr-global/world/otservbr-monster.xml");
+    let monsters = read("world/otservbr-monster.xml");
     let monsters = spawns::read(&String::from_utf8(monsters).unwrap()).unwrap();
     let folders = Folders {
-        kinetix: common::own_scripts(),
-        canary: Some(canary),
+        own: common::own_scripts(),
+        ported: Some(content),
         festivals: false,
     };
     game.engine.load(&folders).unwrap();
@@ -98,7 +98,7 @@ impl Game {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn every_part_of_the_map_gets_one_where_players_go() {
     let mut game = start();
     let echoes = game.echoes();
@@ -139,7 +139,7 @@ fn every_part_of_the_map_gets_one_where_players_go() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn a_warden_is_defeated_for_points_and_progress() {
     let mut game = start();
     game.old(
@@ -200,7 +200,7 @@ fn a_warden_is_defeated_for_points_and_progress() {
 }
 
 #[test]
-#[ignore = "needs the folder of Canary"]
+#[ignore = "needs the content and the map"]
 fn the_staff_tries_it_with_a_command() {
     let mut game = start();
     let all = game.echoes().len();

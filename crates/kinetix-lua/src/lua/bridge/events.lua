@@ -666,9 +666,13 @@ local function setting(name)
 	if not known then
 		error("the setting " .. tostring(name) .. " does not exist", 3)
 	end
-	-- This server says it, not the configuration of the other one.
+	-- These are in the configuration of the server.
 	if name == configKeys.WORLD_TYPE then
 		return native.realm()
+	end
+	local of_world = native.world_setting(name)
+	if of_world ~= nil then
+		return of_world
 	end
 	local value = parts.config[known[1]]
 	if value == nil then

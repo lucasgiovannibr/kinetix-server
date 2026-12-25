@@ -1,0 +1,1438 @@
+{
+	"events": [
+		{
+			"name": "Rapid Respawn",
+			"startdate": "12/04/2026",
+			"enddate": "12/07/2026",
+			"hour": "06:00",
+			"ingame": {
+				"spawnrate": 200
+			},
+			"description": "Monsters respawn twice as fast.",
+			"colors": {
+				"colordark": "#6e3e00",
+				"colorlight": "#9a5a08"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Christmas",
+			"startdate": "12/12/2026",
+			"enddate": "01/01/2027",
+			"hour": "06:00",
+			"script": "christmas.lua",
+			"description": "Santa Claus visits the cities of Tibia. Ask him for a present, and beware of the Grynch Clan from December 20 on.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "12/12/2026",
+			"enddate": "12/16/2026",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double Loot",
+			"startdate": "12/18/2026",
+			"enddate": "12/21/2026",
+			"hour": "06:00",
+			"ingame": {
+				"lootrate": 200
+			},
+			"description": "The chance of loot from monsters is doubled.",
+			"colors": {
+				"colordark": "#5c4300",
+				"colorlight": "#8a6710"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Winterlight Solstice",
+			"startdate": "12/22/2026",
+			"enddate": "01/11/2027",
+			"hour": "06:00",
+			"script": "winterlight_solstice.lua",
+			"description": "The longest night of the year has come. A boat north of the ship of Svargrond sails to the island of the perchts.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double XP and Skill",
+			"startdate": "12/23/2026",
+			"enddate": "12/28/2026",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 200,
+				"skillrate": 200
+			},
+			"description": "Double experience points from monsters and double skill and magic level training.",
+			"colors": {
+				"colordark": "#002d00",
+				"colorlight": "#1f6b1f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "New Year",
+			"startdate": "12/31/2026",
+			"enddate": "01/04/2027",
+			"hour": "06:00",
+			"script": "new_year.lua",
+			"description": "Tibia welcomes the new year. Ned Nobel sells fireworks rockets near the entrance of Ab'Dendriel.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Tibia Anniversary",
+			"startdate": "01/07/2027",
+			"enddate": "01/11/2027",
+			"hour": "06:00",
+			"script": "anniversary.lua",
+			"description": "Tibia celebrates its birthday. Use old rags on the sewing table in the sorcerer guild of Thais to call the pinata dragons.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Reduced Boss Cooldown",
+			"startdate": "01/08/2027",
+			"enddate": "01/11/2027",
+			"hour": "06:00",
+			"ingame": {
+				"bosscooldown": 50
+			},
+			"description": "The time to wait before facing a boss again is halved for fights during the event.",
+			"colors": {
+				"colordark": "#1d4a5a",
+				"colorlight": "#2c6e86"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "01/12/2027",
+			"enddate": "01/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Forge Time",
+			"startdate": "01/15/2027",
+			"enddate": "01/18/2027",
+			"hour": "06:00",
+			"ingame": {
+				"forgechance": 120
+			},
+			"description": "The success chance of a fusion in the Exaltation Forge is 20 percentage points higher.",
+			"colors": {
+				"colordark": "#2b3e50",
+				"colorlight": "#3d5a73"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Rapid Respawn",
+			"startdate": "01/22/2027",
+			"enddate": "01/25/2027",
+			"hour": "06:00",
+			"ingame": {
+				"spawnrate": 200
+			},
+			"description": "Monsters respawn twice as fast.",
+			"colors": {
+				"colordark": "#6e3e00",
+				"colorlight": "#9a5a08"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Fast Exercise",
+			"startdate": "01/29/2027",
+			"enddate": "02/01/2027",
+			"hour": "06:00",
+			"ingame": {
+				"fastexercise": true
+			},
+			"description": "Training with exercise weapons is twice as fast.",
+			"colors": {
+				"colordark": "#5a3a2a",
+				"colorlight": "#7b4f3a"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Double Bestiary",
+			"startdate": "02/05/2027",
+			"enddate": "02/08/2027",
+			"hour": "06:00",
+			"ingame": {
+				"doublebestiary": true
+			},
+			"description": "Every kill counts twice for the Bestiary.",
+			"colors": {
+				"colordark": "#1f4a4a",
+				"colorlight": "#2f6f6f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "02/12/2027",
+			"enddate": "02/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Valentine's Day",
+			"startdate": "02/14/2027",
+			"enddate": "02/15/2027",
+			"hour": "06:00",
+			"script": "valentines_day.lua",
+			"description": "Love is in the air.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Double Loot",
+			"startdate": "02/19/2027",
+			"enddate": "02/22/2027",
+			"hour": "06:00",
+			"ingame": {
+				"lootrate": 200
+			},
+			"description": "The chance of loot from monsters is doubled.",
+			"colors": {
+				"colordark": "#5c4300",
+				"colorlight": "#8a6710"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "A Piece of Cake",
+			"startdate": "02/21/2027",
+			"enddate": "02/26/2027",
+			"hour": "06:00",
+			"script": "piece_of_cake.lua",
+			"description": "The bakers of Tibia need help. Lure the cake golems into the machines, build a bridge and eat the giant cake south of Cormaya.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "50% More XP",
+			"startdate": "02/26/2027",
+			"enddate": "03/01/2027",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 150
+			},
+			"description": "Monsters give 50% more experience points.",
+			"colors": {
+				"colordark": "#234d00",
+				"colorlight": "#3a7500"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Double XP and Skill",
+			"startdate": "03/05/2027",
+			"enddate": "03/08/2027",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 200,
+				"skillrate": 200
+			},
+			"description": "Double experience points from monsters and double skill and magic level training.",
+			"colors": {
+				"colordark": "#002d00",
+				"colorlight": "#1f6b1f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "03/12/2027",
+			"enddate": "03/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Orcsoberfest",
+			"startdate": "03/14/2027",
+			"enddate": "03/22/2027",
+			"hour": "06:00",
+			"description": "The orcs are celebrating, and everybody is invited to their party.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "The Colours of Magic",
+			"startdate": "03/15/2027",
+			"enddate": "03/23/2027",
+			"hour": "06:00",
+			"script": "colours_of_magic.lua",
+			"description": "Three wizards compete for followers. Look for their envelopes, use the powder on yourself and mix your colour with another player.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double Bosstiary",
+			"startdate": "03/19/2027",
+			"enddate": "03/22/2027",
+			"hour": "06:00",
+			"ingame": {
+				"doublebosstiary": true
+			},
+			"description": "Every boss kill counts twice for the Bosstiary.",
+			"colors": {
+				"colordark": "#3a005a",
+				"colorlight": "#5a1a80"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Chyllfroest",
+			"startdate": "04/01/2027",
+			"enddate": "05/01/2027",
+			"hour": "06:00",
+			"description": "The icy island of Chyllfroest can be reached.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "April's Fools",
+			"startdate": "04/01/2027",
+			"enddate": "04/15/2027",
+			"hour": "06:00",
+			"script": "april_fools.lua",
+			"description": "Undead jesters raid the cities of Tibia once a day. Do not believe everything you see.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Forge Time",
+			"startdate": "04/09/2027",
+			"enddate": "04/12/2027",
+			"hour": "06:00",
+			"ingame": {
+				"forgechance": 120
+			},
+			"description": "The success chance of a fusion in the Exaltation Forge is 20 percentage points higher.",
+			"colors": {
+				"colordark": "#2b3e50",
+				"colorlight": "#3d5a73"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "04/12/2027",
+			"enddate": "04/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Fast Exercise",
+			"startdate": "04/16/2027",
+			"enddate": "04/19/2027",
+			"hour": "06:00",
+			"ingame": {
+				"fastexercise": true
+			},
+			"description": "Training with exercise weapons is twice as fast.",
+			"colors": {
+				"colordark": "#5a3a2a",
+				"colorlight": "#7b4f3a"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Spring into Life",
+			"startdate": "04/16/2027",
+			"enddate": "04/24/2027",
+			"hour": "06:00",
+			"script": "spring_into_life.lua",
+			"description": "Nature awakes. Help spring to arrive.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Boss Loot Bonus",
+			"startdate": "04/23/2027",
+			"enddate": "04/26/2027",
+			"hour": "06:00",
+			"ingame": {
+				"bosslootrate": 150
+			},
+			"description": "The chance of loot from bosses is 50% higher.",
+			"colors": {
+				"colordark": "#5a1a1a",
+				"colorlight": "#862a2a"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Double XP and Skill",
+			"startdate": "04/30/2027",
+			"enddate": "05/03/2027",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 200,
+				"skillrate": 200
+			},
+			"description": "Double experience points from monsters and double skill and magic level training.",
+			"colors": {
+				"colordark": "#002d00",
+				"colorlight": "#1f6b1f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Demon's Lullaby",
+			"startdate": "05/07/2027",
+			"enddate": "05/15/2027",
+			"hour": "06:00",
+			"script": "demons_lullaby.lua",
+			"description": "Take care of a demon baby and bring it back to its mother.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "05/12/2027",
+			"enddate": "05/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double Bestiary",
+			"startdate": "05/21/2027",
+			"enddate": "05/24/2027",
+			"hour": "06:00",
+			"ingame": {
+				"doublebestiary": true
+			},
+			"description": "Every kill counts twice for the Bestiary.",
+			"colors": {
+				"colordark": "#1f4a4a",
+				"colorlight": "#2f6f6f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Reduced Boss Cooldown",
+			"startdate": "05/28/2027",
+			"enddate": "05/31/2027",
+			"hour": "06:00",
+			"ingame": {
+				"bosscooldown": 50
+			},
+			"description": "The time to wait before facing a boss again is halved for fights during the event.",
+			"colors": {
+				"colordark": "#1d4a5a",
+				"colorlight": "#2c6e86"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Flower Month",
+			"startdate": "06/01/2027",
+			"enddate": "07/01/2027",
+			"hour": "06:00",
+			"script": "flower_month.lua",
+			"description": "Flowers are in bloom all over Tibia.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Rapid Respawn",
+			"startdate": "06/04/2027",
+			"enddate": "06/07/2027",
+			"hour": "06:00",
+			"ingame": {
+				"spawnrate": 200
+			},
+			"description": "Monsters respawn twice as fast.",
+			"colors": {
+				"colordark": "#6e3e00",
+				"colorlight": "#9a5a08"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Double Skill",
+			"startdate": "06/11/2027",
+			"enddate": "06/14/2027",
+			"hour": "06:00",
+			"ingame": {
+				"skillrate": 200
+			},
+			"description": "Double skill and magic level training.",
+			"colors": {
+				"colordark": "#4b1f5e",
+				"colorlight": "#6f2f8a"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "06/12/2027",
+			"enddate": "06/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double Bosstiary",
+			"startdate": "06/18/2027",
+			"enddate": "06/21/2027",
+			"hour": "06:00",
+			"ingame": {
+				"doublebosstiary": true
+			},
+			"description": "Every boss kill counts twice for the Bosstiary.",
+			"colors": {
+				"colordark": "#3a005a",
+				"colorlight": "#5a1a80"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Bewitched",
+			"startdate": "06/21/2027",
+			"enddate": "06/26/2027",
+			"hour": "06:00",
+			"script": "bewitched.lua",
+			"description": "Help the witches of the Green Claw Swamp to keep their cauldron boiling.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double XP and Skill",
+			"startdate": "07/02/2027",
+			"enddate": "07/05/2027",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 200,
+				"skillrate": 200
+			},
+			"description": "Double experience points from monsters and double skill and magic level training.",
+			"colors": {
+				"colordark": "#002d00",
+				"colorlight": "#1f6b1f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "07/12/2027",
+			"enddate": "07/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double Loot",
+			"startdate": "07/16/2027",
+			"enddate": "07/19/2027",
+			"hour": "06:00",
+			"ingame": {
+				"lootrate": 200
+			},
+			"description": "The chance of loot from monsters is doubled.",
+			"colors": {
+				"colordark": "#5c4300",
+				"colorlight": "#8a6710"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Forge Time",
+			"startdate": "07/23/2027",
+			"enddate": "07/26/2027",
+			"hour": "06:00",
+			"ingame": {
+				"forgechance": 120
+			},
+			"description": "The success chance of a fusion in the Exaltation Forge is 20 percentage points higher.",
+			"colors": {
+				"colordark": "#2b3e50",
+				"colorlight": "#3d5a73"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Hot Cuisine",
+			"startdate": "08/01/2027",
+			"enddate": "09/01/2027",
+			"hour": "06:00",
+			"script": "hot_cuisine.lua",
+			"description": "A master chef shares the secrets of his recipes.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Fast Exercise",
+			"startdate": "08/06/2027",
+			"enddate": "08/09/2027",
+			"hour": "06:00",
+			"ingame": {
+				"fastexercise": true
+			},
+			"description": "Training with exercise weapons is twice as fast.",
+			"colors": {
+				"colordark": "#5a3a2a",
+				"colorlight": "#7b4f3a"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "08/12/2027",
+			"enddate": "08/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Rapid Respawn",
+			"startdate": "08/13/2027",
+			"enddate": "08/16/2027",
+			"hour": "06:00",
+			"ingame": {
+				"spawnrate": 200
+			},
+			"description": "Monsters respawn twice as fast.",
+			"colors": {
+				"colordark": "#6e3e00",
+				"colorlight": "#9a5a08"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "50% More XP",
+			"startdate": "08/20/2027",
+			"enddate": "08/23/2027",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 150
+			},
+			"description": "Monsters give 50% more experience points.",
+			"colors": {
+				"colordark": "#234d00",
+				"colorlight": "#3a7500"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Double Bestiary",
+			"startdate": "08/27/2027",
+			"enddate": "08/30/2027",
+			"hour": "06:00",
+			"ingame": {
+				"doublebestiary": true
+			},
+			"description": "Every kill counts twice for the Bestiary.",
+			"colors": {
+				"colordark": "#1f4a4a",
+				"colorlight": "#2f6f6f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Rise of Devovorga",
+			"startdate": "09/01/2027",
+			"enddate": "09/08/2027",
+			"hour": "06:00",
+			"description": "Devovorga is rising. Join forces to stop her.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double XP and Skill",
+			"startdate": "09/03/2027",
+			"enddate": "09/06/2027",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 200,
+				"skillrate": 200
+			},
+			"description": "Double experience points from monsters and double skill and magic level training.",
+			"colors": {
+				"colordark": "#002d00",
+				"colorlight": "#1f6b1f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Reduced Boss Cooldown",
+			"startdate": "09/10/2027",
+			"enddate": "09/13/2027",
+			"hour": "06:00",
+			"ingame": {
+				"bosscooldown": 50
+			},
+			"description": "The time to wait before facing a boss again is halved for fights during the event.",
+			"colors": {
+				"colordark": "#1d4a5a",
+				"colorlight": "#2c6e86"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "09/12/2027",
+			"enddate": "09/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "The Colours of Magic",
+			"startdate": "09/15/2027",
+			"enddate": "09/23/2027",
+			"hour": "06:00",
+			"script": "colours_of_magic.lua",
+			"description": "Three wizards compete for followers. Look for their envelopes, use the powder on yourself and mix your colour with another player.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double Bosstiary",
+			"startdate": "09/17/2027",
+			"enddate": "09/20/2027",
+			"hour": "06:00",
+			"ingame": {
+				"doublebosstiary": true
+			},
+			"description": "Every boss kill counts twice for the Bosstiary.",
+			"colors": {
+				"colordark": "#3a005a",
+				"colorlight": "#5a1a80"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Boss Loot Bonus",
+			"startdate": "09/24/2027",
+			"enddate": "09/27/2027",
+			"hour": "06:00",
+			"ingame": {
+				"bosslootrate": 150
+			},
+			"description": "The chance of loot from bosses is 50% higher.",
+			"colors": {
+				"colordark": "#5a1a1a",
+				"colorlight": "#862a2a"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Forge Time",
+			"startdate": "10/01/2027",
+			"enddate": "10/04/2027",
+			"hour": "06:00",
+			"ingame": {
+				"forgechance": 120
+			},
+			"description": "The success chance of a fusion in the Exaltation Forge is 20 percentage points higher.",
+			"colors": {
+				"colordark": "#2b3e50",
+				"colorlight": "#3d5a73"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Annual Autumn Vintage",
+			"startdate": "10/01/2027",
+			"enddate": "10/09/2027",
+			"hour": "06:00",
+			"script": "annual_autumn_vintage.lua",
+			"description": "Bring winterberries and help to tread them in the cellar.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Fast Exercise",
+			"startdate": "10/08/2027",
+			"enddate": "10/11/2027",
+			"hour": "06:00",
+			"ingame": {
+				"fastexercise": true
+			},
+			"description": "Training with exercise weapons is twice as fast.",
+			"colors": {
+				"colordark": "#5a3a2a",
+				"colorlight": "#7b4f3a"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Orcsoberfest",
+			"startdate": "10/10/2027",
+			"enddate": "10/18/2027",
+			"hour": "06:00",
+			"description": "The orcs are celebrating, and everybody is invited to their party.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "10/12/2027",
+			"enddate": "10/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Annual Autumn Vintage",
+			"startdate": "10/17/2027",
+			"enddate": "10/25/2027",
+			"hour": "06:00",
+			"script": "annual_autumn_vintage.lua",
+			"description": "Bring winterberries and help to tread them in the cellar.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double Loot",
+			"startdate": "10/22/2027",
+			"enddate": "10/25/2027",
+			"hour": "06:00",
+			"ingame": {
+				"lootrate": 200
+			},
+			"description": "The chance of loot from monsters is doubled.",
+			"colors": {
+				"colordark": "#5c4300",
+				"colorlight": "#8a6710"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Halloween",
+			"startdate": "10/31/2027",
+			"enddate": "11/04/2027",
+			"hour": "06:00",
+			"script": "halloween.lua",
+			"description": "The Mutated Pumpkin appears west of Darashia every four hours until the server save of November 3. The Halloween Hare is only around on October 31.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Double Bestiary",
+			"startdate": "11/05/2027",
+			"enddate": "11/08/2027",
+			"hour": "06:00",
+			"ingame": {
+				"doublebestiary": true
+			},
+			"description": "Every kill counts twice for the Bestiary.",
+			"colors": {
+				"colordark": "#1f4a4a",
+				"colorlight": "#2f6f6f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "The Lightbearer",
+			"startdate": "11/11/2027",
+			"enddate": "11/16/2027",
+			"hour": "06:00",
+			"script": "lightbearer.lua",
+			"description": "Keep the basins burning to hold back the darkness.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "11/12/2027",
+			"enddate": "11/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double XP and Skill",
+			"startdate": "11/19/2027",
+			"enddate": "11/22/2027",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 200,
+				"skillrate": 200
+			},
+			"description": "Double experience points from monsters and double skill and magic level training.",
+			"colors": {
+				"colordark": "#002d00",
+				"colorlight": "#1f6b1f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Boss Loot Bonus",
+			"startdate": "11/26/2027",
+			"enddate": "11/29/2027",
+			"hour": "06:00",
+			"ingame": {
+				"bosslootrate": 150
+			},
+			"description": "The chance of loot from bosses is 50% higher.",
+			"colors": {
+				"colordark": "#5a1a1a",
+				"colorlight": "#862a2a"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Rapid Respawn",
+			"startdate": "12/03/2027",
+			"enddate": "12/06/2027",
+			"hour": "06:00",
+			"ingame": {
+				"spawnrate": 200
+			},
+			"description": "Monsters respawn twice as fast.",
+			"colors": {
+				"colordark": "#6e3e00",
+				"colorlight": "#9a5a08"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Double Bosstiary",
+			"startdate": "12/10/2027",
+			"enddate": "12/13/2027",
+			"hour": "06:00",
+			"ingame": {
+				"doublebosstiary": true
+			},
+			"description": "Every boss kill counts twice for the Bosstiary.",
+			"colors": {
+				"colordark": "#3a005a",
+				"colorlight": "#5a1a80"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Christmas",
+			"startdate": "12/12/2027",
+			"enddate": "01/01/2028",
+			"hour": "06:00",
+			"script": "christmas.lua",
+			"description": "Santa Claus visits the cities of Tibia. Ask him for a present, and beware of the Grynch Clan from December 20 on.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Full Moon",
+			"startdate": "12/12/2027",
+			"enddate": "12/16/2027",
+			"hour": "06:00",
+			"description": "The full moon rises. Beware of the werecreatures in Grimvale.",
+			"colors": {
+				"colordark": "#2d3c5a",
+				"colorlight": "#4a5f7d"
+			},
+			"details": {
+				"displaypriority": 7,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double Loot",
+			"startdate": "12/17/2027",
+			"enddate": "12/20/2027",
+			"hour": "06:00",
+			"ingame": {
+				"lootrate": 200
+			},
+			"description": "The chance of loot from monsters is doubled.",
+			"colors": {
+				"colordark": "#5c4300",
+				"colorlight": "#8a6710"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "Winterlight Solstice",
+			"startdate": "12/22/2027",
+			"enddate": "01/11/2028",
+			"hour": "06:00",
+			"script": "winterlight_solstice.lua",
+			"description": "The longest night of the year has come. A boat north of the ship of Svargrond sails to the island of the perchts.",
+			"colors": {
+				"colordark": "#235c00",
+				"colorlight": "#2d7400"
+			},
+			"details": {
+				"displaypriority": 5,
+				"isseasonal": 0,
+				"specialevent": 1
+			}
+		},
+		{
+			"name": "Double XP and Skill",
+			"startdate": "12/23/2027",
+			"enddate": "12/28/2027",
+			"hour": "06:00",
+			"ingame": {
+				"exprate": 200,
+				"skillrate": 200
+			},
+			"description": "Double experience points from monsters and double skill and magic level training.",
+			"colors": {
+				"colordark": "#002d00",
+				"colorlight": "#1f6b1f"
+			},
+			"details": {
+				"displaypriority": 2,
+				"isseasonal": 0,
+				"specialevent": 0
+			}
+		},
+		{
+			"name": "New Year",
+			"startdate": "12/31/2027",
+			"enddate": "01/04/2028",
+			"hour": "06:00",
+			"script": "new_year.lua",
+			"description": "Tibia welcomes the new year. Ned Nobel sells fireworks rockets near the entrance of Ab'Dendriel.",
+			"colors": {
+				"colordark": "#735D10",
+				"colorlight": "#8B6D05"
+			},
+			"details": {
+				"displaypriority": 6,
+				"isseasonal": 1,
+				"specialevent": 0
+			}
+		}
+	]
+}
