@@ -1080,6 +1080,8 @@ impl World {
         let name = format!("{UNLOCKED}{}", title.name);
         if player.data.get(&name).is_none() {
             player.data.set(&name, Some(Data::Whole(unix)));
+            let feat = crate::Feat::Title(title.name_for(player.is_male));
+            self.celebrate_feat(id, feat);
         }
         true
     }

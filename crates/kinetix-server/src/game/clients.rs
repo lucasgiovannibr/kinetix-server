@@ -9,10 +9,11 @@ use std::{
 };
 
 use kinetix_core::Position;
-use kinetix_game::{Channel, ChannelNews, Creature, CreatureId, GameEvent, World};
+use kinetix_game::{Channel, ChannelNews, Creature, CreatureId, Feat, GameEvent, World};
 use kinetix_lua::Audience;
 use kinetix_protocol::{
-    self as protocol, Companion, Counted, Heard, MAX_THINGS, Message, Writer, container_closed,
+    self as protocol, Banner, Companion, Counted, Heard, MAX_THINGS, Message, Writer,
+    container_closed,
 };
 
 use super::{
@@ -28,6 +29,20 @@ pub const FARTHEST_VIEW: u16 = 9 + 7;
 /// only while messages are written, which runs no script.
 #[derive(Default)]
 pub struct Clients(RefCell<Sessions>);
+
+fn banner_of(feat: &Feat) -> Banner<'_> {
+    match feat {
+        Feat::Moment(moment) => Banner::Moment(*moment as u8),
+        Feat::Achievement(name) => Banner::Achievement(name),
+        Feat::Title(name) => Banner::Title(name),
+        Feat::Level(level) => Banner::Level(u16::try_from(*level).unwrap_or(u16::MAX)),
+        Feat::Skill(skill, level) => Banner::Skill(*skill, *level),
+        Feat::Beast { race, stage } => Banner::Beast(*race, *stage),
+        Feat::Boss { race, stage } => Banner::Boss(*race, *stage),
+        Feat::Look { look, name, kind } => Banner::Look(*look, name, *kind),
+        Feat::Spell(spell) => Banner::Spell(*spell),
+    }
+}
 
 impl Clients {
     pub fn get(&self) -> RefMut<'_, Sessions> {
@@ -719,6 +734,11 @@ impl Sessions {
                     self.tell_self(world, id, |session, world, id| {
                         session.write(|writer| kinetix_protocol::beast_learned(writer, race));
                         super::bestiary::write_funds(session, world, id);
+                    });
+                }
+                GameEvent::Feat { id, feat } => {
+                    self.tell_self(world, id, |session, _, _| {
+                        session.write(|writer| protocol::banner(writer, banner_of(&feat)));
                     });
                 }
                 GameEvent::TrackedChanged { id } => {

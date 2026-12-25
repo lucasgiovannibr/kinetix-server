@@ -10,7 +10,8 @@ use kinetix_core::{Attributes, Position, Spot};
 use kinetix_data::items::Layer;
 
 use crate::{
-    CreatureId, Deal, GameEvent, ItemHandle, Mark, MessageKind, PartyId, Refusal, World,
+    CreatureId, Deal, Feat, GameEvent, ItemHandle, Mark, MessageKind, Moment, PartyId, Refusal,
+    World,
     depot::locker,
     heed::{Hurt, Origin},
     item::{ItemRef, Place},
@@ -468,6 +469,13 @@ impl World {
     /// Tells a player why something cannot be done.
     pub fn refuse(&mut self, id: CreatureId, reason: Refusal) {
         self.emit(GameEvent::Refused { id, reason });
+        match reason {
+            Refusal::TooHeavy => self.advise(id, Moment::TooHeavy),
+            Refusal::NotEnoughSoul => {
+                self.celebrate_feat(id, Feat::Moment(Moment::NoSoul));
+            }
+            _ => {}
+        }
     }
 
     /// Marks of an item, if it still exists.

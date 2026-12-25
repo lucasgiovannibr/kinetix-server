@@ -4,6 +4,7 @@
 //! Wire format of the 15.40 client protocol: bytes in, typed messages out.
 //! No sockets and no game rules here.
 
+mod banner;
 mod bestiary;
 mod bosstiary;
 mod chat;
@@ -39,6 +40,7 @@ mod wheel;
 mod wire;
 mod xtea;
 
+pub use banner::{Banner, banner};
 pub use bestiary::{
     BeastView, BestiaryAction, CharmTarget, CharmView, LootView, RaceView, TrackedView,
     beast_learned, bestiary_classes, bestiary_page, bestiary_races, charm_funds, charms,

@@ -504,6 +504,7 @@ impl World {
             Toll::Blessed => 0,
             Toll::Part(part) => u32::from(part),
         };
+        self.picture_death(id, killer, worst);
         self.judge_death(id, killer, worst);
         self.note_fall(id, killer, worst);
         if let Some(killer) = killer {

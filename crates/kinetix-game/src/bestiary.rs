@@ -7,8 +7,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use crate::{
-    Ailment, Charm, Creature, CreatureId, GameEvent, MessageKind, MonsterKind, Refusal, World,
-    charm::Charms,
+    Ailment, Charm, Creature, CreatureId, Feat, GameEvent, MessageKind, MonsterKind, Refusal,
+    World, charm::Charms,
 };
 
 /// The page of a kind of monster.
@@ -221,6 +221,7 @@ impl World {
             self.tell(id, MessageKind::Status, &text);
             let race = beast.race;
             self.emit(GameEvent::BeastLearned { id, race });
+            self.celebrate_feat(id, Feat::Beast { race, stage: after });
         }
         if tracked {
             self.tell_once(GameEvent::TrackedChanged { id });

@@ -73,6 +73,8 @@ pub struct Dealt {
 pub struct Mark {
     pub critical: bool,
     pub onslaught: bool,
+    /// The charm that dealt it or made it stronger.
+    pub charm: Option<crate::Charm>,
 }
 
 /// Something that happened and that players nearby may need to know.
@@ -122,6 +124,11 @@ pub enum GameEvent {
         change: Change,
         /// Most things on the tile, before or after.
         things: usize,
+    },
+    /// Something worth a banner happened to a player.
+    Feat {
+        id: CreatureId,
+        feat: crate::Feat,
     },
     /// A player learned more about a race of the bestiary.
     BeastLearned {

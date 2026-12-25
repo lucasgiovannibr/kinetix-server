@@ -375,7 +375,12 @@ function Player:hasLearnedSpell(name)
 end
 
 function Player:learnSpell(name)
+	local known = self:hasLearnedSpell(name)
 	local done = native.set_data(self, "spell." .. name:lower(), 1)
+	local spell = parts.spell_number(name)
+	if done and not known and spell then
+		native.celebrate_spell(self, spell)
+	end
 	native.tell_spells(self)
 	return done
 end

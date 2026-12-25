@@ -307,13 +307,16 @@ function Player:sendGameEvent(kind, ...)
 end
 
 local simple = {
-	[SCREENSHOT_TYPE_BOSSDEFEATED] = 1, [SCREENSHOT_TYPE_DEATHPVE] = 2, [SCREENSHOT_TYPE_DEATHPVP] = 3,
+	[SCREENSHOT_TYPE_DEATHPVE] = 2, [SCREENSHOT_TYPE_DEATHPVP] = 3,
 	[SCREENSHOT_TYPE_PLAYERKILLASSIST] = 4, [SCREENSHOT_TYPE_PLAYERKILL] = 5,
 	[SCREENSHOT_TYPE_PLAYERATTACKING] = 6, [SCREENSHOT_TYPE_TREASUREFOUND] = 7, [SCREENSHOT_TYPE_GIFTOFLIFE] = 8,
 }
 
 function Player:takeScreenshot(kind, _, _, achievement, race, step)
-	if simple[kind] then
+	if kind == SCREENSHOT_TYPE_BOSSDEFEATED then
+		-- The engine tells of every boss, not only of those behind a lever.
+		return true
+	elseif simple[kind] then
 		return send(self, 0x75, char(1, simple[kind]))
 	elseif kind == SCREENSHOT_TYPE_ACHIEVEMENT and achievement and achievement ~= "" then
 		return send(self, 0x75, char(2), text_of(achievement))

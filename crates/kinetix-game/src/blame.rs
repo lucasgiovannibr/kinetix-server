@@ -149,7 +149,7 @@ impl World {
     }
 
     /// Who hurt a player in the last minutes, and how much.
-    fn hurt_by_players(&self, victim: CreatureId) -> Vec<(CreatureId, u64)> {
+    pub(crate) fn hurt_by_players(&self, victim: CreatureId) -> Vec<(CreatureId, u64)> {
         let mut hurt: Vec<(CreatureId, u64)> = Vec::new();
         for wound in self.creature(victim).into_iter().flat_map(|it| &it.wounds) {
             let who = self.leader(wound.by);

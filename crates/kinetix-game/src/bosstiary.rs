@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use crate::{Creature, CreatureId, GameEvent, MonsterKind, Refusal, World};
+use crate::{Creature, CreatureId, Feat, GameEvent, MonsterKind, Refusal, World};
 
 /// How hard it is to find a boss.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -180,14 +180,30 @@ impl World {
             return;
         };
         let tally = hunts.tallies.entry(boss.race).or_default();
+        let found = tally.kills > 0;
         tally.kills = tally.kills.saturating_add(amount.saturating_mul(times));
         let (kills, tracked) = (tally.kills, tally.tracked);
-        if boss.rank.stage(kills) > before {
+        let stage = boss.rank.stage(kills);
+        let race = boss.race;
+        if amount > 0 {
+            self.celebrate_feat(id, Feat::Moment(crate::Moment::BossDefeated));
+        }
+        // ASSUMED(15.40): the client says "discovered" for 1 and "progressed"
+        // for the rest, so the first kill is told of only once.
+        let told = match found {
+            _ if kills == 0 => None,
+            false => Some(1),
+            true => (stage > before).then_some(stage + 1),
+        };
+        if let Some(stage) = told {
+            self.celebrate_feat(id, Feat::Boss { race, stage });
+        }
+        if stage > before {
             self.emit(GameEvent::BossLearned {
                 id,
                 race: boss.race,
             });
-            if boss.rank.stage(kills) >= crate::podium::PROWESS {
+            if stage >= crate::podium::PROWESS {
                 self.reward_prowess(id);
             }
         }

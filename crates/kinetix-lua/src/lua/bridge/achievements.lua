@@ -95,6 +95,7 @@ function Player:addAchievement(value, silent)
 		return false
 	end
 	self:addAchievementPoints(achievement.points)
+	native.celebrate_achievement(self, achievement.name)
 	if silent ~= false then
 		native.tell(self, "event", ('Congratulations! You earned the achievement "%s".'):format(achievement.name))
 	end

@@ -11,7 +11,7 @@ use kinetix_data::{
 };
 
 use crate::{
-    Creature, CreatureId, GameEvent, MessageKind, Player, Skill, Vocation, World,
+    Creature, CreatureId, Feat, GameEvent, MessageKind, Player, Skill, Vocation, World,
     condition::State,
     inventory::slot,
     player::{level_for_experience, level_progress},
@@ -694,6 +694,7 @@ impl World {
         let text = format!("You {verb} from Level {before} to Level {level}.");
         self.tell(id, MessageKind::Event, &text);
         if level > before {
+            self.celebrate_feat(id, Feat::Level(level));
             self.triggers.push_back(crate::Trigger::Advance {
                 id,
                 skill: None,
@@ -755,6 +756,7 @@ impl World {
             let name = SKILL_NAMES.get(skill).copied().unwrap_or_default();
             let text = format!("You advanced to {name} level {after}.");
             self.tell(id, MessageKind::Event, &text);
+            self.celebrate_feat(id, Feat::Skill(Some(skill), after));
             self.triggers.push_back(crate::Trigger::Advance {
                 id,
                 skill: u8::try_from(skill).ok(),
@@ -921,6 +923,7 @@ impl World {
             const MAGIC: u8 = 13;
             let text = format!("You advanced to magic level {after}.");
             self.tell(id, MessageKind::Event, &text);
+            self.celebrate_feat(id, Feat::Skill(None, after));
             self.triggers.push_back(crate::Trigger::Advance {
                 id,
                 skill: Some(MAGIC),

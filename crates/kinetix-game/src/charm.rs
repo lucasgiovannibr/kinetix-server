@@ -138,6 +138,37 @@ impl Charm {
     }
 
     /// Those that hurt by themselves: the element and what it looks like.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Wound => "Wound",
+            Self::Enflame => "Enflame",
+            Self::Poison => "Poison",
+            Self::Freeze => "Freeze",
+            Self::Zap => "Zap",
+            Self::Curse => "Curse",
+            Self::Cripple => "Cripple",
+            Self::Parry => "Parry",
+            Self::Dodge => "Dodge",
+            Self::AdrenalineBurst => "Adrenaline Burst",
+            Self::Numb => "Numb",
+            Self::Cleanse => "Cleanse",
+            Self::Bless => "Bless",
+            Self::Scavenge => "Scavenge",
+            Self::Gut => "Gut",
+            Self::LowBlow => "Low Blow",
+            Self::DivineWrath => "Divine Wrath",
+            Self::VampiricEmbrace => "Vampiric Embrace",
+            Self::VoidsCall => "Void's Call",
+            Self::SavageBlow => "Savage Blow",
+            Self::FatalHold => "Fatal Hold",
+            Self::VoidInversion => "Void Inversion",
+            Self::Carnage => "Carnage",
+            Self::Overpower => "Overpower",
+            Self::Overflux => "Overflux",
+        }
+    }
+
     fn sting(self) -> Option<(Element, u16)> {
         Some(match self {
             Self::Wound => (Element::Physical, effect::HIT_AREA),
@@ -226,12 +257,12 @@ impl World {
             if !works || !self.happens(charm.strength(tier) + luck) {
                 continue;
             }
-            if let Some((element, look)) = charm.sting() {
+            if let Some((_, look)) = charm.sting() {
                 let amount = self.sting_of(charm, by, health);
                 if look != 0 {
                     self.show_effect(at, look);
                 }
-                self.sting(by, target, element, amount);
+                self.sting(by, target, charm, amount);
             } else if charm == Charm::Cripple {
                 self.halt(target);
                 self.tell_charm(by, "You crippled a monster. (cripple charm)");
@@ -270,7 +301,8 @@ impl World {
     }
 
     /// Damage that does not set off other charms.
-    fn sting(&mut self, by: CreatureId, target: CreatureId, element: Element, amount: u32) {
+    fn sting(&mut self, by: CreatureId, target: CreatureId, charm: Charm, amount: u32) {
+        let (element, _) = charm.sting().unwrap_or_default();
         let resistance = self.resistance(target, element).min(100);
         let left = share(amount, u32::try_from(100 - resistance).unwrap_or(0));
         let immune = self.creature(target).is_none_or(Creature::is_immune);
@@ -281,7 +313,10 @@ impl World {
                 parts,
                 Some(by),
                 crate::Origin::Spell,
-                crate::Mark::default(),
+                crate::Mark {
+                    charm: Some(charm),
+                    ..crate::Mark::default()
+                },
             );
         }
     }
@@ -331,7 +366,7 @@ impl World {
             return true;
         }
         self.tell_charm(target, "You parried an attack. (parry charm)");
-        self.sting(target, by, Element::Physical, amount);
+        self.sting(target, by, Charm::Parry, amount);
         false
     }
 
@@ -388,7 +423,7 @@ impl World {
                 if let Some(at) = self.creature(other).map(Creature::position) {
                     self.show_effect(at, effect::BLOOD);
                 }
-                self.sting(by, other, Element::Physical, amount);
+                self.sting(by, other, Charm::Carnage, amount);
             }
         }
     }

@@ -29,6 +29,7 @@ mod echo;
 mod event;
 mod exiva;
 mod faction;
+mod feat;
 mod festival;
 mod forge;
 mod friends;
@@ -125,6 +126,7 @@ pub use echo::{EchoMark, Formation};
 pub use event::{Change, Dealt, GameEvent, Mark, MessageKind, Named};
 pub use exiva::{ExivaRules, MOST_NAMED};
 pub use faction::Allegiance;
+pub use feat::{Feat, Moment};
 pub use festival::Festivity;
 pub use forge::{
     Forge, ForgeOrder, ForgeStock, Forging, Luck, TierCost, Work as ForgeWork, forge_costs,

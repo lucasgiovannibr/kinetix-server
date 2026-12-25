@@ -4,8 +4,8 @@
 //! Fights between players: who may start one, and what it costs.
 
 use crate::{
-    Affliction, Ailment, Creature, CreatureId, GameEvent, MessageKind, Murder, Realm, Refusal,
-    World, blame::WHOLE,
+    Affliction, Ailment, Creature, CreatureId, Feat, GameEvent, MessageKind, Moment, Murder, Realm,
+    Refusal, World, blame::WHOLE,
 };
 
 /// Below it nobody attacks or is attacked by players.
@@ -153,6 +153,7 @@ impl World {
         {
             player.assailants.push(by);
         }
+        self.celebrate_feat(target, Feat::Moment(Moment::Attacked));
         self.emit(GameEvent::SkullChanged { id: by });
         self.note_attitude(by);
         self.note_attitude(target);

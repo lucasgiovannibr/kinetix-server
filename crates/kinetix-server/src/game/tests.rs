@@ -1118,13 +1118,22 @@ fn player(game: &Game, session: u64) -> CreatureId {
 }
 
 fn blow(game: &mut Game, id: CreatureId, by: CreatureId, amount: u32) {
+    marked_blow(game, (id, by), amount, kinetix_game::Mark::default());
+}
+
+fn marked_blow(
+    game: &mut Game,
+    (id, by): (CreatureId, CreatureId),
+    amount: u32,
+    mark: kinetix_game::Mark,
+) {
     let parts = [
         (kinetix_core::Element::Physical, amount),
         Default::default(),
     ];
     game.world
         .borrow_mut()
-        .finish_wound(id, parts, Some(by), kinetix_game::Mark::default());
+        .finish_wound(id, parts, Some(by), mark);
     game.scripts.settle(game.now());
     game.let_go();
     game.flush();
@@ -1153,6 +1162,22 @@ async fn hunting_is_told_to_all_who_see_it() {
     assert!(tells(&mine, "A rat loses 5 hitpoints due to your attack."));
     let text = "A rat loses 5 hitpoints due to an attack by Tester 1.";
     assert!(tells(&theirs, text));
+
+    let mark = kinetix_game::Mark {
+        critical: true,
+        onslaught: true,
+        charm: Some(kinetix_game::Charm::SavageBlow),
+    };
+    marked_blow(&mut game, (rat, hunter_id), 1, mark);
+    let text = "A rat loses 1 hitpoint due to your critical attack. (savage blow charm, Onslaught)";
+    assert!(tells(&received(&mut hunter), text));
+    received(&mut other);
+    let feat = kinetix_game::Feat::Level(9);
+    game.world.borrow_mut().celebrate_feat(hunter_id, feat);
+    game.scripts.settle(game.now());
+    game.flush();
+    let banner = |bytes: &[u8]| bytes.windows(4).any(|part| part == [0x75, 4, 9, 0]);
+    assert!(banner(&received(&mut hunter)) && !banner(&received(&mut other)));
 
     blow(&mut game, rat, hunter_id, 50);
     assert!(tells(

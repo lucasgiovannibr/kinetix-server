@@ -10,7 +10,7 @@ use kinetix_data::{
 };
 
 use crate::{
-    Creature, CreatureId, GameEvent, Refusal, Trigger, World,
+    Creature, CreatureId, GameEvent, Moment, Refusal, Trigger, World,
     agenda::Due,
     combat::{Aim, Blow, Strike, effect},
     inventory::slot,
@@ -173,9 +173,18 @@ impl World {
             return false;
         };
         let distance = from.x.abs_diff(to.x).max(from.y.abs_diff(to.y));
+        let shoots = self
+            .weapon(id)
+            .is_some_and(|(_, _, gear)| matches!(gear.arm, Arm::Launcher(_)));
         let Some(mut attack) = self.prepare(id, target, distance) else {
+            if shoots && !self.has_ammunition(id) {
+                self.advise(id, Moment::NoAmmunition);
+            }
             return false;
         };
+        if shoots && distance <= 1 {
+            self.advise(id, Moment::TooClose);
+        }
         if let Some(turns) = self.weapon_turns(id) {
             turn(&mut attack.strike.blow, turns);
         }
@@ -478,6 +487,13 @@ impl World {
         } else {
             None
         }
+    }
+
+    fn has_ammunition(&self, id: CreatureId) -> bool {
+        self.weapon(id).is_some_and(|(_, _, gear)| match gear.arm {
+            Arm::Launcher(kind) => self.ammunition(id, kind).is_some(),
+            _ => true,
+        })
     }
 
     /// The first ammunition of a kind, in the quiver or in its slot.

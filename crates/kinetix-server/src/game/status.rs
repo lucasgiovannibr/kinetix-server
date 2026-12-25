@@ -366,9 +366,15 @@ pub fn write_blow(session: &mut Session, viewer: CreatureId, dealt: &Dealt) {
         true => "critical attack",
         false => "attack",
     };
-    let note = match dealt.mark.onslaught {
-        true => " (Onslaught)",
-        false => "",
+    let charm = dealt
+        .mark
+        .charm
+        .map(|it| it.name().to_lowercase() + " charm");
+    let onslaught = dealt.mark.onslaught.then(|| "Onslaught".into());
+    let notes: Vec<String> = charm.into_iter().chain(onslaught).collect();
+    let note = match notes.is_empty() {
+        true => String::new(),
+        false => format!(" ({})", notes.join(", ")),
     };
     let victim = capital(&dealt.victim.described);
     let by = dealt.by.as_ref().map(|by| &by.described);

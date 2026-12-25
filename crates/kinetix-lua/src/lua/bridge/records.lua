@@ -280,26 +280,6 @@ local function weddings()
 	end)
 end
 
--------------------------------------------------------------------- deaths
-
--- The engine writes deaths down and counts them for wars; pictures of them are
--- taken by the client, when it is told to.
-local function deaths()
-	local event = CreatureEvent("PlayerDeath")
-	local function behind(killer)
-		return killer and (killer:getPlayer() or killer:getMaster() and killer:getMaster():getPlayer())
-	end
-	function event.onDeath(player, _, killer, most)
-		player:takeScreenshot(behind(killer) and SCREENSHOT_TYPE_DEATHPVP or SCREENSHOT_TYPE_DEATHPVE)
-		local other = behind(most)
-		if other then
-			other:takeScreenshot(SCREENSHOT_TYPE_PLAYERKILL)
-		end
-		return true
-	end
-	event:register()
-end
-
 ----------------------------------------------------------- the others in it
 
 -- How long until a time, in words.
@@ -470,7 +450,6 @@ function records.after_scripts()
 		account_storage()
 		memorial()
 	end
-	deaths()
 end
 
 return records

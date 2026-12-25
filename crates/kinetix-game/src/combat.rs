@@ -578,12 +578,17 @@ impl World {
             return;
         }
         let charms = by.map_or_else(Charms::default, |by| self.charms_between(by, target));
+        let mut helper = None;
         if charms.major.is_some() || charms.minor.is_some() {
             let chance = charms.strength(Charm::LowBlow);
             if force.critical == 0 && chance > 0 && self.chance.between(1, 10_000) <= chance {
                 force.critical = force.fury;
+                helper = Some(Charm::LowBlow);
             }
             if force.critical > 0 {
+                if charms.strength(Charm::SavageBlow) > 0 {
+                    helper = Some(Charm::SavageBlow);
+                }
                 force.critical += charms.strength(Charm::SavageBlow) / 100;
             }
             force.life += charms.strength(Charm::VampiricEmbrace);
@@ -709,6 +714,7 @@ impl World {
         let mark = Mark {
             critical: force.critical > 0,
             onslaught: force.onslaught,
+            charm: helper,
         };
         self.wound(target, parts, by, blow.origin, mark);
         if let Some(by) = by {

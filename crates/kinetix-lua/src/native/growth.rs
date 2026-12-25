@@ -3,7 +3,7 @@
 
 //! What creatures and players are and become, for scripts.
 
-use kinetix_game::{Creature, Vocation};
+use kinetix_game::{Creature, Feat, Vocation};
 use mlua::Table;
 
 use crate::{context::Context, object::Who};
@@ -201,6 +201,15 @@ fn add_players(natives: &Natives<'_>) -> mlua::Result<()> {
         world.may_leave(who.0).is_ok()
     })?;
     type About = (u16, String, String, bool, u8, u8);
+    natives.change(
+        "celebrate_achievement",
+        |world, (who, name): (Who, String)| {
+            world.celebrate_feat(who.0, Feat::Achievement(name.into()));
+        },
+    )?;
+    natives.change("celebrate_spell", |world, (who, spell): (Who, u16)| {
+        world.celebrate_feat(who.0, Feat::Spell(spell));
+    })?;
     natives.change("note_achievement", |world, about: About| {
         let (id, name, description, secret, grade, points) = about;
         world.add_achievement(kinetix_game::Achievement {

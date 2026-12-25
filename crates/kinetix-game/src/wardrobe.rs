@@ -6,7 +6,7 @@
 use kinetix_core::Outfit;
 use kinetix_data::wardrobe::Garment;
 
-use crate::{Creature, CreatureId, GameEvent, Player, Refusal, World, player::STAFF};
+use crate::{Creature, CreatureId, Feat, GameEvent, Player, Refusal, World, player::STAFF};
 
 /// What a player has to wear, ride and be accompanied by.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -168,16 +168,39 @@ impl World {
     /// Gives an outfit, or more addons for one. False if there is no such
     /// outfit.
     pub fn give_outfit(&mut self, id: CreatureId, look: u16, addons: u8) -> bool {
-        if !self.wardrobe.outfits.iter().any(|it| it.look == look) {
+        let mut known = self.wardrobe.outfits.iter();
+        let Some((free, name)) = known
+            .find(|it| it.look == look)
+            .map(|it| (it.free, it.name.clone()))
+        else {
             return false;
-        }
+        };
         let Some(player) = self.dresser_mut(id) else {
             return false;
         };
         let outfits = &mut player.closet.outfits;
-        match outfits.iter_mut().find(|(known, _)| *known == look) {
-            Some((_, owned)) => *owned |= addons,
-            None => outfits.push((look, addons)),
+        let before = match outfits.iter_mut().find(|(known, _)| *known == look) {
+            Some((_, owned)) => {
+                let before = *owned;
+                *owned |= addons;
+                Some(before)
+            }
+            None => {
+                outfits.push((look, addons));
+                free.then_some(0)
+            }
+        };
+        // A new outfit is told of as a whole, with its addons.
+        let kinds = match before {
+            None => vec![0],
+            Some(before) => [1, 2]
+                .into_iter()
+                .filter(|addon| addons & !before & addon != 0)
+                .collect(),
+        };
+        for kind in kinds {
+            let name = name.as_ref().into();
+            self.celebrate_feat(id, Feat::Look { look, name, kind });
         }
         true
     }
@@ -203,10 +226,17 @@ impl World {
 
     /// False if it had it already or there is no such mount.
     pub fn give_mount(&mut self, id: CreatureId, number: u16) -> bool {
-        let exists = self.wardrobe.mounts.iter().any(|it| it.number == number);
-        match self.dresser_mut(id) {
-            Some(player) if exists && !player.closet.mounts.contains(&number) => {
+        let mut mounts = self.wardrobe.mounts.iter();
+        let mount = mounts.find(|it| it.number == number);
+        let feat = mount.map(|it| Feat::Look {
+            look: it.look,
+            name: it.name.as_ref().into(),
+            kind: 3,
+        });
+        match (self.dresser_mut(id), feat) {
+            (Some(player), Some(feat)) if !player.closet.mounts.contains(&number) => {
                 player.closet.mounts.push(number);
+                self.celebrate_feat(id, feat);
                 true
             }
             _ => false,

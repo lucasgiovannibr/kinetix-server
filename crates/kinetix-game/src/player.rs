@@ -122,6 +122,8 @@ pub struct Player {
     /// Who may find it with a spell.
     pub exiva: crate::ExivaRules,
     pub(crate) shop: Option<Shop>,
+    /// Advice it was given since it entered, one bit for each.
+    pub(crate) advised: u16,
     /// Players it attacked first in the current fight.
     pub(crate) attacked: Vec<CreatureId>,
     /// Players who attacked it first.

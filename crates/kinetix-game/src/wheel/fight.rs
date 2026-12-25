@@ -663,6 +663,7 @@ impl World {
             MessageKind::Event,
             "That was close! Fortunately, you were saved by the Gift of Life.",
         );
+        self.celebrate_feat(id, crate::Feat::Moment(crate::Moment::SavedByGift));
         self.show_effect(here, shown::WATER_DROP);
         self.finish_healing(id, health, None);
         self.give_mana(id, part(most_mana), None);

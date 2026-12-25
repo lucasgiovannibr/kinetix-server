@@ -16,9 +16,9 @@ use kinetix_data::{
 };
 use kinetix_game::{
     Act, Affliction, Ailment, Aim, Allegiance, Area, Attack, Beast, Blow, Boss, BossRank, Charm,
-    CharmOrder, Creature, CreatureId, CreatureKind, Dose, Drop, GameEvent, MessageKind,
-    MonsterKind, OwnCharm, Player, PreyOrder, RaidRefusal, Refusal, Skill, Skull, SpellRules,
-    Strike, Tactics, Tally, Toll, Trigger, Work, World, slot,
+    CharmOrder, Creature, CreatureId, CreatureKind, Dose, Drop, Feat, GameEvent, Mark, MessageKind,
+    Moment, MonsterKind, OwnCharm, Player, PreyOrder, RaidRefusal, Refusal, Skill, Skull,
+    SpellRules, Strike, Tactics, Tally, Toll, Trigger, Work, World, slot,
 };
 
 const GRASS: u16 = 1;
@@ -946,7 +946,19 @@ fn players_wear_and_ride_only_what_they_have() {
     assert!(world.is_riding(hero));
     assert!(world.take_mount(hero, 4) && !world.is_riding(hero));
 
-    assert!(world.give_outfit(hero, 138, 1) && world.give_outfit(hero, 138, 2));
+    world.take_events();
+    assert!(world.give_outfit(hero, 138, 1) && world.give_outfit(hero, 138, 3));
+    let kinds = feats(&mut world).into_iter().map(|feat| match feat {
+        Feat::Look {
+            look: 138, kind, ..
+        } => kind,
+        other => panic!("{other:?}"),
+    });
+    assert_eq!(
+        kinds.collect::<Vec<_>>(),
+        [0, 2],
+        "the first addon came with it"
+    );
     assert!(world.has_outfit(hero, 138, 3));
     assert!(world.take_outfit(hero, 138, Some(1)));
     assert!(world.has_outfit(hero, 138, 2) && !world.has_outfit(hero, 138, 3));
@@ -1096,6 +1108,44 @@ fn kills_fill_the_bestiary_and_pay_for_charms() {
     assert_eq!(world.bank(hero), 900_000);
 }
 
+/// The banners shown since the last time.
+fn feats(world: &mut World) -> Vec<Feat> {
+    let events = world.take_events().into_iter();
+    let feats = events.filter_map(|event| match event {
+        GameEvent::Feat { feat, .. } => Some(feat),
+        _ => None,
+    });
+    feats.collect()
+}
+
+#[test]
+fn what_a_player_achieves_is_shown_to_it() {
+    let mut world = world(&[]);
+    let hero = world.add_creature(knight("Hero", 1, 20, at(5, 5)));
+    let foe = world.add_creature(knight("Foe", 2, 20, at(6, 5)));
+    world.take_events();
+    world.add_experience(hero, 100_000);
+    let level = world.creature(hero).unwrap().player().unwrap().level;
+    assert!(feats(&mut world).contains(&Feat::Level(level)));
+
+    // Advice comes once; what stops a spell comes each time.
+    for _ in 0..2 {
+        world.refuse(hero, Refusal::TooHeavy);
+        world.refuse(hero, Refusal::NotEnoughSoul);
+    }
+    let moment = Feat::Moment;
+    let (heavy, soul) = (moment(Moment::TooHeavy), moment(Moment::NoSoul));
+    assert_eq!(feats(&mut world), [heavy, soul.clone(), soul]);
+
+    let health = world.creature(foe).unwrap().health();
+    let parts = [(Element::Physical, health), Default::default()];
+    world.finish_wound(foe, parts, Some(hero), Mark::default());
+    world.take_fallen();
+    let seen = feats(&mut world);
+    assert!(seen.contains(&moment(Moment::KilledByPlayer)), "{seen:?}");
+    assert!(seen.contains(&moment(Moment::KilledPlayer)), "{seen:?}");
+}
+
 /// How often something that was drawn many times came out.
 #[test]
 fn charms_work_as_often_as_they_say() {
@@ -1235,8 +1285,15 @@ fn bosses_give_points_and_take_places() {
         world.count_kills(hero, &kind, times);
     };
     assert!(world.place_boss(hero, 0, 500).is_err(), "never killed");
+    world.take_events();
     kill(&mut world, 500, 1);
     kill(&mut world, 501, 5);
+    let boss = |race, stage| Feat::Boss { race, stage };
+    let beaten = Feat::Moment(Moment::BossDefeated);
+    assert_eq!(
+        feats(&mut world),
+        [beaten.clone(), boss(500, 1), beaten.clone(), boss(501, 1)]
+    );
     assert_eq!(world.boss_points(hero), 10 + 100);
     world.place_boss(hero, 0, 500).unwrap();
     assert!(world.place_boss(hero, 0, 501).is_err(), "taken");
@@ -1249,6 +1306,12 @@ fn bosses_give_points_and_take_places() {
     world.place_boss(hero, 0, 501).unwrap();
     assert_eq!(world.boss_removal_price(hero), 100_000);
     assert!(world.place_boss(hero, 0, 0).is_err(), "no gold");
+
+    // Known better by the third one, and no better by the fourth.
+    feats(&mut world);
+    kill(&mut world, 500, 2);
+    kill(&mut world, 500, 1);
+    assert_eq!(feats(&mut world), [beaten.clone(), boss(500, 3), beaten]);
 }
 
 #[test]
