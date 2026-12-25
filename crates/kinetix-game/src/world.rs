@@ -51,7 +51,7 @@ pub struct World {
     /// How players know it.
     pub name: Box<str>,
     /// Whether players may only fight each other in a war of guilds.
-    pub is_peaceful: bool,
+    pub realm: crate::Realm,
     pub(crate) map: BaseMap,
     pub(crate) types: ItemTypes,
     /// Tiles that changed since the map was loaded.
@@ -115,7 +115,10 @@ pub struct World {
     pub(crate) fading: FxHashMap<u64, u64>,
     pub(crate) claims: FxHashMap<u64, Claim>,
     /// Who answers for each magic field.
-    pub(crate) field_owners: FxHashMap<u64, CreatureId>,
+    pub(crate) field_makers: FxHashMap<u64, crate::stance::Maker>,
+    /// How often a character killed another since the start, where that gives
+    /// experience.
+    pub(crate) murders: FxHashMap<(u32, u32), u8>,
     pub(crate) fallen: Vec<CreatureId>,
     pub(crate) harvests: Vec<crate::death::Harvest>,
     pub(crate) rests: crate::rest::Known,
@@ -407,6 +410,10 @@ impl World {
         });
         self.triggers.push_back(Trigger::Step { id, from, to });
         self.cross_regions(id, Some(from), to);
+        let shelter = crate::combat::zone::PROTECTION | crate::combat::zone::NO_PVP;
+        if (self.tile_flags(from) ^ self.tile_flags(to)) & shelter != 0 {
+            self.note_attitude(id);
+        }
         self.close_far_windows(id);
         self.mind_depot(id);
         self.enter_field(id);

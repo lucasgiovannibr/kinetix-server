@@ -27,6 +27,23 @@ pub fn creature_skull(writer: &mut Writer, creature: u32, skull: u8) {
     writer.u8(0x90).u32(creature).u8(skull);
 }
 
+/// Whether the player cannot walk through it.
+pub fn creature_blocks(writer: &mut Writer, creature: u32, blocks: bool) {
+    writer.u8(0x92).u32(creature).bool(blocks);
+}
+
+/// The frame of a fight between players; `0xFF` takes it away.
+pub fn creature_frame(writer: &mut Writer, creature: u32, color: u8) {
+    /// One that stays until told otherwise.
+    const LASTING: u8 = 2;
+    writer.u8(0x93).u32(creature).u8(LASTING).u8(color);
+}
+
+/// In how many fights with players it is.
+pub fn open_fights(writer: &mut Writer, count: u8) {
+    writer.u8(0xB8).u8(count);
+}
+
 pub fn creature_shield(writer: &mut Writer, creature: u32, shield: u8) {
     writer.u8(0x91).u32(creature).u8(shield);
 }

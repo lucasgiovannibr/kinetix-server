@@ -42,7 +42,7 @@ impl World {
     /// Whether a player may find another one with a spell. The other one is
     /// told when it may not.
     pub fn may_find(&mut self, id: CreatureId, other: CreatureId) -> bool {
-        let may = !self.is_peaceful || self.lets_find(id, other);
+        let may = !self.realm.is_peaceful() || self.lets_find(id, other);
         if !may {
             self.emit(GameEvent::SearchPrevented { id: other });
         }

@@ -12,12 +12,13 @@ use kinetix_data::items::Role;
 use crate::{
     Charm, Creature, CreatureId, GameEvent, Refusal, World,
     area::Area,
+    blame::Help,
     charm::Charms,
     condition::{Affliction, Ailment},
     event::{Dealt, Mark, Named},
     heed::{Heeds, Hurt, Origin},
     monster::Race,
-    pvp::PROTECTION_LEVEL,
+    pvp::{PROTECTION_LEVEL, Skull},
     tier::ONSLAUGHT,
     wheel::Fervor,
 };
@@ -248,7 +249,16 @@ impl World {
                 return Err(Refusal::CannotAttackPlayer);
             }
             // ASSUMED(15.40): in optional PvP only a war lets players fight.
-            if self.is_peaceful && !self.are_at_war(one, other) {
+            if self.realm.is_peaceful() && !self.are_at_war(one, other) {
+                return Err(Refusal::CannotAttackPlayer);
+            }
+            // Who has a black skull harms nobody who has no mark.
+            if attacker_player.skull == Skull::Black
+                && self.realm.has_skulls()
+                && self.skull_seen(one, other) == Skull::None
+                && !self.has_attacked(other, one)
+                && !self.are_at_war(one, other)
+            {
                 return Err(Refusal::CannotAttackPlayer);
             }
         } else if victim
@@ -338,7 +348,9 @@ impl World {
             .map(|(least, most)| (share(least, percent), share(most, percent)));
         let there = tiles.iter().flat_map(|&tile| self.creatures_at(tile));
         let there: Vec<_> = there
-            .filter(|&target| target != by && self.may_harm(by, target).is_ok())
+            .filter(|&target| {
+                target != by && self.may_harm(by, target).is_ok() && self.sweeps(by, target)
+            })
             .collect();
         let force = self.force(Some(by), &blow, 0);
         for target in there {
@@ -357,7 +369,7 @@ impl World {
         };
         if strike.blow.aggressive
             && let Some(by) = by
-            && self.may_harm(by, target).is_err()
+            && (self.may_harm(by, target).is_err() || self.check_secure(by, target).is_err())
         {
             return Struck::default();
         }
@@ -412,7 +424,9 @@ impl World {
                 .extend(chosen.into_iter().filter(|&target| {
                     !strike.blow.aggressive
                         || by != Some(target)
-                            && by.is_none_or(|by| self.may_harm(by, target).is_ok())
+                            && by.is_none_or(|by| {
+                                self.may_harm(by, target).is_ok() && self.sweeps(by, target)
+                            })
                 }));
         }
         let force = self.force(by, &strike.blow, struck.creatures.len());
@@ -437,7 +451,13 @@ impl World {
     }
 
     /// Leaves an item of a strike on a tile, if it can be there.
-    fn leave(&mut self, by: Option<CreatureId>, position: Position, type_id: u16) {
+    fn leave(&mut self, by: Option<CreatureId>, position: Position, mut type_id: u16) {
+        let maker = by.map(|by| self.leader(by));
+        let maker = maker.filter(|&it| self.creature(it).is_some_and(|it| it.player().is_some()));
+        let is_calm = self.realm.is_peaceful() || self.tile_flags(position) & zone::NO_PVP != 0;
+        if maker.is_some() && is_calm {
+            type_id = crate::stance::harmless(type_id);
+        }
         let Some(kind) = self.types.get(type_id).copied() else {
             return;
         };
@@ -459,7 +479,7 @@ impl World {
             return;
         };
         if let Some(by) = by {
-            self.field_owners.insert(item.number(), self.leader(by));
+            self.note_maker(item, by, !is_calm);
         }
         if self.lay_down(position, item).is_ok() && kind.role == Role::Field {
             for id in self.creatures_at(position).collect::<Vec<_>>() {
@@ -503,7 +523,17 @@ impl World {
             self.cure(target, kind);
         }
         for affliction in &blow.afflictions {
-            self.afflict(target, affliction, by);
+            if self.afflict(target, affliction, by)
+                && blow.aggressive
+                && let Some(by) = by
+            {
+                if affliction.kind == Ailment::Paralyze {
+                    self.note_help(by, target, Help::Paralysed);
+                    self.mark_paralyser(by, target);
+                } else if blow.amount.is_none() {
+                    self.note_help(by, target, Help::Weakened);
+                }
+            }
         }
     }
 
@@ -551,7 +581,13 @@ impl World {
                 *amount = share(*amount, self.amplified(by, *element));
             }
             if by.is_some_and(|by| by != target && self.is_pvp(by, target)) {
-                *amount /= 2;
+                // Who has a black skull suffers the whole of it.
+                let other = self
+                    .creature(self.leader(target))
+                    .and_then(Creature::player);
+                if other.is_none_or(|it| it.skull != Skull::Black) {
+                    *amount /= 2;
+                }
             }
         }
         // What comes from skills is added once, to what the blow is made of.
@@ -1016,6 +1052,7 @@ impl World {
         let given = creature.gain_health(amount);
         if given > 0 {
             if let Some(by) = by.filter(|&by| by != id) {
+                self.note_help(by, id, Help::Healed);
                 self.keep_busy(by);
             }
             self.emit(GameEvent::HealthChanged { id });

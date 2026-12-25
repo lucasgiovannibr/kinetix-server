@@ -172,6 +172,10 @@ fn add_types(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("set_lasting", |world, (item, seconds): (Thing, u32)| {
         world.set_lasting(item.0, seconds);
     })?;
+    // Who made a magic wall, for whom it stops.
+    natives.change("sign_wall", |world, (item, who): (Thing, Who)| {
+        world.sign_wall(item.0, who.0);
+    })?;
     natives.change("stop_fading", |world, item: Thing| {
         world.stop_fading(item.0);
     })?;

@@ -355,7 +355,7 @@ fn a_player_chooses_who_finds_it() {
     let ana = enter(&mut world, "Ana", 1, at(5, 5));
     let bia = enter(&mut world, "Bia", 2, at(7, 5));
     assert!(world.may_find(ana, bia), "only for optional PvP");
-    world.is_peaceful = true;
+    world.realm = kinetix_game::Realm::Optional;
     world.take_events();
     assert!(!world.may_find(ana, bia));
     assert_eq!(
@@ -405,7 +405,7 @@ fn in_optional_pvp_players_leave_each_other_alone() {
     let ana = enter(&mut world, "Ana", 1, at(5, 5));
     let bia = enter(&mut world, "Bia", 2, at(7, 5));
     assert_eq!(world.may_harm(ana, bia), Ok(()));
-    world.is_peaceful = true;
+    world.realm = kinetix_game::Realm::Optional;
     assert_eq!(world.may_harm(ana, bia), Err(Refusal::CannotAttackPlayer));
 }
 

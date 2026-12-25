@@ -244,8 +244,8 @@ impl Sessions {
                     position, change, ..
                 } => {
                     if !whole_tiles.contains(&position) {
-                        self.tell_viewers(world, position, |session, world, _| {
-                            view::write_tile_change(session, world, position, change);
+                        self.tell_viewers(world, position, |session, world, viewer| {
+                            view::write_tile_change(session, world, viewer, position, change);
                         });
                     }
                 }
@@ -889,6 +889,20 @@ impl Sessions {
                     });
                 }
                 self.tell_self(world, id, status::write_unjustified);
+            }
+            GameEvent::AttitudeChanged { id } => {
+                self.tell_self(world, id, |session, world, id| {
+                    view::write_attitudes(session, world, id);
+                    status::write_fights(session, world, id);
+                });
+                let shown = world.summons(id).chain([id]).collect::<Vec<_>>();
+                for shown in shown {
+                    if let Some(position) = world.creature(shown).map(Creature::position) {
+                        self.tell_seers(world, shown, position, |session, world, viewer| {
+                            view::write_attitude(session, world, viewer, shown);
+                        });
+                    }
+                }
             }
             GameEvent::Renewed { id } => {
                 if let Some(position) = world.creature(id).map(Creature::position) {

@@ -120,6 +120,8 @@ pub fn blessings(writer: &mut Writer, common: u8, is_adventurer: bool) {
 pub struct BlessingsView {
     /// How many times it has each one, from the twist of fate.
     pub blessings: [u8; 8],
+    /// Whether the first of them exists in this world.
+    pub has_twist: bool,
     pub is_adventurer: bool,
     pub is_promoted: bool,
     /// In a hundred, less experience and skills lost to monsters and, at the
@@ -138,9 +140,12 @@ pub fn blessings_dialog(writer: &mut Writer, view: BlessingsView) {
     /// ASSUMED(15.40): as in Canary.
     const PROMOTION: u8 = 30;
     // The first one is the Adventurer's Blessing, which has no icon.
-    writer.u8(0x9B).u8(9).u16(1);
+    writer.u8(0x9B).u8(8 + u8::from(view.has_twist)).u16(1);
     writer.u8(view.is_adventurer.into()).u8(0);
     for (place, amount) in (1_u16..).zip(view.blessings) {
+        if place == 1 && !view.has_twist {
+            continue;
+        }
         // Those from the store are not told apart.
         writer.u16(1 << place).u8(amount).u8(0);
     }
@@ -175,7 +180,11 @@ mod tests {
         assert_eq!(writer.into_bytes(), expected);
 
         let mut writer = Writer::default();
-        blessings_dialog(&mut writer, BlessingsView::default());
+        let view = BlessingsView {
+            has_twist: true,
+            ..BlessingsView::default()
+        };
+        blessings_dialog(&mut writer, view);
         assert!(writer.as_bytes().starts_with(&[0x9B, 9, 1, 0, 0, 0]));
         // 9 blessings of 4 bytes and 9 values, from the promotion on.
         assert_eq!(writer.as_bytes().len(), 2 + 9 * 4 + 10);

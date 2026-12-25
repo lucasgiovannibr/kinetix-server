@@ -692,8 +692,13 @@ impl Game {
             ClientMessage::TrainAway(choice) => {
                 self.trade(id, |world| world.choose_training(id, choice));
             }
-            // There are no worlds of the kind where allies join a fight yet.
-            ClientMessage::JoinFight(_) => self.world.borrow_mut().refuse(id, Refusal::NotPossible),
+            ClientMessage::JoinFight(number) => {
+                let mut world = self.world.borrow_mut();
+                match world.numbered(number) {
+                    Some(friend) => world.join_fights(id, friend),
+                    None => world.refuse(id, Refusal::NotPossible),
+                }
+            }
             ClientMessage::Cancel => {
                 let mut world = self.world.borrow_mut();
                 world.stop_walking(id);

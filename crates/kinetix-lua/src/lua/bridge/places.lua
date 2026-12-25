@@ -409,7 +409,8 @@ function Game.createItem(id, count, position)
 end
 
 function Game.getWorldType()
-	return native.is_peaceful() and WORLD_TYPE_NO_PVP or WORLD_TYPE_PVP
+	-- The enforced one had no blessings, unlike any official kind of world.
+	return native.realm() == "optional-pvp" and WORLD_TYPE_NO_PVP or WORLD_TYPE_PVP
 end
 
 function Game.getPlayers()

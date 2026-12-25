@@ -103,7 +103,17 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("may_find", |world, (who, target): (Who, Who)| {
         world.may_find(who.0, target.0)
     })?;
-    natives.ask("is_peaceful", |world, ()| world.is_peaceful)?;
+    natives.ask("realm", |world, ()| {
+        use kinetix_game::Realm;
+        // As the configuration of Canary calls them.
+        match world.realm {
+            Realm::Open => "open-pvp",
+            Realm::Optional => "optional-pvp",
+            Realm::RetroOpen => "retro-open-pvp",
+            Realm::Hardcore => "hardcore-pvp",
+            Realm::RetroHardcore => "retro-hardcore-pvp",
+        }
+    })?;
     natives.ask("may_harm", |world, (who, target): (Who, Who)| {
         world.may_harm(who.0, target.0).is_ok()
     })?;

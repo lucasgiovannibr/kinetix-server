@@ -8,7 +8,7 @@ use std::sync::Arc;
 use kinetix_core::{Attribute, Attributes, Position};
 
 use crate::{
-    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Player, Toll, Trigger, World,
+    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Player, Realm, Toll, Trigger, World,
     combat::effect,
     growth::{Prized, TIRED},
     inventory::slot,
@@ -49,12 +49,12 @@ pub(crate) struct Harvest {
 impl Player {
     /// The part of everything learned that a death takes from who has this
     /// many blessings, in hundredths of a percent.
-    fn loss_with(&self, protections: u8) -> u32 {
+    fn loss_with(&self, protections: u8, realm: Realm) -> u32 {
         // Those who have not left the first levels lose nothing.
         if self.level < 8 && self.vocation != 0 {
             return 0;
         }
-        let mut spared = f64::from(protections) * 0.08;
+        let mut spared = f64::from(protections) * f64::from(realm.blessing_spares()) / 10_000.0;
         let percent = if self.level >= 24 {
             let next = crate::level_progress(self.level, self.experience);
             let level = f64::from(self.level) + f64::from(next) / 10_000.0;
@@ -74,7 +74,9 @@ impl Player {
         }
         // At most a hundred percent.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let hundredths = (percent.min(100.0) * (1.0 - spared.min(1.0)) * 100.0).round() as u32;
+        let hundredths =
+            ((percent * realm.harshness()).min(100.0) * (1.0 - spared.min(1.0)) * 100.0).round()
+                as u32;
         hundredths
     }
 }
@@ -476,7 +478,9 @@ impl World {
     #[must_use]
     pub fn death_loss(&self, id: CreatureId) -> u32 {
         let player = self.creature(id).and_then(Creature::player);
-        player.map_or(0, |player| player.loss_with(player.protections()))
+        player.map_or(0, |player| {
+            player.loss_with(player.protections(), self.realm)
+        })
     }
 
     fn lose_player(
@@ -494,10 +498,7 @@ impl World {
             Toll::Blessed => 0,
             Toll::Part(part) => u32::from(part),
         };
-        let other = worst.filter(|_| worst != killer);
-        for judged in [killer, other].into_iter().flatten() {
-            self.judge(judged, id);
-        }
+        self.judge_death(id, killer, worst);
         self.note_fall(id, killer, worst);
         if let Some(killer) = killer {
             self.count_war_kill(self.leader(killer), id);
@@ -514,12 +515,16 @@ impl World {
         if part > 0 {
             self.drop_belongings(id, corpse, blessings, skull);
             self.lose_knowledge(id, killer, part);
-            self.spend_blessings(id, by_players && skull < Skull::Red);
+            self.spend_blessings(
+                id,
+                by_players && skull < Skull::Red && self.realm.has_twist(),
+            );
         }
         let after = self.creature(id)?.player()?.experience;
         if after < before {
             let text = format!("You lost {} experience.", before - after);
             self.tell(id, MessageKind::Event, &text);
+            self.reward_murder(id, before - after);
         }
         let corpse = corpse?;
         let name = self.named(id)?.name;
@@ -542,11 +547,12 @@ impl World {
         let bless = killer.map(|killer| self.charms_between(id, killer));
         let bless = bless.map_or(0, |charms| charms.strength(crate::Charm::Bless));
         let kept = 100 - (bless / 100).min(100);
+        let realm = self.realm;
         let paid = |loss| crate::combat::share(crate::combat::share(loss, kept), part);
         let Some(player) = self.creature(id).and_then(Creature::player) else {
             return;
         };
-        let (loss, least) = (paid(loss), paid(player.loss_with(ALL_BLESSINGS)));
+        let (loss, least) = (paid(loss), paid(player.loss_with(ALL_BLESSINGS, realm)));
         let learned = player.learned();
         self.unlearn(id, loss);
         self.note_loss(id, &learned, loss, least);
@@ -643,7 +649,7 @@ impl World {
         if let Some(player) = creature.player_mut() {
             player.mana = mana.min(player.max_mana);
             player.locked = false;
-            player.attacked.clear();
+            player.meddled.clear();
         }
         let temple = self
             .creature(id)

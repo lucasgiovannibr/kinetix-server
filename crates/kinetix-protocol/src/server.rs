@@ -13,8 +13,9 @@ use crate::{
 };
 
 /// First messages of a session: who the player is and the client's own setup.
-/// `exiva_options` tells whether players choose who may find them.
-pub fn enter_world(writer: &mut Writer, player: u32, exiva_options: bool) {
+/// `stances` tells whether players choose whom they reach, and
+/// `exiva_options` whether they choose who may find them.
+pub fn enter_world(writer: &mut Writer, player: u32, stances: bool, exiva_options: bool) {
     /// Length of a server tick, in milliseconds.
     const BEAT: u16 = 50;
     writer.u8(0x17).u32(player).u16(BEAT);
@@ -23,7 +24,7 @@ pub fn enter_world(writer: &mut Writer, player: u32, exiva_options: bool) {
     writer.decimal(261_290, 3);
     writer.decimal(-4_795_010, 3);
     // Optional PvP frames and expert mode.
-    writer.bool(false).bool(false);
+    writer.bool(stances).bool(stances);
     // Store image address, coin package size and exiva options.
     writer.text("").u16(COIN_PACK).bool(exiva_options);
     // Bug reports: 1 would turn them off.
@@ -314,7 +315,7 @@ mod tests {
     #[test]
     fn fixed_messages_have_the_size_the_client_reads() {
         let login = 1 + 4 + 2 + 3 * 5 + 1 + 1 + 2 + 2 + 1;
-        assert_eq!(length(|w| enter_world(w, 1, true)), login + 2);
+        assert_eq!(length(|w| enter_world(w, 1, true, true)), login + 2);
         let experience = 4 + 4 + 4 + 8 + 2 + 2 + 4 * 2;
         let body = 4 + 4 + 1 + 5 * 2 + 2 + 1 - 2 + 4 + 4 + 3 * 2;
         assert_eq!(

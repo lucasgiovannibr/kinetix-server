@@ -69,7 +69,7 @@ impl World {
     #[must_use]
     pub fn has_adventurers_blessing(&self, id: CreatureId) -> bool {
         let player = self.creature(id).and_then(Creature::player);
-        !self.is_peaceful && player.is_some_and(Player::is_adventurer)
+        self.realm == crate::Realm::Open && player.is_some_and(Player::is_adventurer)
     }
 
     /// What the last death of a player cost.
@@ -143,7 +143,7 @@ impl World {
             Toll::Free
         } else if by_players && self.has_adventurers_blessing(id) {
             Toll::Blessed
-        } else if by_players {
+        } else if by_players && self.realm.is_fair() {
             let level = |id| {
                 self.creature(id)
                     .and_then(Creature::player)

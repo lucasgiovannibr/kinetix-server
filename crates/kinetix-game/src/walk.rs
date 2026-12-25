@@ -173,9 +173,9 @@ impl World {
             if let Some(target) = target {
                 self.make_way(id, target);
             }
-            target.filter(|&target| self.has_room(target))
+            target.filter(|&target| self.has_room_for(id, target))
         } else {
-            self.step_target(from, direction)
+            self.step_target(id, from, direction)
                 .or_else(|| self.hidden_target(id, from.step(direction)))
         };
         let target = target.filter(|&target| match self.check_zone(id, target) {
@@ -186,6 +186,9 @@ impl World {
             }
         });
         let Some(target) = target else {
+            if let Some(to) = from.step(direction).filter(|_| !rooted) {
+                self.blame_blockers(id, to);
+            }
             let mut turned = false;
             if let Some(creature) = self.creature_mut(id) {
                 creature.walk.path.clear();
@@ -295,21 +298,26 @@ impl World {
     }
 
     /// Where one step leads before the tile itself moves the creature on.
-    fn step_target(&self, from: Position, direction: Direction) -> Option<Position> {
+    fn step_target(
+        &self,
+        id: CreatureId,
+        from: Position,
+        direction: Direction,
+    ) -> Option<Position> {
         let to = from.step(direction)?;
         if !direction.is_diagonal() {
-            if let Some(up) = self.climb_target(from, to) {
+            if let Some(up) = self.climb_target(id, from, to) {
                 return Some(up);
             }
-            if let Some(down) = self.descent_target(from, to) {
+            if let Some(down) = self.descent_target(id, from, to) {
                 return Some(down);
             }
         }
-        self.has_room(to).then_some(to)
+        self.has_room_for(id, to).then_some(to)
     }
 
     /// Climbing from a pile of raised items to the floor above.
-    fn climb_target(&self, from: Position, to: Position) -> Option<Position> {
+    fn climb_target(&self, id: CreatureId, from: Position, to: Position) -> Option<Position> {
         // The surface and the underground are never joined by a pile.
         if from.z == GROUND_FLOOR + 1 || !self.traits(from).climbable() {
             return None;
@@ -321,19 +329,22 @@ impl World {
             && traits.has_ground()
             && !traits.blocks()
             && traits.floor_change.is_none()
-            && self.is_free(up))
+            && self.is_free_for(id, up))
         .then_some(up)
     }
 
     /// Stepping off an edge onto a pile of raised items on the floor below.
-    fn descent_target(&self, from: Position, to: Position) -> Option<Position> {
+    fn descent_target(&self, id: CreatureId, from: Position, to: Position) -> Option<Position> {
         if from.z == GROUND_FLOOR || !is_open(self.traits(to)) {
             return None;
         }
         let down = to.offset(0, 0, 1)?;
         let traits = self.traits(down);
-        (traits.climbable() && traits.has_ground() && !traits.walled() && self.is_free(down))
-            .then_some(down)
+        (traits.climbable()
+            && traits.has_ground()
+            && !traits.walled()
+            && self.is_free_for(id, down))
+        .then_some(down)
     }
 
     /// Follows stairs, holes and teleports from a tile until one where the
@@ -410,9 +421,17 @@ impl World {
         to.filter(|_| self.is_hidden(id) && traits.has_ground() && !traits.blocks())
     }
 
-    fn has_room(&self, position: Position) -> bool {
+    /// Whether everyone there lets this one through.
+    fn is_free_for(&self, id: CreatureId, position: Position) -> bool {
+        self.creatures_at(position)
+            .all(|other| self.lets_pass(other, id))
+    }
+
+    pub(crate) fn has_room_for(&self, id: CreatureId, position: Position) -> bool {
         let traits = self.traits(position);
-        traits.has_ground() && !traits.blocks() && self.is_free(position)
+        traits.has_ground()
+            && self.is_free_for(id, position)
+            && (!traits.blocks() || self.walls_yield(position, id))
     }
 
     /// Whether someone could stay there, be the tile taken now or not.

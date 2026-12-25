@@ -108,7 +108,7 @@ pub async fn read(
         .fetch_all(old)
         .await?
         .iter()
-        .map(|row| number(row, "time"))
+        .map(|row| number(row, "time").map(|at| (at, 100)))
         .collect::<Result<_, _>>()?;
 
     // The numbers of the old items are only their own inside each table.

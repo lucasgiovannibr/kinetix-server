@@ -173,6 +173,8 @@ pub struct MonsterKind {
     pub boss: Option<crate::Boss>,
     /// Whether it can be chosen as a prey.
     pub preyable: bool,
+    /// Whether it is the familiar of a vocation, which nobody stumbles over.
+    pub familiar: bool,
     /// Whether the forge may touch it.
     pub forgeable: bool,
     /// What scripts want to hear about each one.
@@ -228,6 +230,7 @@ impl Default for MonsterKind {
             beast: None,
             boss: None,
             preyable: true,
+            familiar: false,
             forgeable: true,
             heeds: Heeds::default(),
         }

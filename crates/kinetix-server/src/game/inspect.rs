@@ -208,11 +208,14 @@ fn write_blessings_dialog(session: &mut Session, world: &World, id: CreatureId) 
     };
     let promoted = Vocation::get(player.vocation).promoted;
     let common = player.protections();
-    let least = common * 8 + if promoted { 30 } else { 0 };
+    let each = world.realm.blessing_spares();
+    let blessed = u16::from(common) * each / 100;
+    let least = u8::try_from(blessed).unwrap_or(0) + if promoted { 30 } else { 0 };
     // Many attackers leave a fifth of the loss.
     let most = 100 - 100_u8.saturating_sub(least) / 5;
     let view = BlessingsView {
         blessings: player.blessings,
+        has_twist: world.realm.has_twist(),
         is_adventurer: world.has_adventurers_blessing(id),
         is_promoted: promoted,
         spared: least,

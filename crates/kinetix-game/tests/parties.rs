@@ -111,6 +111,9 @@ fn only_the_invited_join() {
     assert!(world.are_companions(ana, bia));
     assert_eq!(world.shield_seen(bia, ana), Shield::Leader);
     assert_eq!(world.shield_seen(ana, bia), Shield::Member);
+    // Only the older kind of open world marks companions.
+    assert_eq!(world.skull_seen(ana, bia), Skull::None);
+    world.realm = kinetix_game::Realm::RetroOpen;
     assert_eq!(world.skull_seen(ana, bia), Skull::Green);
     // Only the leader invites.
     world.invite(bia, eva);

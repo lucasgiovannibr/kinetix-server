@@ -100,7 +100,8 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     };
     let number = creature.number();
     session.write(|writer| {
-        protocol::enter_world(writer, number, world.is_peaceful);
+        let stances = world.realm.has_stances();
+        protocol::enter_world(writer, number, stances, world.realm.is_peaceful());
     });
     write_whole_map(session, world, id, creature.position(), true);
     for slot in 1..=slot::STORE_INBOX {
@@ -118,7 +119,7 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     houses::write_limits(session, world, id);
     inspect::write_blessings(session, world, id);
     friends::write_friends(session, world, id);
-    if world.is_peaceful {
+    if world.realm.is_peaceful() {
         exiva::write_options(session, world, id);
     }
     handling::write_chosen(session, world, id);
@@ -131,6 +132,7 @@ pub fn write_entrance(session: &mut Session, world: &World, id: CreatureId) {
     status::write_states(session, world, id);
     status::write_tactics(session, world, id);
     status::write_unjustified(session, world, id);
+    status::write_fights(session, world, id);
     if is_monk(player.vocation) {
         status::write_monk(session, world, id);
     }
@@ -298,18 +300,24 @@ pub fn write_window_change(
 }
 
 /// Shows one change on a tile where the client knows everything.
-pub fn write_tile_change(session: &mut Session, world: &World, position: Position, change: Change) {
+pub fn write_tile_change(
+    session: &mut Session,
+    world: &World,
+    viewer: CreatureId,
+    position: Position,
+    change: Change,
+) {
     let types = world.item_types();
     match change {
         Change::Added(index, look) => {
             if let Some(index) = is_kept(index) {
-                let item = item_view(look, types);
+                let item = item_view(world.look_seen(viewer, position, look), types);
                 session.write(|writer| protocol::item_added(writer, position, index, item));
             }
         }
         Change::Changed(index, look) => {
             if let Some(index) = is_kept(index) {
-                let item = item_view(look, types);
+                let item = item_view(world.look_seen(viewer, position, look), types);
                 session.write(|writer| protocol::item_changed(writer, position, index, item));
             }
         }
@@ -472,7 +480,9 @@ fn write_tile(
     let own_tile = position == center;
     let mut room = MAX_THINGS - usize::from(own_tile);
     for item in below.take_while(|item| !is_loose(item)).take(room) {
-        writer.item(item_view(item.look(), types));
+        let mut look = item.look();
+        look.type_id = world.type_seen(viewer, &item);
+        writer.item(item_view(look, types));
         room -= 1;
     }
     let mut own_shown = false;
@@ -563,6 +573,38 @@ pub fn write_again(session: &mut Session, world: &World, viewer: CreatureId, id:
         let knowledge = protocol::Knowledge::New { forget: shown.id };
         session.write(|writer| protocol::creature_again(writer, &shown, knowledge));
     }
+}
+
+/// Shows again who blocks the way of a player and who fights whom.
+pub fn write_attitudes(session: &mut Session, world: &World, viewer: CreatureId) {
+    let Some(here) = world.creature(viewer).map(Creature::position) else {
+        return;
+    };
+    for id in world.creatures_around(here, super::clients::FARTHEST_VIEW, 0..=MAX_FLOOR) {
+        write_attitude(session, world, viewer, id);
+    }
+}
+
+/// Whether someone blocks the way of a player, and the frame around it.
+pub fn write_attitude(session: &mut Session, world: &World, viewer: CreatureId, id: CreatureId) {
+    let creature = world.creature(id).filter(|it| it.npc().is_none());
+    let Some(number) = creature.map(Creature::number) else {
+        return;
+    };
+    let is_player = world.creature(world.leader(id));
+    if is_player.is_none_or(|it| it.player().is_none()) || !session.known.has(number) {
+        return;
+    }
+    let blocks = !world.lets_pass(id, viewer);
+    session.write(|writer| {
+        protocol::creature_blocks(writer, number, blocks);
+        if world.realm.has_stances() {
+            let color = status::frame_color(world, viewer, id);
+            protocol::creature_frame(writer, number, color);
+            let skull = world.skull_seen(viewer, id) as u8;
+            protocol::creature_skull(writer, number, skull);
+        }
+    });
 }
 
 /// Shows again the icons of every monster a player knows of.
@@ -658,7 +700,8 @@ fn creature_view<'a>(
         shield: world.shield_seen(viewer, id) as u8,
         emblem: world.emblem_seen(viewer, id) as u8,
         bubble: creature.npc().map_or(0, |npc| npc.kind.bubble),
-        blocks: id != viewer,
+        frame: status::frame_color(world, viewer, id),
+        blocks: !world.lets_pass(id, viewer),
         inspection: world.closeness_state(viewer, id),
     }
 }

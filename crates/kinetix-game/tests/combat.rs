@@ -1283,7 +1283,7 @@ fn the_adventurers_blessing_does_not_come_back() {
     let rat = world.create_monster("rat", at(9, 5), None, true).unwrap();
     assert!(world.has_adventurers_blessing(other));
     assert!(dies(&mut world, other, rat) > 0);
-    world.is_peaceful = true;
+    world.realm = kinetix_game::Realm::Optional;
     assert!(!world.has_adventurers_blessing(other));
     let _ = killer;
 }

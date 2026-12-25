@@ -97,6 +97,8 @@ fn who_hides_is_there_only_for_the_staff() {
 #[test]
 fn who_is_hidden_is_in_nobodys_way_and_last_on_the_tile() {
     let mut world = world();
+    // Where players stop each other.
+    world.realm = kinetix_game::Realm::RetroOpen;
     let keeper = player(&mut world, "Keeper", 4, 1);
     let guest = player(&mut world, "Guest", 1, 0);
     world.follow_path(guest, [Direction::East], 1_000);

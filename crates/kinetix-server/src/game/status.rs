@@ -5,7 +5,7 @@
 
 use kinetix_core::Element;
 use kinetix_game::{
-    Ailment, Creature, CreatureId, Dealt, EchoMark, Player, Skull, Tactics, TierPower, Toll,
+    Ailment, Creature, CreatureId, Dealt, EchoMark, Frame, Player, Skull, Tactics, TierPower, Toll,
     Virtue, World, flat_bonus, level_progress,
 };
 use kinetix_protocol::{
@@ -257,13 +257,34 @@ pub fn write_unjustified(session: &mut Session, world: &World, id: CreatureId) {
     session.write(|writer| protocol::unjustified(writer, kills, days));
 }
 
+/// In how many fights with players it is.
+pub fn write_fights(session: &mut Session, world: &World, id: CreatureId) {
+    if world.realm.has_stances() {
+        let count = world.count_fights(id);
+        session.write(|writer| protocol::open_fights(writer, count));
+    }
+}
+
+/// The color of the frame a player sees around someone.
+/// ASSUMED(15.40): the shades are those of Canary; the manual only names
+/// yellow, orange and brown.
+pub fn frame_color(world: &World, viewer: CreatureId, id: CreatureId) -> u8 {
+    match world.frame_seen(viewer, id) {
+        Frame::None => 0xFF,
+        Frame::Own => 210,
+        Frame::Friends => 198,
+        Frame::Others => 78,
+    }
+}
+
 pub fn write_tactics(session: &mut Session, world: &World, id: CreatureId) {
     if let Some(player) = world.creature(id).and_then(Creature::player) {
         let Tactics {
             chases,
             secure,
-            pvp,
+            pvp: _,
         } = player.tactics;
+        let pvp = world.stance(id) as u8;
         session.write(|writer| protocol::tactics(writer, chases, secure, pvp));
     }
 }

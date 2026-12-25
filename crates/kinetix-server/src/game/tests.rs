@@ -1983,7 +1983,7 @@ async fn players_say_who_finds_them_in_optional_pvp() {
     say(&mut game, 1, options(&["Tester 2"], &[]));
     assert!(drain(&mut ana).is_empty(), "there is no such thing here");
 
-    game.world.borrow_mut().is_peaceful = true;
+    game.world.borrow_mut().realm = kinetix_game::Realm::Optional;
     say(&mut game, 1, options(&["tester 2", "Tester 9"], &[]));
     let told = drain(&mut ana);
     assert_eq!(told[..7], [OPTIONS, 0, 1, 0, 1, 1, 1]);

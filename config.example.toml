@@ -5,8 +5,12 @@
 # worlds to the client with the same id and name.
 id = 1
 name = "Kinetix"
-# "open": players may attack each other. "optional": only guilds at war may, and
-# players choose who can find them with a spell.
+# The kinds of world of the official game. "open": players may attack each
+# other, with marks for who starts it. "optional": only guilds at war may, and
+# players choose who can find them with a spell. "retro-open": open with the
+# rules of older days. "hardcore": no marks at all. "retro-hardcore": the same,
+# with harsher deaths and experience for killing players. The website must tell
+# the client the same kind.
 pvp = "open"
 # Accounts nobody played for this many days get 7 days of premium, an XP boost
 # and blessings when they come back; 0 turns it off. The website announces it

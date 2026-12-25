@@ -125,9 +125,9 @@ impl World {
         })
     }
 
-    pub(crate) fn owner_of_field(&self, item: &ItemRef<'_>) -> Option<CreatureId> {
+    pub(crate) fn maker_of(&self, item: &ItemRef<'_>) -> Option<crate::stance::Maker> {
         match item {
-            ItemRef::Own(item) => self.field_owners.get(&item.id).copied(),
+            ItemRef::Own(item) => self.field_makers.get(&item.id).copied(),
             ItemRef::Map(_) => None,
         }
     }
@@ -137,7 +137,7 @@ impl World {
         self.moved.remove(&item);
         self.fading.remove(&item);
         self.claims.remove(&item);
-        self.field_owners.remove(&item);
+        self.field_makers.remove(&item);
     }
 
     /// Removes the magic fields that others left on a tile.

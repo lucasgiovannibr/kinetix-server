@@ -4,6 +4,7 @@
 use std::{fmt, fs, net::SocketAddr, path::Path, path::PathBuf};
 
 use anyhow::{Context, Result};
+use kinetix_game::Realm;
 use serde::{Deserialize, Deserializer};
 
 #[derive(Debug, Deserialize)]
@@ -33,14 +34,28 @@ pub struct World {
     pub welcome_back_after: u16,
 }
 
-/// How much players may fight each other.
+/// The kind of world, by the names of the official game.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum Pvp {
     #[default]
     Open,
-    /// Only in a war of guilds.
     Optional,
+    RetroOpen,
+    Hardcore,
+    RetroHardcore,
+}
+
+impl From<Pvp> for Realm {
+    fn from(pvp: Pvp) -> Self {
+        match pvp {
+            Pvp::Open => Self::Open,
+            Pvp::Optional => Self::Optional,
+            Pvp::RetroOpen => Self::RetroOpen,
+            Pvp::Hardcore => Self::Hardcore,
+            Pvp::RetroHardcore => Self::RetroHardcore,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]

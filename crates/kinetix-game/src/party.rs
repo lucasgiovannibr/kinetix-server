@@ -558,6 +558,9 @@ impl World {
     fn show_shields(&mut self, of: &[CreatureId]) {
         for &id in of {
             self.tell_once(GameEvent::ShieldChanged { id });
+            if self.realm.has_stances() {
+                self.note_attitude(id);
+            }
         }
     }
 

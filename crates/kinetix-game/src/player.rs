@@ -64,8 +64,8 @@ pub struct Player {
     pub skull: Skull,
     /// Unix time when a red or black skull ends.
     pub skull_until: u64,
-    /// Unix times of the unjustified kills that still count.
-    pub kills: Vec<u64>,
+    /// The unjustified kills that still count.
+    pub kills: Vec<crate::Murder>,
     /// The element whose spells its stance makes better.
     pub(crate) stance: Option<Element>,
     pub harmony: u8,
@@ -120,8 +120,12 @@ pub struct Player {
     /// Who may find it with a spell.
     pub exiva: crate::ExivaRules,
     pub(crate) shop: Option<Shop>,
-    /// Players attacked in the current fight without a reason.
+    /// Players it attacked first in the current fight.
     pub(crate) attacked: Vec<CreatureId>,
+    /// Players who attacked it first.
+    pub(crate) assailants: Vec<CreatureId>,
+    /// Who weakened or healed it lately.
+    pub(crate) meddled: Vec<crate::blame::Meddling>,
     /// Whether a fight with a player keeps it out of protection zones.
     pub(crate) locked: bool,
     pub(crate) party: Option<PartyId>,

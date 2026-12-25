@@ -664,7 +664,7 @@ local function setting(name)
 	end
 	-- This server says it, not the configuration of the other one.
 	if name == configKeys.WORLD_TYPE then
-		return native.is_peaceful() and "optional-pvp" or "retro-open-pvp"
+		return native.realm()
 	end
 	local value = parts.config[known[1]]
 	if value == nil then

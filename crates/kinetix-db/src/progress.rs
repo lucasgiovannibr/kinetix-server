@@ -45,8 +45,9 @@ pub struct Progress {
     pub blessings: [u8; 8],
     /// The number of the skull and the unix time when it ends.
     pub skull: Option<(u8, u64)>,
-    /// Unix times of unjustified kills.
-    pub kills: Vec<u64>,
+    /// Unix times of unjustified kills, each with the part it answers for, in
+    /// hundredths.
+    pub kills: Vec<(u64, u8)>,
     /// The mount ridden last, by number, with its colors.
     pub mount: u16,
     pub mount_colors: [u8; 4],
@@ -305,8 +306,8 @@ impl Progress {
                 .bind(id)
                 .fetch_optional(&mut *connection)
                 .await?;
-        self.kills = sqlx::query_scalar(
-            "SELECT killed_at FROM character_kills WHERE character_id = ? ORDER BY position",
+        self.kills = sqlx::query_as(
+            "SELECT killed_at, part FROM character_kills WHERE character_id = ? ORDER BY position",
         )
         .bind(id)
         .fetch_all(&mut *connection)
@@ -438,7 +439,6 @@ impl Progress {
                 .map(|&(skull, ends_at)| (skull.into(), ends_at))
                 .collect()
         };
-        let kills = |it: &Self| (0..).zip(it.kills.iter().copied()).collect();
         let waits = |it: &Self| -> Vec<(u64, u64)> {
             let waits = it.spell_waits.iter();
             waits
@@ -476,7 +476,6 @@ impl Progress {
                 blessings as fn(&Self) -> _,
             ),
             ("character_skulls", "skull, ends_at", skull),
-            ("character_kills", "position, killed_at", kills),
             ("character_spell_waits", "spell, ready_at", waits),
             ("character_outfits", "look, addons", outfits),
             ("character_companions", "kind, companion", companions),
@@ -486,6 +485,9 @@ impl Progress {
             if !same(part) {
                 replace(connection, table, columns, id, &part(self)).await?;
             }
+        }
+        if before.map_or(&[][..], |old| &old.kills) != self.kills {
+            self.write_kills(&mut *connection, id).await?;
         }
         let wheel = before.map(|old| &old.wheel);
         crate::wheel::write(&self.wheel, wheel, &mut *connection, id).await?;
@@ -718,6 +720,33 @@ impl Progress {
             row.push_bind(done.luck).push_bind(done.cores);
             row.push_bind(done.dust).push_bind(done.gold);
             row.push_bind(done.made);
+        });
+        query.build().execute(&mut *connection).await?;
+        Ok(())
+    }
+}
+
+impl Progress {
+    async fn write_kills(
+        &self,
+        connection: &mut MySqlConnection,
+        id: u32,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query("DELETE FROM character_kills WHERE character_id = ?")
+            .bind(id)
+            .execute(&mut *connection)
+            .await?;
+        if self.kills.is_empty() {
+            return Ok(());
+        }
+        let mut query = QueryBuilder::<MySql>::new(
+            "INSERT INTO character_kills (character_id, position, killed_at, part) ",
+        );
+        query.push_values((0_u16..).zip(&self.kills), |mut row, (position, kill)| {
+            row.push_bind(id)
+                .push_bind(position)
+                .push_bind(kill.0)
+                .push_bind(kill.1);
         });
         query.build().execute(&mut *connection).await?;
         Ok(())

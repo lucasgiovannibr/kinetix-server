@@ -941,9 +941,9 @@ function Item:setDuration(least, most)
 	return true
 end
 
--- Only matters where players choose whom to harm by the hand they show, which
--- this server does not have.
-function Item:setExpertPvpFieldContext()
+-- Where players choose whom they stop, the wall stops only those.
+function Item:setExpertPvpFieldContext(creature)
+	native.sign_wall(self, creature)
 	return true
 end
 

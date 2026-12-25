@@ -595,6 +595,7 @@ fn read_flags(kind: &mut MonsterKind, flags: &Table) -> mlua::Result<()> {
     set(&mut kind.pushes_creatures, "canPushCreatures")?;
     set(&mut kind.hides_health, "healthHidden")?;
     set(&mut kind.shy, "isBlockable")?;
+    set(&mut kind.familiar, "familiar")?;
     // What can be pushed around does not push others.
     kind.pushable &= !kind.pushes_creatures;
     kind.steady = percent(flags, "staticAttackChance", 95)?;

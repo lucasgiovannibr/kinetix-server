@@ -308,7 +308,7 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     );
     assert_eq!(ana.progress.blessings, [1, 0, 2, 0, 0, 0, 0, 1]);
     assert_eq!(ana.progress.skull, Some((4, 1_900_000_000)));
-    assert_eq!(ana.progress.kills, [1_799_999_000; 2]);
+    assert_eq!(ana.progress.kills, [(1_799_999_000, 100); 2]);
     assert_eq!(ana.progress.outfits, [(131, 3)]);
     assert_eq!(ana.progress.mounts, [1, 3]);
     assert_eq!(ana.progress.position, Position::new(32369, 32241, 7));
@@ -469,7 +469,7 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     progress.skills[4].tries = 33;
     progress.blessings = [0, 1, 0, 0, 0, 0, 0, 0];
     progress.skull = None;
-    progress.kills = vec![5, 5, 9];
+    progress.kills = vec![(5, 100), (5, 50), (9, 100)];
     progress.conditions = Some(serde_json::json!([{"kind": "Poison"}]));
     progress.outfits = vec![(128, 3), (131, 0)];
     progress.mounts = vec![1, 160];

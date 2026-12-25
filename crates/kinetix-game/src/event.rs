@@ -541,6 +541,11 @@ pub enum GameEvent {
     SkullChanged {
         id: CreatureId,
     },
+    /// Whom it lets pass, or with whom it fights: others see it in another
+    /// way and it sees them so.
+    AttitudeChanged {
+        id: CreatureId,
+    },
     /// The mark of its party changed, for all who see it.
     ShieldChanged {
         id: CreatureId,

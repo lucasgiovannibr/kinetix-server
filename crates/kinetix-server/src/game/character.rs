@@ -11,7 +11,7 @@ use kinetix_db::{
 };
 use kinetix_game::{
     Affliction, BossPlaces, Charm, Chronicle, Closet, Creature, CreatureId, CreatureKind, Fall,
-    Forge, ForgeWork, Forging, Friend, Friends, Gem, Luck, MOST_SHAPED, Masteries, Mastery,
+    Forge, ForgeWork, Forging, Friend, Friends, Gem, Luck, MOST_SHAPED, Masteries, Mastery, Murder,
     OwnCharm, Player, Prey, PreyBonus, PreyRenewal, Purpose, Quality, Ranking, Shape, Skill, Skull,
     Store, Tally, Victim, Virtue, Vocation, Wheel, World, level_for_experience,
 };
@@ -73,7 +73,8 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     player.magic = skill(stored.magic);
     player.skills = stored.skills.map(skill);
     player.blessings = stored.blessings;
-    player.kills.clone_from(&stored.kills);
+    let kills = stored.kills.iter();
+    player.kills = kills.map(|&(at, part)| Murder { at, part }).collect();
     let hunts = &mut player.hunts;
     hunts.points = stored.charm_points;
     hunts.echoes = stored.charm_echoes;
@@ -239,7 +240,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             stash,
             blessings: player.blessings,
             skull: (player.skull >= Skull::Red).then_some((player.skull as u8, player.skull_until)),
-            kills: player.kills.clone(),
+            kills: player.kills.iter().map(|it| (it.at, it.part)).collect(),
             mount: player.closet.mount,
             mount_colors: player.closet.mount_colors,
             any_mount: player.closet.any_mount,

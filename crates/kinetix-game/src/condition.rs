@@ -750,14 +750,20 @@ impl World {
         let burn = self.stack(position).and_then(|mut stack| {
             stack.find_map(|item| {
                 let burn = self.types.gear(item.type_id())?.burn?;
-                Some((burn, self.owner_of_field(&item)))
+                Some((burn, self.maker_of(&item)))
             })
         });
-        let Some((burn, by)) = burn else { return };
+        self.dissolve_walls(id, position);
+        let Some((burn, maker)) = burn else { return };
+        let by = maker.map(|it| it.id);
         let Some(kind) = Ailment::of(burn.element) else {
             return;
         };
-        if burn.damage == 0 || by == Some(id) && burn.element != Element::Fire {
+        if burn.damage == 0
+            || by == Some(id)
+                && !self.realm.field_burns_owner()
+                && (burn.element != Element::Fire || self.realm.is_peaceful())
+        {
             return;
         }
         let damage = match burn.element {
@@ -784,8 +790,26 @@ impl World {
             ..Affliction::simple(kind, None)
         };
         let by = by.filter(|&by| self.creatures.contains_key(by));
-        if by.is_none_or(|by| self.may_harm(by, id).is_ok()) {
-            self.afflict(id, &affliction, by);
+        // In some worlds what a player leaves soon stops harming others.
+        if let Some(maker) = maker
+            && let Some(lasts) = self.realm.field_burns_for()
+            && maker.id != id
+            && self.is_pvp(maker.id, id)
+            && self.now > maker.at + lasts
+        {
+            return;
+        }
+        let Some(by) = by else {
+            self.afflict(id, &affliction, None);
+            return;
+        };
+        let is_pvp = by != id && self.is_pvp(by, id);
+        let reaches = !is_pvp || maker.is_some_and(|it| self.field_reaches(it, id));
+        if reaches && self.may_harm(by, id).is_ok() {
+            if is_pvp {
+                self.begin_fight(by, id);
+            }
+            self.afflict(id, &affliction, Some(by));
         }
     }
 }

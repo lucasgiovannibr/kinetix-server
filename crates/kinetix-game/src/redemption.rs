@@ -49,7 +49,8 @@ impl World {
     #[must_use]
     pub fn can_redeem(&self, id: CreatureId) -> bool {
         let player = self.creature(id).and_then(Creature::player);
-        player.is_some_and(|player| player.redeemable(self.unix_time()).is_some())
+        self.realm.redeems()
+            && player.is_some_and(|player| player.redeemable(self.unix_time()).is_some())
     }
 
     /// Notes what a death took beyond what it would have taken from somebody

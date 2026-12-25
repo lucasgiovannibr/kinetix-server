@@ -578,7 +578,7 @@ impl World {
     }
 
     /// Experience with what a mastery added to it, in thousandths.
-    fn gain_experience(&mut self, id: CreatureId, amount: u64, mastery: u16) {
+    pub(crate) fn gain_experience(&mut self, id: CreatureId, amount: u64, mastery: u16) {
         self.set_experience(id, |experience| experience.saturating_add(amount));
         if amount == 0 {
             return;

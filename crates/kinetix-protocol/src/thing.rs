@@ -112,6 +112,8 @@ pub struct CreatureView<'a> {
     pub bubble: u8,
     /// Who may inspect whom, as in [`inspection_state`](crate::inspection_state).
     pub inspection: u8,
+    /// Color of the frame of a fight; `0xFF` for none.
+    pub frame: u8,
     /// Whether the viewer cannot walk through it.
     pub blocks: bool,
 }
@@ -150,7 +152,6 @@ impl Writer {
     pub fn creature(&mut self, creature: &CreatureView<'_>, knowledge: Knowledge) -> &mut Self {
         const NEW: u16 = 0x61;
         const KNOWN: u16 = 0x62;
-        const NO_MARK: u8 = 0xFF;
         match knowledge {
             Knowledge::Known => {
                 self.u16(KNOWN).u32(creature.id);
@@ -178,7 +179,9 @@ impl Writer {
             self.u8(vocation);
         }
         // Speech bubble, colored mark and inspection state.
-        self.u8(creature.bubble).u8(NO_MARK).u8(creature.inspection);
+        self.u8(creature.bubble)
+            .u8(creature.frame)
+            .u8(creature.inspection);
         self.bool(creature.blocks)
     }
 
@@ -271,6 +274,7 @@ mod tests {
             emblem: 0,
             bubble: 0,
             inspection: 0,
+            frame: 0xFF,
             blocks: true,
         }
     }
@@ -303,6 +307,7 @@ mod tests {
                 ..Outfit::default()
             },
             kind: CreatureKind::Monster,
+            frame: 0xFF,
             blocks: false,
             ..knight()
         };

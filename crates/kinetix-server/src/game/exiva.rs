@@ -16,7 +16,7 @@ const MOST_SOUGHT: usize = 20;
 impl Game {
     pub(super) fn change_exiva(&mut self, id: CreatureId, asked: &ExivaView) {
         let mut world = self.world.borrow_mut();
-        if !world.is_peaceful {
+        if !world.realm.is_peaceful() {
             return;
         }
         let same = |one: &str, other: &str| one.eq_ignore_ascii_case(other.trim());
