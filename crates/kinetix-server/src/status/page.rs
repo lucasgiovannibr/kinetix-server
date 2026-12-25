@@ -166,8 +166,22 @@ fn as_metrics(board: &Board) -> String {
             last.longest_save_ms as f64 / 1000.0,
         ),
     ];
+    #[expect(clippy::cast_precision_loss, reason = "they are far too small for it")]
+    let copies = [
+        (
+            "copy_failed",
+            "gauge",
+            f64::from(u8::from(last.copy_failed)),
+        ),
+        (
+            "copy_last_timestamp_seconds",
+            "gauge",
+            last.copied_at.unwrap_or_default() as f64,
+        ),
+    ];
+    let copies = copies.into_iter().filter(|_| last.copies);
     let mut text = String::new();
-    for (name, kind, value) in all {
+    for (name, kind, value) in all.into_iter().chain(copies) {
         // Writing to a text never fails.
         let _ = writeln!(text, "# TYPE kinetix_{name} {kind}\nkinetix_{name} {value}");
     }

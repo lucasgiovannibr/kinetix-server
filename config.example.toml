@@ -80,6 +80,23 @@ folder = "data"
 # [status]
 # listen = "127.0.0.1:7180"
 
+# Copies of both databases, as they were at the same moment, made while the
+# server runs and before a new version changes the tables. Made by mysqldump,
+# which comes with MySQL.
+# [backup]
+# folder = "backups"
+# every_hours = 6
+# The last 8 are kept, and also the last one of each of 30 days.
+# keep_recent = 8
+# keep_days = 30
+# Where mysqldump and mysql are, if the system does not find them...
+# programs = "/usr/local/mysql/bin"
+# ...or the Docker container that MySQL runs in.
+# container = "mysql"
+# To make one now: kinetix-server copy
+# To put one back, into new databases named in [database]:
+# kinetix-server restore backups/<file>
+
 # How much faster than usual players grow; 1 is the usual.
 [rates]
 skill = 1.0

@@ -3,13 +3,24 @@
 
 //! Kinetix server executable: configuration, startup and shutdown.
 
+mod backup;
 mod client;
 mod config;
 mod game;
 mod guests;
 mod status;
 
-use std::{env, fs, fs::File, path::Path, path::PathBuf, sync::Arc, time::Duration, time::Instant};
+use std::{
+    env,
+    ffi::{OsStr, OsString},
+    fs,
+    fs::File,
+    path::Path,
+    path::PathBuf,
+    sync::Arc,
+    time::Duration,
+    time::Instant,
+};
 
 use anyhow::{Context, Result};
 use kinetix_data::{
@@ -34,6 +45,7 @@ use tokio::{
 use tracing::{debug, info, warn};
 use tracing_subscriber::EnvFilter;
 
+use backup::{Keeper, Place};
 use client::Services;
 use config::Config;
 use game::Command;
@@ -50,10 +62,45 @@ async fn main() -> Result<()> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
-    let path = env::args_os()
-        .nth(1)
-        .map_or_else(|| PathBuf::from("config.toml"), PathBuf::from);
-    let config = Config::load(&path)?;
+    let words: Vec<_> = env::args_os().skip(1).collect();
+    let words: Vec<_> = words.iter().map(OsString::as_os_str).collect();
+    match words.as_slice() {
+        [word, rest @ ..] if *word == "copy" => {
+            let config = Config::load(configuration(rest))?;
+            keeper(&config)?.copy().await?;
+            Ok(())
+        }
+        [word, copy, rest @ ..] if *word == "restore" => {
+            let config = Config::load(configuration(rest))?;
+            keeper(&config)?.restore(Path::new(copy)).await
+        }
+        words => run(Config::load(configuration(words))?).await,
+    }
+}
+
+/// The file the last word names, or the usual one.
+fn configuration<'a>(words: &[&'a OsStr]) -> &'a Path {
+    Path::new(words.first().copied().unwrap_or(OsStr::new("config.toml")))
+}
+
+/// Who copies the databases and puts copies back.
+fn keeper(config: &Config) -> Result<Keeper> {
+    let settings = config.backup.clone();
+    let settings = settings.context("the configuration has no [backup]")?;
+    let database = &config.database;
+    let place = Place {
+        host: database.host.clone(),
+        port: database.port,
+        user: database.user.clone(),
+        password: database.password.clone(),
+        game: database.name.clone(),
+        website: database.website.clone(),
+        world: config.world.id,
+    };
+    Ok(Keeper::new(place, settings))
+}
+
+async fn run(config: Config) -> Result<()> {
     let key = &config.network.rsa_key;
     let pem =
         fs::read_to_string(key).with_context(|| format!("could not read {}", key.display()))?;
@@ -63,7 +110,7 @@ async fn main() -> Result<()> {
         world_name: config.world.name.clone(),
         deadline: LOGIN_DEADLINE,
     };
-    let database = Database::open(Address {
+    let address = Address {
         host: &config.database.host,
         port: config.database.port,
         user: &config.database.user,
@@ -71,10 +118,22 @@ async fn main() -> Result<()> {
         world: config.world.id,
         name: &config.database.name,
         website: &config.database.website,
-    })
-    .await
-    .with_context(|| format!("could not open the database {:?}", config.database))?
-    .welcoming_after(config.world.welcome_back_after);
+    };
+    let unopened = || format!("could not open the database {:?}", config.database);
+    let keeper = config.backup.is_some().then(|| keeper(&config));
+    let keeper = keeper.transpose()?;
+    if let Some(keeper) = &keeper
+        && Database::is_outdated(address)
+            .await
+            .with_context(unopened)?
+    {
+        info!("copying the databases first: this version changes the tables");
+        keeper.copy().await?;
+    }
+    let database = Database::open(address)
+        .await
+        .with_context(unopened)?
+        .welcoming_after(config.world.welcome_back_after);
     let mut world = load_world(&config.data)?;
     world.rates = config.rates.check()?;
     world.name = name;
@@ -141,7 +200,11 @@ async fn main() -> Result<()> {
         commands: commands.downgrade(),
         slots: Arc::clone(&slots),
         max_connections: config.network.max_connections,
+        copies: keeper.as_ref().map(|keeper| Arc::clone(&keeper.copies)),
     };
+    if let Some(keeper) = keeper {
+        tokio::spawn(keeper.keep());
+    }
     tokio::spawn(status::watch(sources, Arc::clone(&board)));
     if let Some(page) = page {
         info!("how the server is: http://{}/", page.local_addr()?);

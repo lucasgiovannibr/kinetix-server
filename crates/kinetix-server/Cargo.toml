@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+flate2.workspace = true
 kinetix-core.workspace = true
 kinetix-data.workspace = true
 kinetix-db.workspace = true
@@ -24,7 +25,7 @@ kinetix-protocol.workspace = true
 memory-stats.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["process"] }
 toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

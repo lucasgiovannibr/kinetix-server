@@ -19,6 +19,7 @@ pub struct Config {
     #[serde(default)]
     pub rates: Rates,
     pub status: Option<Status>,
+    pub backup: Option<Backup>,
 }
 
 /// How clients tell this world from the others. The website must show the
@@ -246,6 +247,37 @@ impl Status {
     }
 }
 
+/// Copies of both databases. Without it there are none.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Backup {
+    pub folder: PathBuf,
+    #[serde(default = "six")]
+    pub every_hours: u32,
+    /// How many of the last ones are kept.
+    #[serde(default = "eight")]
+    pub keep_recent: usize,
+    /// The last one of each of this many days is kept too.
+    #[serde(default = "a_month")]
+    pub keep_days: usize,
+    /// The folder with the programs of MySQL, if the system does not find them.
+    pub programs: Option<PathBuf>,
+    /// The Docker container MySQL is in, which has the programs.
+    pub container: Option<String>,
+}
+
+fn six() -> u32 {
+    6
+}
+
+fn eight() -> usize {
+    8
+}
+
+fn a_month() -> usize {
+    30
+}
+
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
         let text = fs::read_to_string(path)
@@ -271,14 +303,18 @@ impl Config {
             &mut self.data.imbuements,
             &mut self.data.proficiencies,
         ];
-        for path in paths
-            .into_iter()
-            .chain(optional.into_iter().flatten())
-            .chain(&mut self.data.looks)
-            .chain(&mut self.data.map)
-            .chain(&mut self.data.monsters)
-            .chain(&mut self.data.npcs)
-            .chain(&mut self.data.houses)
+        for path in
+            paths
+                .into_iter()
+                .chain(optional.into_iter().flatten())
+                .chain(&mut self.data.looks)
+                .chain(&mut self.data.map)
+                .chain(&mut self.data.monsters)
+                .chain(&mut self.data.npcs)
+                .chain(&mut self.data.houses)
+                .chain(self.backup.iter_mut().flat_map(|backup| {
+                    [&mut backup.folder].into_iter().chain(&mut backup.programs)
+                }))
         {
             *path = folder.join(&*path);
         }
@@ -321,6 +357,17 @@ mod tests {
         };
         assert!(shown("127.0.0.1:7180") && shown("[::1]:7180"));
         assert!(!shown("0.0.0.0:7180") && !shown("192.168.0.2:7180"));
+    }
+
+    #[test]
+    fn copies_go_next_to_the_configuration() {
+        let text = include_str!("../../../config.example.toml");
+        let text = format!("{text}\n[backup]\nfolder = \"backups\"\n");
+        let mut config: Config = toml::from_str(&text).unwrap();
+        config.start_paths_at(Path::new("/server"));
+        let backup = config.backup.unwrap();
+        assert_eq!(backup.folder, Path::new("/server/backups"));
+        assert_eq!((backup.every_hours, backup.keep_recent), (6, 8));
     }
 
     #[test]

@@ -21,7 +21,10 @@ use tokio::{
 };
 use tracing::{info, warn};
 
-use crate::game::{Beat, Command, unix_time};
+use crate::{
+    backup::Copies,
+    game::{Beat, Command, unix_time},
+};
 
 pub use page::serve;
 
@@ -45,6 +48,8 @@ pub struct Sources {
     pub commands: mpsc::WeakSender<Command>,
     pub slots: Arc<Semaphore>,
     pub max_connections: usize,
+    /// None if the databases are not copied.
+    pub copies: Option<Arc<Copies>>,
 }
 
 /// What was seen at a moment.
@@ -67,6 +72,11 @@ pub struct Sample {
     pub longest_load_ms: u128,
     pub saves: u64,
     pub longest_save_ms: u128,
+    /// Whether the databases are copied now and then.
+    pub copies: bool,
+    /// Unix time of the last copy.
+    pub copied_at: Option<u64>,
+    pub copy_failed: bool,
 }
 
 /// What needs someone to look at the server.
@@ -83,6 +93,8 @@ pub enum Problem {
     GameSlow,
     /// The game has little time left.
     GameBusy,
+    /// The databases could not be copied.
+    CopyFailed,
 }
 
 impl Sample {
@@ -93,6 +105,7 @@ impl Sample {
             (self.refused_saves > 0, Problem::SavesRefused),
             (self.beat.max_us >= SLOW_US, Problem::GameSlow),
             (self.beat.busy_percent >= BUSY_PERCENT, Problem::GameBusy),
+            (self.copy_failed, Problem::CopyFailed),
         ];
         let there = all.into_iter().filter(|(is_there, _)| *is_there);
         there.map(|(_, problem)| problem).collect()
@@ -179,6 +192,7 @@ fn told(sample: &Sample) -> String {
 fn look(sources: &mut Sources, silent_for: u64) -> Sample {
     let health = sources.storage.look();
     let commands = sources.commands.upgrade();
+    let copies = sources.copies.as_deref();
     Sample {
         at: unix_time(),
         beat: sources.beats.borrow_and_update().clone(),
@@ -195,6 +209,9 @@ fn look(sources: &mut Sources, silent_for: u64) -> Sample {
         longest_load_ms: health.longest_load.as_millis(),
         saves: health.saves,
         longest_save_ms: health.longest_save.as_millis(),
+        copies: copies.is_some(),
+        copied_at: copies.and_then(Copies::last),
+        copy_failed: copies.is_some_and(Copies::failed),
     }
 }
 
@@ -251,6 +268,7 @@ mod tests {
             commands: commands.downgrade(),
             slots: Arc::new(Semaphore::new(7)),
             max_connections: 10,
+            copies: None,
         };
         let watching = tokio::spawn(watch(sources, Arc::clone(&board)));
         tokio::time::sleep(Duration::from_secs(1)).await;

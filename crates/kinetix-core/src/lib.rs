@@ -4,6 +4,7 @@
 //! Basic types shared by every Kinetix crate.
 
 mod attributes;
+mod calendar;
 mod coins;
 mod data;
 mod direction;
@@ -17,6 +18,7 @@ mod position;
 mod stand;
 
 pub use attributes::{Attribute, Attributes};
+pub use calendar::date_of;
 pub use coins::{
     COIN_PACK, CoinDetails, CoinPayment, CoinTrade, Coins, Price, Sibling, StoreEntry,
 };

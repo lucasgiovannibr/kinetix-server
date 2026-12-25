@@ -28,7 +28,10 @@ mod wheel;
 
 use std::time::Duration;
 
-use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions};
+use sqlx::{
+    ConnectOptions,
+    mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions},
+};
 use storage::LOADS;
 use thiserror::Error;
 
@@ -74,6 +77,16 @@ pub struct Address<'a> {
     pub website: &'a str,
 }
 
+impl Address<'_> {
+    fn options(&self) -> MySqlConnectOptions {
+        MySqlConnectOptions::new()
+            .host(self.host)
+            .port(self.port)
+            .username(self.user)
+            .password(self.password)
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum OpenError {
     #[error(transparent)]
@@ -95,16 +108,35 @@ pub struct Database {
 }
 
 impl Database {
+    /// Whether opening the database would change its tables, which are of an
+    /// older version. New databases have nothing to lose, so they do not.
+    ///
+    /// # Errors
+    /// Fails if the database cannot be reached or refuses the user.
+    pub async fn is_outdated(address: Address<'_>) -> Result<bool, OpenError> {
+        let mut connection = address.options().database(address.name).connect().await?;
+        let known: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM information_schema.TABLES \
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '_sqlx_migrations'",
+        )
+        .fetch_one(&mut connection)
+        .await?;
+        if known == 0 {
+            return Ok(false);
+        }
+        let done: Vec<i64> = sqlx::query_scalar("SELECT version FROM _sqlx_migrations")
+            .fetch_all(&mut connection)
+            .await?;
+        let all = sqlx::migrate!();
+        Ok(all.iter().any(|one| !done.contains(&one.version)))
+    }
+
     /// Connects to both and brings the tables of the game up to date.
     ///
     /// # Errors
     /// Fails if a database cannot be reached or refuses the user.
     pub async fn open(address: Address<'_>) -> Result<Self, OpenError> {
-        let options = MySqlConnectOptions::new()
-            .host(address.host)
-            .port(address.port)
-            .username(address.user)
-            .password(address.password);
+        let options = address.options();
         let pool = |connections| {
             MySqlPoolOptions::new()
                 .max_connections(connections)

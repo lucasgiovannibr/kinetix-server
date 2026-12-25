@@ -65,6 +65,7 @@ const PROBLEMS = {
   "saves-refused": "O banco recusou salvar alguns personagens. O registro do servidor diz quais.",
   "game-slow": "Houve uma travada que os jogadores sentem (0,2 segundo ou mais).",
   "game-busy": "O jogo está perto do limite do processador.",
+  "copy-failed": "A cópia de segurança falhou. O servidor tenta de novo, e o registro diz o motivo.",
 };
 const CHARTS = [
   { title: "Jogadores", of: (it) => it.players, show: number, least: 5 },
@@ -177,6 +178,7 @@ function render() {
     ["Tempo de resposta do jogo", milliseconds(now.p99_us / 1000), "99 de cada 100 vezes responde nesse tempo ou menos"],
     ["Memória", `${number(now.memory_mb)} MB`, `${number(now.scripts_mb)} MB são dos scripts`],
     ["Banco", now.database_away ? "Sem resposta" : now.refused_saves ? "Recusou" : "Normal", `${number(now.storage_waiting)} na fila · ${number(now.saves)} gravações desde que abriu`],
+    ["Cópia de segurança", !now.copies ? "Desligada" : now.copy_failed ? "Falhou" : now.copied_at ? `Há ${lasting(Math.max(0, now.at - now.copied_at))}` : "Ainda nenhuma", now.copied_at ? `A última foi em ${new Date(now.copied_at * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : now.copies ? "A primeira é feita ao abrir o servidor" : "Ative [backup] na configuração"],
   ];
   $("tiles").replaceChildren(...tiles.map(([title, value, note]) => {
     const box = make("div", { class: "box" });

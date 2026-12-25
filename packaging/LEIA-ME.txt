@@ -68,6 +68,38 @@ COMO USAR
    da janela pode perder os últimos minutos de jogo.
 
 
+CÓPIA DE SEGURANÇA
+
+O servidor pode copiar sozinho os dois bancos, o do jogo e o do site, enquanto
+funciona. No config.toml, tire o # das linhas [backup] e folder. Ele usa o
+mysqldump e o mysql, que vêm com o MySQL: se não os encontrar, informe a pasta
+deles em programs, ou o nome do contêiner em container, se usar Docker.
+
+Guarde também uma parte das cópias em outro computador: se o disco estragar,
+o que estiver só nele vai junto. As cópias têm os dados das contas, então não
+as deixe em lugar público.
+
+Para copiar agora, abra um terminal nesta pasta:
+
+    kinetix-server copy
+
+Para voltar uma cópia:
+
+1. Feche o servidor e o site.
+2. No config.toml, troque name e website, em [database], por nomes de bancos
+   novos. O servidor recusa bancos que já tenham algo, para nunca gravar por
+   cima do que existe.
+3. Rode, com o nome do arquivo escolhido:
+
+       kinetix-server restore backups/world-1_2026-12-25_18-00-00.sql.gz
+
+4. Aponte o site para o banco novo dele, também na configuração do site, e
+   abra os dois de novo.
+
+No Linux, use ./kinetix-server no lugar de kinetix-server. A hora no nome do
+arquivo é a universal, três horas à frente de Brasília.
+
+
 ATUALIZAR
 
 Baixe o pacote novo e extraia por cima. O seu config.toml não vem no pacote,
