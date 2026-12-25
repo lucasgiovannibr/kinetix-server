@@ -120,6 +120,20 @@ async fn the_world_name_line_is_accepted_only_for_this_world() {
 }
 
 #[tokio::test]
+async fn a_browser_is_told_apart_from_a_client_of_another_world() {
+    let requests: [&[u8]; 2] = [
+        b"GET / HTTP/1.1\r\nHost: 127.0.0.1:7172\r\n\r\n",
+        &[0x16, 0x03, 0x01, 0x02, 0x00, 0x01, 0x00, 0x01, 0xFC, 0x03],
+    ];
+    for request in requests {
+        let (mut client, _, server) = connect(Duration::from_secs(10)).await;
+        client.write_all(request).await.unwrap();
+        let error = server.await.unwrap().unwrap_err();
+        assert!(matches!(error, ConnectionError::Browser), "{error}");
+    }
+}
+
+#[tokio::test]
 async fn an_old_challenge_is_refused() {
     let (mut client, public, server) = connect(Duration::from_secs(10)).await;
     let message = login_message(&mut client, &public, 1).await;

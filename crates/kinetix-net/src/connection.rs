@@ -33,6 +33,8 @@ pub enum ConnectionError {
     TooLarge,
     #[error("connection meant for another world")]
     WrongWorld,
+    #[error("a browser, not a game client")]
+    Browser,
     #[error("the client took too long to answer")]
     TimedOut,
     #[error("the client sends too many messages")]

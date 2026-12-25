@@ -90,7 +90,16 @@ async fn skip_world_name(
     }
     if line.eq_ignore_ascii_case(&expected) {
         Ok(())
+    } else if is_browser(&line) {
+        Err(ConnectionError::Browser)
     } else {
         Err(ConnectionError::WrongWorld)
     }
+}
+
+/// Whether a line that names no world of ours opens a web request, plain or
+/// encrypted (a TLS handshake).
+fn is_browser(line: &[u8]) -> bool {
+    const OPENINGS: [&[u8]; 5] = [b"GET ", b"HEAD ", b"POST ", b"OPTIONS ", &[0x16, 0x03]];
+    OPENINGS.iter().any(|opening| line.starts_with(opening))
 }

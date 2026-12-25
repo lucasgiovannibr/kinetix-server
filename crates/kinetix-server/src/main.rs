@@ -390,14 +390,17 @@ async fn serve(
         let services = Arc::clone(&services);
         tokio::spawn(async move {
             let result = client::serve(stream, address, &services).await;
-            if matches!(result, Err(ConnectionError::WrongWorld)) {
+            match result {
+                Ok(()) => {}
                 // To the player it looks as if the server were down.
-                warn!(
+                Err(ConnectionError::WrongWorld) => warn!(
                     "{address} came for another world: the website must give it the name of this one, {:?}",
                     services.handshake.world_name
-                );
-            } else if let Err(error) = result {
-                debug!("{address} disconnected: {error}");
+                ),
+                Err(ConnectionError::Browser) => info!(
+                    "{address} is a browser, and this port is only for the game: how the server is doing is at the address in [status]"
+                ),
+                Err(error) => debug!("{address} disconnected: {error}"),
             }
             drop((place, slot));
         });
