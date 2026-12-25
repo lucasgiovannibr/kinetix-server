@@ -311,7 +311,7 @@ mod tests {
         assert_eq!(config.data.folder, Path::new("/server/data"));
         assert_eq!(
             config.data.maps().collect::<Vec<_>>(),
-            [Path::new("/server/data/world/world.otbm")]
+            [Path::new("/server/data/world/otservbr.otbm")]
         );
     }
 
@@ -359,7 +359,10 @@ mod tests {
     #[test]
     fn a_map_may_have_several_files() {
         let text = include_str!("../../../config.example.toml");
-        let several = text.replace("map = \"world.otbm\"", "map = [\"one.otbm\", \"two.otbm\"]");
+        let several = text.replace(
+            "map = \"otservbr.otbm\"",
+            "map = [\"one.otbm\", \"two.otbm\"]",
+        );
         let config: Config = toml::from_str(&several).unwrap();
         assert_eq!(
             config.data.map,

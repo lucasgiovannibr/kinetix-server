@@ -18,8 +18,10 @@ O QUE VOCÊ PRECISA TER
    https://github.com/lucasgiovannibr/kinetix-aac
 3. O cliente do jogo:
    https://github.com/lucasgiovannibr/kinetix-otc
-4. Dois arquivos da pasta assets do seu cliente 15.40, copiados para
-   data/items com estes nomes:
+   Ele é compilado por você: o endereço explica como e onde colocar os
+   arquivos do jogo.
+4. Dois arquivos do seu cliente 15.40 (pasta assets no oficial,
+   data/things/1540 no Kinetix OTC), copiados para data/items com estes nomes:
 
        appearances-....dat       vira   appearances.dat
        proficiencies-....json    vira   proficiencies.json
@@ -27,7 +29,11 @@ O QUE VOCÊ PRECISA TER
 5. O mapa, em data/world. O conteúdo que vem no pacote foi feito para este,
    com cerca de 185 MB:
    https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm
-6. A chave RSA (key.pem) que combina com o seu cliente, na pasta do servidor.
+6. A chave RSA que combina com o cliente, na pasta do servidor, com o nome
+   key.pem. A do Kinetix OTC é a mesma de quase todos os servidores abertos:
+   https://github.com/opentibiabr/canary/blob/v3.6.1/key.pem
+   Ela é pública: serve para experimentar. Para abrir ao público, crie um par
+   só seu e troque também a chave do cliente.
 
 Nada disso vem neste pacote. Cada endereço acima explica como instalar a sua
 parte.
@@ -35,15 +41,20 @@ parte.
 
 COMO USAR
 
-1. No MySQL, crie dois bancos vazios: um do jogo e um do site, com as contas.
+1. No MySQL, entre como administrador (root) e crie dois bancos vazios, um do
+   jogo e um do site, e um usuário para os dois. Troque a senha:
 
        CREATE DATABASE kinetix;
        CREATE DATABASE website;
+       CREATE USER 'kinetix'@'localhost' IDENTIFIED BY 'uma-senha-sua';
+       GRANT ALL ON kinetix.* TO 'kinetix'@'localhost';
+       GRANT ALL ON website.* TO 'kinetix'@'localhost';
+       SET PERSIST log_bin_trust_function_creators = 1;
 
-   O servidor cria as tabelas do primeiro e as de contas do segundo. O site
-   completa o segundo com "php artisan migrate", antes ou depois: tanto faz.
-   No .env do site, DB_DATABASE e CANARY_DB_DATABASE levam o nome dele.
+   Se o MySQL estiver no Docker, use '%' no lugar de 'localhost'. A última
+   linha deixa esse usuário instalar o site; sem ela, o MySQL recusa.
 
+   O servidor cria as tabelas do primeiro banco e as de contas do segundo.
    Já tem um banco do site com contas? Use esse no lugar do segundo.
 
 2. Windows: abra o iniciar.bat. Na primeira vez ele cria o config.toml e o
@@ -55,10 +66,11 @@ COMO USAR
 
 3. No config.toml, informe:
 
+   [world]      name: o nome do mundo
    [network]    rsa_key: a chave RSA
    [database]   usuário e senha do MySQL; name: o banco do jogo;
                 website: o banco do site, com as contas
-   [data]       map: o nome do mapa em data/world, como "otservbr.otbm"
+   [data]       map: o nome do mapa em data/world
 
    Tire o # do começo de uma linha para ativar a opção. No Windows, escreva
    os caminhos com barra normal, "assim/key.pem". O arquivo
@@ -70,7 +82,24 @@ COMO USAR
 
    Quando aparecer "listening on", o servidor está pronto.
 
-5. Para fechar, aperte Ctrl+C e espere "everything is saved". Fechar pelo X
+5. Instale o site como o endereço dele explica. No .env do site:
+
+       DB_DATABASE e CANARY_DB_DATABASE    website
+       DB_USERNAME e CANARY_DB_USERNAME    kinetix
+       DB_PASSWORD e CANARY_DB_PASSWORD    a senha do passo 1
+       OT_WORLD_NAME                       o mesmo nome do mundo do passo 3
+
+   Depois rode "php artisan migrate" e "php artisan serve".
+
+6. Abra o cliente, clique em Create New Account e crie a conta e o
+   personagem. O cliente já procura o site em http://127.0.0.1:8000.
+
+7. Para dar todos os comandos do jogo à sua conta, rode no MySQL, com o seu
+   e-mail, e entre de novo:
+
+       UPDATE website.accounts SET type = 6 WHERE email = 'voce@exemplo.com';
+
+8. Para fechar, aperte Ctrl+C e espere "everything is saved". Fechar pelo X
    da janela pode perder os últimos minutos de jogo.
 
 
@@ -118,6 +147,10 @@ PROBLEMAS
 - "could not read ...": o arquivo citado não está no caminho informado.
 - "could not open the database": confira se o MySQL está ligado, o usuário, a
   senha e o nome dos bancos.
+- "You do not have the SUPER privilege", ao instalar o site: faltou a última
+  linha do passo 1.
+- O cliente diz que o servidor está offline: confira se ele está aberto e se
+  OT_WORLD_NAME, no site, é igual a name, em [world].
 - O Windows pode avisar que o programa é desconhecido, porque ele não tem
   assinatura digital.
 - Linux: o pacote é para 64 bits, em Ubuntu 24.04, Debian 13 ou mais novos.

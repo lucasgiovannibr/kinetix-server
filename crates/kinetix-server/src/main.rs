@@ -34,7 +34,7 @@ use kinetix_data::{
 use kinetix_db::{Address, Database, Estate, Opened, Storage, StorageError};
 use kinetix_game::{Store, World};
 use kinetix_lua::Folders;
-use kinetix_net::HandshakeConfig;
+use kinetix_net::{ConnectionError, HandshakeConfig};
 use kinetix_protocol::RsaKey;
 use tokio::{
     net::TcpListener,
@@ -389,7 +389,14 @@ async fn serve(
         };
         let services = Arc::clone(&services);
         tokio::spawn(async move {
-            if let Err(error) = client::serve(stream, address, &services).await {
+            let result = client::serve(stream, address, &services).await;
+            if matches!(result, Err(ConnectionError::WrongWorld)) {
+                // To the player it looks as if the server were down.
+                warn!(
+                    "{address} came for another world: the website must give it the name of this one, {:?}",
+                    services.handshake.world_name
+                );
+            } else if let Err(error) = result {
                 debug!("{address} disconnected: {error}");
             }
             drop((place, slot));
