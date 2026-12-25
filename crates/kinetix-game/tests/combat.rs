@@ -1106,6 +1106,12 @@ fn kills_fill_the_bestiary_and_pay_for_charms() {
     let hunts = world.hunts(hero).unwrap();
     assert_eq!((hunts.charms[0].tier, hunts.charm_points().left), (0, 5000));
     assert_eq!(world.bank(hero), 900_000);
+
+    // What the staff opens takes no points.
+    world.open_charms(hero);
+    let hunts = world.hunts(hero).unwrap();
+    assert!(hunts.charms.iter().all(|own| own.tier == 1));
+    assert_eq!(hunts.charm_points().left, 5000);
 }
 
 /// The banners shown since the last time.

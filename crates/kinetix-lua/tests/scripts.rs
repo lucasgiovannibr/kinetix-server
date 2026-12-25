@@ -65,6 +65,13 @@ fn game() -> Game {
             ..ItemType::default()
         },
     );
+    // What a reward chest puts the things of each gift in.
+    let bag = ItemType {
+        extra: kinetix_data::items::Extra::Container,
+        capacity: 24,
+        ..ItemType::default()
+    };
+    types.insert(19_202, bag);
     for id in [RING, RING + 1] {
         let ring = ItemType {
             takeable: true,
@@ -925,6 +932,71 @@ fn a_changed_wound_may_heal() {
         let world = game.world.borrow();
         assert_eq!(world.creature(game.player).unwrap().health(), health);
     }
+}
+
+#[test]
+fn the_staff_gives_rewards_charms_and_skulls() {
+    let game = game();
+    game.load(&canary(
+        "gifts",
+        r#"
+        local command = TalkAction("!gifts")
+        function command.onSay(player)
+            local bag = player:getReward(os.time(), true)
+            assert(player:addItemBatchToPaginedContainer(bag, 3031, 250) == 250)
+            assert(player:addItemBatchToPaginedContainer(bag, 65000, 1) == 0)
+            assert(not pcall(player.addItemBatchToPaginedContainer, player, nil, 103, 1))
+            assert(player:setSkull(SKULL_RED) and player:getSkull() == SKULL_RED)
+            assert(player:setSkullTime(60))
+            assert(not player:setSkull(SKULL_ORANGE) and player:setSkull(SKULL_NONE))
+            player:unlockAllCharmRunes()
+            player:resetCharmsBestiary()
+            player:sendTextMessage(MESSAGE_LOOK, "all done")
+            return true
+        end
+        command:groupType("normal")
+        command:register()
+        "#,
+    ));
+    game.world.borrow_mut().equip(game.player, Vec::new());
+    let _ = game.engine.say(game.player, "!gifts", game.now);
+    assert_eq!(game.told().last().unwrap(), "all done");
+    assert_eq!(game.world.borrow().rewards(game.player), 1);
+}
+
+#[test]
+fn what_drains_mana_is_told_apart() {
+    let game = game();
+    game.load(&canary(
+        "drains",
+        r#"
+        local mana, health = CreatureEvent("Mana"), CreatureEvent("Health")
+        function mana.onManaChange(creature, by, one, kind, two, other)
+            return one * 2, kind, two, other
+        end
+        function health.onHealthChange(creature, by, one, kind, two, other)
+            return one * 3, kind, two, other
+        end
+        mana:register()
+        health:register()
+        local word = TalkAction("!drain")
+        function word.onSay(player)
+            player:registerEvent("Mana")
+            player:registerEvent("Health")
+            player:setMaxMana(100)
+            player:addMana(100)
+            doTargetCombatMana(0, player, -5, -5)
+            return true
+        end
+        word:groupType("normal")
+        word:register()
+        "#,
+    ));
+    let health = game.world.borrow().creature(game.player).unwrap().health();
+    assert!(game.engine.say(game.player, "!drain", 0));
+    let world = game.world.borrow();
+    let hurt = world.creature(game.player).unwrap();
+    assert_eq!((hurt.player().unwrap().mana, hurt.health()), (90, health));
 }
 
 #[test]

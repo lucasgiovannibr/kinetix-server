@@ -22,6 +22,15 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
         world.hide(who.0, hidden);
         world.is_hidden(who.0) == hidden
     })?;
+    natives.change(
+        "give_reward",
+        |world, (who, item, count): (Who, u16, u32)| world.give_reward(who.0, item, count),
+    )?;
+    natives.change("reset_charms", |world, who: Who| world.reset_charms(who.0))?;
+    natives.change("open_charms", |world, who: Who| world.open_charms(who.0))?;
+    natives.change("set_skull", |world, (who, skull, time): (Who, u8, u64)| {
+        world.set_skull(who.0, skull, time)
+    })?;
     natives.ask("hidden", |world, who: Who| world.is_hidden(who.0))?;
     natives.ask("hides_from", |world, (who, viewer): (Who, Who)| {
         world.hides_from(who.0, viewer.0)

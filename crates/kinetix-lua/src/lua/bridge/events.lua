@@ -323,9 +323,9 @@ local by_name = {} -- those that follow the creatures registered for them
 parts.creature_events = by_name
 
 -- What the engine must be asked to tell; it always tells of the others.
-local heeded = { think = "think", healthchange = "hurt", preparedeath = "dying" }
+local heeded = { think = "think", healthchange = "hurt", manachange = "hurt", preparedeath = "dying" }
 parts.heeded = heeded
-local followed = { think = true, healthchange = true, preparedeath = true, death = true, kill = true, advance = true, modalwindow = true }
+local followed = { think = true, healthchange = true, manachange = true, preparedeath = true, death = true, kill = true, advance = true, modalwindow = true }
 
 function CreatureEvent:register()
 	local kind, run = rawget(self, "kind"), rawget(self, "call")
@@ -415,8 +415,11 @@ function kinetix.hooks.think(who)
 	end)
 end
 
+-- What takes mana is told apart from what takes health. Both parts of a blow
+-- are of the same sort: only the first can be something that drains.
 function kinetix.hooks.hurt(who, by, one, first, two, second, origin)
-	each_event(who, "healthchange", function(run)
+	first, second = parts.taints.hurt(who, by, one, first, two, second, origin)
+	each_event(who, one == COMBAT_MANADRAIN and "manachange" or "healthchange", function(run)
 		local creature = old(who)
 		if not creature then
 			return

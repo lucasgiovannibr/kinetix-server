@@ -146,10 +146,12 @@ local called = {
 	zoneAfterCreatureEnter = {}, zoneAfterCreatureLeave = {}, playerOnLoginComplete = {},
 	playerOnRequestQuestLog = {}, playerOnRequestQuestLine = {}, playerOnStorageUpdate = {},
 	playerOnKill = {}, playerOnThink = {}, partyOnDisband = {},
-	monsterOnDropLoot = {}, monsterPostDropLoot = {},
+	monsterOnDropLoot = {}, monsterPostDropLoot = {}, creatureOnCombat = {},
 }
 -- What the engine does by itself, by the names Canary gives them.
-parts.is_done = { MonsterOnDropLootBaseEvent = true }
+parts.is_done = {
+	MonsterOnDropLootBaseEvent = true, StancesCreatureOnCombat = true, TaskboardCreatureOnCombat = true,
+}
 
 local EventCallback, callback_meta
 EventCallback, callback_meta = classes.make("EventCallback", nil, function(name)

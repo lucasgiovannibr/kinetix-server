@@ -7,6 +7,7 @@
 use std::sync::Arc;
 
 use kinetix_core::{Attribute, Attributes, ItemPlace};
+use kinetix_data::items::Extra;
 
 use crate::{
     Creature, CreatureId, ItemHandle, MessageKind, MonsterKind, World,
@@ -239,6 +240,36 @@ impl World {
         self.note_change(self.keeper(to));
         self.close_bags(chest);
         Some(bag)
+    }
+
+    /// Puts things for a player in a bag of its own in the reward chest.
+    /// Gives how many there was place for.
+    pub fn give_reward(&mut self, id: CreatureId, type_id: u16, count: u32) -> u32 {
+        const MOST_STACKS: usize = 20;
+        let Some(bag) = self.reward_bag(id) else {
+            return 0;
+        };
+        let inside = self.item_of(bag).and_then(crate::Item::contents);
+        let mut left = count;
+        for _ in 0..MOST_STACKS {
+            let units = match self.types.get(type_id).map(|kind| kind.extra) {
+                Some(Extra::Count) => left.min(crate::item::FULL_STACK.into()),
+                _ => left.min(1),
+            };
+            let Some(inside) = inside.filter(|_| units > 0) else {
+                break;
+            };
+            let count = u16::try_from(units).unwrap_or(1);
+            let Some(item) = self.create_item(type_id, count) else {
+                break;
+            };
+            left -= units;
+            self.transfer_whole(Place::Nowhere, item.number, Place::Inside(inside));
+        }
+        if left == count {
+            let _ = self.remove_item(bag, None);
+        }
+        count - left
     }
 
     /// How many bosses left something that still waits for a player.

@@ -53,6 +53,8 @@ impl Heeds {
     pub const HEARS: Self = Self(1 << 4);
     /// Every wound from a player, to a monster.
     pub const ATTACKED: Self = Self(1 << 5);
+    /// Every wound a player gives to a monster.
+    pub const STRIKES: Self = Self(1 << 6);
 
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
@@ -63,6 +65,7 @@ impl Heeds {
             "born" => Self::BORN,
             "hears" => Self::HEARS,
             "attacked" => Self::ATTACKED,
+            "strikes" => Self::STRIKES,
             _ => return None,
         })
     }
@@ -115,6 +118,14 @@ impl World {
             && self.creature(by).is_some_and(|it| it.player().is_some())
         {
             self.triggers.push_back(Trigger::Attacked { id, by });
+        }
+        if let Some(by) = by
+            && self
+                .creature(by)
+                .is_some_and(|it| it.heeds.has(Heeds::STRIKES))
+            && self.creature(id).is_some_and(|it| it.monster().is_some())
+        {
+            self.triggers.push_back(Trigger::Struck { id, by });
         }
         if asks && origin != Origin::Script {
             self.triggers.push_back(Trigger::Hurt {

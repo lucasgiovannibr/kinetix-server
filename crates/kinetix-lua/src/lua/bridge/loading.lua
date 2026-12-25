@@ -49,6 +49,7 @@ local function replace()
 	parts.records.after_library()
 	parts.hazard.after_library()
 	parts.soulpit.after_library()
+	parts.taints.after_library()
 	parts.hirelings.after_library()
 end
 
@@ -172,6 +173,14 @@ return function(folder, has_festivals)
 		["npc/hireling.lua"] = true,
 		["actions/items/hireling_lamp.lua"] = true,
 		["globalevents/hireling_save.lua"] = true,
+		-- Premium time and coins are bought with coins, which are of the
+		-- website: no item gives them.
+		["actions/items/premium_scroll.lua"] = true,
+		["actions/items/store_coins.lua"] = true,
+		-- The engine has the welcome back gift.
+		["creaturescripts/others/returner.lua"] = true,
+		-- Not in the official game.
+		["talkactions/player/livestream_system.lua"] = true,
 		-- In `records.lua`.
 		["actions/other/outfit_memorial.lua"] = true,
 	}

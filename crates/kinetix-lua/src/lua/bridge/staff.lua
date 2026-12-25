@@ -58,3 +58,48 @@ end)
 classes.replace("cleanMap", function()
 	return native.clean_map()
 end)
+
+-------------------------------------------------------- gifts and corrections
+
+-- A bag is made for each gift, so there is none to look for: what comes back
+-- only says whose chest it is.
+function Player:getReward()
+	return { chest_of = self }
+end
+
+function Player:addItemBatchToPaginedContainer(reward, item, count)
+	if type(reward) ~= "table" or not reward.chest_of then
+		error("things can only be added this way to a reward chest", 2)
+	end
+	return native.give_reward(reward.chest_of, item, count)
+end
+
+function Player:resetCharmsBestiary()
+	native.reset_charms(self)
+	return true
+end
+
+function Player:unlockAllCharmRunes()
+	native.open_charms(self)
+	return true
+end
+
+-- How long a red and a black skull last, in seconds.
+local LASTS = { [SKULL_RED] = 30 * 24 * 60 * 60, [SKULL_BLACK] = 45 * 24 * 60 * 60 }
+
+function Creature:setSkull(skull)
+	skull = tonumber(skull) or -1
+	return self:isPlayer() and native.set_skull(self, skull, LASTS[skull] or 0) or false
+end
+
+function Player:setSkullTime(seconds)
+	return native.set_skull(self, self:getSkull(), math.max(0, tonumber(seconds) or 0))
+end
+
+function Player:sendIconBakragore(level)
+	local msg = NetworkMessage()
+	msg:addByte(0xA2)
+	msg:addU64(0)
+	msg:addByte(math.max(0, math.min(10, tonumber(level) or 0)))
+	return msg:sendToPlayer(self)
+end

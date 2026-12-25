@@ -263,6 +263,36 @@ impl World {
         }
     }
 
+    /// Takes every charm from a player and gives the points back.
+    pub fn reset_charms(&mut self, id: CreatureId) {
+        if let Some(hunts) = self.hunts_mut(id) {
+            hunts.charms = Default::default();
+            self.tell_once(GameEvent::CharmsChanged { id });
+        }
+    }
+
+    /// Opens the charms a player does not have yet, for no points.
+    pub fn open_charms(&mut self, id: CreatureId) {
+        let mut spent = (0, 0);
+        let Some(hunts) = self.hunts_mut(id) else {
+            return;
+        };
+        for charm in Charm::ALL {
+            let Some(own) = hunts.charms.get_mut(charm as usize) else {
+                continue;
+            };
+            if own.tier == 0 {
+                own.tier = 1;
+                match charm.is_major() {
+                    true => spent.0 += charm.costs()[0],
+                    false => spent.1 += charm.costs()[0],
+                }
+            }
+        }
+        self.add_charm_points(id, spent.0, spent.1);
+        self.tell_once(GameEvent::CharmsChanged { id });
+    }
+
     /// How many more charms a player may assign; nothing for no limit.
     #[must_use]
     pub fn free_charm_places(&self, id: CreatureId) -> Option<u8> {

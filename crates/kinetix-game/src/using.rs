@@ -122,6 +122,11 @@ pub enum Trigger {
         id: CreatureId,
         by: CreatureId,
     },
+    /// A player for whom scripts asked hurts a monster.
+    Struck {
+        id: CreatureId,
+        by: CreatureId,
+    },
     /// A creature has no health left. Whoever takes this must call
     /// [`World::bury`] afterwards.
     Death {

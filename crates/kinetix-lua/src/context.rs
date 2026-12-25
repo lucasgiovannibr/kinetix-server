@@ -268,6 +268,9 @@ impl Context {
             Trigger::Attacked { id, by } => {
                 self.fire::<()>(lua, "attacked", (Who(id), Who(by)));
             }
+            Trigger::Struck { id, by } => {
+                self.fire::<()>(lua, "struck", (Who(id), Who(by)));
+            }
             Trigger::Born { id } => {
                 self.fire::<()>(lua, "born", Who(id));
             }

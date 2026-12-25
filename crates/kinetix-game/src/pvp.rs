@@ -90,6 +90,27 @@ impl World {
         Skull::None
     }
 
+    /// Gives a player a skull, or takes it; a red or black one lasts for this
+    /// many seconds.
+    pub fn set_skull(&mut self, id: CreatureId, skull: u8, seconds: u64) -> bool {
+        let skull = match skull {
+            0 => Skull::None,
+            3 => Skull::White,
+            4 => Skull::Red,
+            5 => Skull::Black,
+            // The others depend on who looks.
+            _ => return false,
+        };
+        let until = self.unix_time().saturating_add(seconds);
+        let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) else {
+            return false;
+        };
+        player.skull = skull;
+        player.skull_until = until;
+        self.emit(GameEvent::SkullChanged { id });
+        true
+    }
+
     pub fn set_tactics(&mut self, id: CreatureId, tactics: Tactics) {
         let before = self.stance(id);
         if let Some(creature) = self.creatures.get_mut(id) {
