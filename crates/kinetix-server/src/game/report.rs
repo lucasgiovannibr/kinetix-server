@@ -197,7 +197,14 @@ impl Game {
                             report.accused_name = page.writer.to_string();
                         }
                     }
-                    Offence::Name | Offence::Bot | Offence::HirelingName(_) => {}
+                    // Whoever has it named it, or let the store do it.
+                    Offence::HirelingName(number) => {
+                        let npc = world.numbered(number);
+                        if let Some(hireling) = npc.and_then(|npc| world.hireling(npc)) {
+                            report.accused_name = hireling.name.into();
+                        }
+                    }
+                    Offence::Name | Offence::Bot => {}
                 }
                 if report.accused_name.is_empty() {
                     drop(clients);

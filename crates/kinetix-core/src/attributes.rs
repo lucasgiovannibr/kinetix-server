@@ -32,6 +32,13 @@ impl Attributes {
     /// Tells a part of the map that changed, such as an open door, from what
     /// players put there. It is the type the map has.
     pub const FIXTURE: &'static str = "fixture";
+    /// Who lives in a lamp: the look is as
+    /// [`pack_hireling_look`](Self::pack_hireling_look) writes it, and the
+    /// jobs have one bit each.
+    pub const HIRELING_NAME: &'static str = "hireling.name";
+    pub const HIRELING_MALE: &'static str = "hireling.male";
+    pub const HIRELING_LOOK: &'static str = "hireling.look";
+    pub const HIRELING_JOBS: &'static str = "hireling.jobs";
     /// What each place for an imbuement holds, as
     /// [`pack_imbuement`](Self::pack_imbuement) writes it.
     pub const IMBUEMENTS: [&'static str; 3] = ["imbuement_1", "imbuement_2", "imbuement_3"];
@@ -68,6 +75,21 @@ impl Attributes {
             .binary_search_by(|(known, _)| known.as_ref().cmp(name))
             .ok()?;
         Some(self.entries.remove(index).1)
+    }
+
+    /// The clothes of a hireling and their colors.
+    #[must_use]
+    pub const fn pack_hireling_look(look: u16, colors: [u8; 4]) -> i64 {
+        let [low, high] = look.to_le_bytes();
+        let [head, body, legs, feet] = colors;
+        i64::from_le_bytes([head, body, legs, feet, low, high, 0, 0])
+    }
+
+    /// The other way of [`pack_hireling_look`](Self::pack_hireling_look).
+    #[must_use]
+    pub const fn unpack_hireling_look(packed: i64) -> (u16, [u8; 4]) {
+        let [head, body, legs, feet, low, high, ..] = packed.to_le_bytes();
+        (u16::from_le_bytes([low, high]), [head, body, legs, feet])
     }
 
     /// The number of an imbuement and the seconds it still lasts.

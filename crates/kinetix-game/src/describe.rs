@@ -13,7 +13,8 @@ use kinetix_data::{
 };
 
 use crate::{
-    Creature, CreatureId, CreatureKind, MessageKind, Player, Pointed, Refusal, World, item::ItemRef,
+    Creature, CreatureId, CreatureKind, MessageKind, Player, Pointed, Profession, Refusal, World,
+    item::ItemRef,
 };
 
 /// The type the client says it looks at when it is a creature.
@@ -445,6 +446,9 @@ impl World {
             CreatureKind::Player(player) => self.describe_player(viewer, id, player),
             CreatureKind::Monster(monster) => format!("{}.", monster.kind.description),
             CreatureKind::Other => format!("{}.", creature.name),
+            CreatureKind::Npc(npc) if npc.kind.profession == Profession::Hireling => {
+                format!("{}.", creature.name)
+            }
             CreatureKind::Npc(npc) => format!("{}.", npc.kind.description),
         };
         if self.has_access(viewer) {

@@ -4,7 +4,7 @@
 //! What a client is shown about NPCs, shops and money.
 
 use kinetix_data::items::Extra;
-use kinetix_game::{CreatureId, Profession, World};
+use kinetix_game::{CreatureId, Job, Profession, World};
 use kinetix_protocol::{self as protocol, Button, Offer, Resource};
 
 use super::{session::Session, view};
@@ -30,6 +30,16 @@ pub fn write_conversation(session: &mut Session, world: &World, id: CreatureId) 
             Profession::Sailor => buttons.push(Button::Sail),
             Profession::Banker => {
                 buttons.extend([Button::DepositAll, Button::Withdraw, Button::Balance]);
+            }
+            Profession::Hireling => {
+                let hireling = talks.last().and_then(|&npc| world.hireling(npc));
+                let knows = |job| hireling.as_ref().is_some_and(|it| it.knows(job));
+                if knows(Job::Banker) {
+                    buttons.extend([Button::DepositAll, Button::Withdraw, Button::Balance]);
+                }
+                if knows(Job::Trader) {
+                    buttons.extend([Button::Potions, Button::Equipment]);
+                }
             }
             _ => {}
         }

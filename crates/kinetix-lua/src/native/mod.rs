@@ -12,6 +12,7 @@ mod files;
 mod forge;
 mod growth;
 mod guilds;
+mod hirelings;
 mod houses;
 mod items;
 mod monsters;
@@ -116,6 +117,7 @@ pub fn table(lua: &Lua) -> mlua::Result<Table> {
     boards::add(&natives)?;
     forge::add(&natives)?;
     echoes::add(&natives)?;
+    hirelings::add(&natives)?;
     regions::add(&natives)?;
     items::add(&natives)?;
     places::add(&natives)?;

@@ -149,6 +149,18 @@ pub enum Refusal {
     StaysInHouse,
     #[error("You may construct this only inside a house.")]
     OnlyInHouse,
+    #[error("You may use this only inside a house.")]
+    HirelingOnlyInHouse,
+    #[error("You cannot spawn a hireling in another person's house.")]
+    HirelingInOtherHouse,
+    #[error("You cannot spawn a hireling on the door.")]
+    HirelingOnDoor,
+    #[error("You cannot spawn another hireling here.")]
+    HirelingThere,
+    #[error("You cannot have more than 10 hirelings.")]
+    TooManyHirelings,
+    #[error("You are not the master of this hireling.")]
+    NotMaster,
     #[error("You are not allowed to construct this here.")]
     CannotBuildHere,
     #[error("You can only wrap/unwrap on the floor.")]

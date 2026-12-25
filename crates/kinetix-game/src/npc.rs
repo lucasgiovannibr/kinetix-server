@@ -273,7 +273,7 @@ impl World {
                 self.creature(other).is_some_and(|it| {
                     let is_close = distance(it.position(), from) <= TALK_RANGE;
                     let listens = !privately && it.heeds.has(crate::Heeds::HEARS);
-                    listens || it.npc().is_some() && is_close
+                    listens || it.npc().is_some() && is_close && self.serves(other, id)
                 })
             })
             .collect();
@@ -289,11 +289,11 @@ impl World {
 
     #[must_use]
     pub fn is_near_enough_to_talk(&self, npc: CreatureId, id: CreatureId) -> bool {
-        let (Some(npc), Some(player)) = (self.creature(npc), self.creature(id)) else {
+        let (Some(keeper), Some(player)) = (self.creature(npc), self.creature(id)) else {
             return false;
         };
-        let (here, there) = (npc.position, player.position);
-        here.z == there.z && distance(here, there) <= TALK_RANGE
+        let (here, there) = (keeper.position, player.position);
+        here.z == there.z && distance(here, there) <= TALK_RANGE && self.serves(npc, id)
     }
 
     /// Starts a conversation, or changes what it is about.

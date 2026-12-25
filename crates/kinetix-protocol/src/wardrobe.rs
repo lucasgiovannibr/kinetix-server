@@ -33,6 +33,8 @@ pub struct WardrobeView<'a> {
 pub enum WardrobeUse<'a> {
     /// For the player itself.
     Own { any_mount: bool },
+    /// For the hireling with this number.
+    Hireling { creature: u32 },
     /// For what a podium shows.
     Podium {
         /// Looks of men and women that go together.
@@ -49,6 +51,7 @@ pub enum WardrobeUse<'a> {
 
 pub fn wardrobe(writer: &mut Writer, view: &WardrobeView<'_>, what_for: WardrobeUse<'_>) {
     const CHANGE_CLOTHES: u8 = 0;
+    const HIRELING: u8 = 3;
     const PODIUM: u8 = 5;
     let outfit = view.outfit;
     writer.u8(0xC8).u16(outfit.look);
@@ -75,6 +78,9 @@ pub fn wardrobe(writer: &mut Writer, view: &WardrobeView<'_>, what_for: Wardrobe
     match what_for {
         WardrobeUse::Own { any_mount } => {
             writer.u8(CHANGE_CLOTHES).bool(view.rides).bool(any_mount);
+        }
+        WardrobeUse::Hireling { creature } => {
+            writer.u8(HIRELING).bool(view.rides).u32(creature);
         }
         WardrobeUse::Podium {
             pairs,
@@ -200,6 +206,12 @@ mod tests {
         .concat();
         assert_eq!(writer.as_bytes()[1..], expected);
 
+        let mut writer = Writer::default();
+        let of_hireling = WardrobeUse::Hireling { creature: 0x0102 };
+        wardrobe(&mut writer, &WardrobeView::default(), of_hireling);
+        let expected = [&[0xC8][..], &[0; 16], &[3, 0, 2, 1, 0, 0]].concat();
+        assert_eq!(writer.as_bytes(), expected);
+
         let podium = WardrobeUse::Podium {
             pairs: &[(128, 136)],
             position: Position::new(1000, 1001, 7),
@@ -226,6 +238,12 @@ mod tests {
         };
         assert!(rides);
         assert_eq!((outfit.mount, outfit.mount_colors), (368, [5, 6, 7, 8]));
+        let clothes = [1, 87, 4, 1, 2, 3, 4, 0, 9, 0, 0, 64];
+        let chosen = Chosen::read(&mut Reader::new(&clothes)).unwrap();
+        let Chosen::Hireling { outfit, creature } = chosen else {
+            panic!("the clothes of a hireling")
+        };
+        assert_eq!((outfit.look, creature), (1111, 0x4000_0009));
         assert!(Chosen::read(&mut Reader::new(&own[..10])).is_err());
         assert!(Chosen::read(&mut Reader::new(&[9; 20])).is_err());
     }

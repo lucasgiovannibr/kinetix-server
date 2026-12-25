@@ -425,6 +425,11 @@ pub enum GameEvent {
         type_id: u16,
         stand: kinetix_core::Stand,
     },
+    /// A player is shown what its hireling can wear.
+    HirelingLooksShown {
+        id: CreatureId,
+        npc: CreatureId,
+    },
     /// What a player lets others see of it is not as before: for one of them,
     /// or for everyone.
     ClosenessChanged {

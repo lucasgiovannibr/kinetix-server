@@ -610,7 +610,7 @@ impl Game {
                 }
             }
             ClientMessage::Ride(rides) => self.ride(id, rides),
-            ClientMessage::Dress(chosen) => self.fill_podium(id, &chosen),
+            ClientMessage::Dress(chosen) => self.dress_other(id, &chosen),
             ClientMessage::OpenPodium {
                 spot,
                 type_id,

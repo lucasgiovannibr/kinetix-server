@@ -36,6 +36,7 @@ mod guild;
 mod handling;
 mod hazard;
 mod heed;
+mod hireling;
 mod honors;
 mod house;
 mod hunt;
@@ -119,6 +120,9 @@ pub use growth::{Prized, Rates};
 pub use guild::Emblem;
 pub use handling::{SortKey, Sorting};
 pub use heed::{Heeds, Hurt, Origin};
+pub use hireling::{
+    DRESSES, Dress as HirelingDress, HIRELING_LAMP, Hireling, Job, MOST_HIRELINGS, OwnHireling,
+};
 pub use honors::{
     Achievement, Amounts, Belongings, Chronicle, Fall, Ranking, TITLES, Title, Victim,
 };

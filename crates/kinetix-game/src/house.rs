@@ -22,7 +22,8 @@ pub use auction::{AcceptAnswer, BidAnswer, MOST_GUILDHALLS, MOST_HOUSES, Payment
 use guests::GuestList;
 
 use crate::{
-    Creature, CreatureId, GameEvent, ItemHandle, Refusal, World,
+    Creature, CreatureId, GameEvent, HIRELING_LAMP, Item, ItemHandle, Refusal, World,
+    hireling::{self, Servant},
     item::{Entry, ItemRef, Place},
     moving::Intent,
 };
@@ -31,7 +32,7 @@ use crate::{
 const DECORATION_KIT: u16 = 23398;
 /// Under this name a kit keeps the type of what it has inside.
 pub(crate) const PACKED: &str = "custom.unWrapId";
-const DESCRIPTION: &str = "description";
+pub(crate) const DESCRIPTION: &str = "description";
 const AMOUNT: &str = "amount";
 const OWNER: &str = "owner";
 
@@ -66,6 +67,8 @@ pub struct House {
     doors: BTreeMap<u8, GuestList>,
     /// Items that cannot exist in this world, saved again as they were.
     withheld: Vec<StoredItem>,
+    /// The hirelings at work there.
+    pub(crate) servants: Vec<Servant>,
 }
 
 impl House {
@@ -180,6 +183,10 @@ impl World {
 
     fn furnish_floor(&mut self, house: u32, items: Vec<StoredItem>) -> (Vec<StoredItem>, usize) {
         let mut gone = 0;
+        let is_lamp = |item: &StoredItem| {
+            item.type_id == HIRELING_LAMP && matches!(item.place, ItemPlace::Tile(_))
+        };
+        let (lamps, items) = items.into_iter().partition(is_lamp);
         let withheld = self.materialize(items, |world, item| {
             let ItemPlace::Tile(position) = item.place else {
                 return None;
@@ -187,7 +194,7 @@ impl World {
             let known = world.map.tile(position)?.house_id() == Some(house);
             known.then_some(Place::Ground(position))
         });
-        let mut kept = Vec::new();
+        let mut kept = self.furnish_servants(house, lamps);
         for item in withheld {
             // A changed part of the map that is not there any more is over.
             let kind = self.types.get(item.type_id);
@@ -209,6 +216,37 @@ impl World {
         }
         self.settle_beds(&ground);
         (kept, gone)
+    }
+
+    /// Gives a house the lamps of who works there. A place that is not in it
+    /// any more becomes another one.
+    fn furnish_servants(&mut self, house: u32, lamps: Vec<StoredItem>) -> Vec<StoredItem> {
+        let is_known = self.types.get(HIRELING_LAMP).is_some();
+        let Some(house) = self.houses.all.get_mut(&house).filter(|_| is_known) else {
+            return lamps;
+        };
+        let mut kept = Vec::new();
+        for lamp in lamps {
+            let tiles = &house.ground.tiles;
+            let place = tiles.iter().find(|&&it| lamp.place == ItemPlace::Tile(it));
+            let Some(&place) = place.or(tiles.first()) else {
+                kept.push(lamp);
+                continue;
+            };
+            let lamp = Item {
+                id: lamp.id,
+                type_id: lamp.type_id,
+                count: lamp.count,
+                attributes: lamp.attributes,
+                contents: None,
+            };
+            house.servants.push(Servant {
+                lamp,
+                place,
+                npc: None,
+            });
+        }
+        kept
     }
 
     /// Puts something saved on the tile of a house. What is part of the map
@@ -281,6 +319,13 @@ impl World {
 
     pub fn houses(&self) -> impl Iterator<Item = &House> {
         self.houses.all.values()
+    }
+
+    /// The same, to be changed and saved.
+    pub(crate) fn house_mut(&mut self, id: u32) -> Option<&mut House> {
+        let house = self.houses.all.get_mut(&id)?;
+        self.houses.changed.insert(id);
+        Some(house)
     }
 
     /// The house a tile belongs to.
@@ -610,6 +655,9 @@ impl World {
     /// Takes everything players put in a house to the inbox of its owner.
     fn clear_house(&mut self, house: u32, owner: u32) {
         self.wake_house(house);
+        for lamp in self.dismiss_all(house) {
+            self.send_lamp_home(lamp, owner);
+        }
         let tiles = self.house(house).map(|it| it.ground.tiles.clone());
         let mut found = Vec::new();
         for position in tiles.into_iter().flatten() {
@@ -652,6 +700,23 @@ impl World {
             }
             self.send_home(handle, owner);
         }
+    }
+
+    /// Gives a hireling back to its master, in the world or not.
+    fn send_lamp_home(&mut self, lamp: Item, master: u32) {
+        if let Some(id) = self.player_of(master)
+            && let Some(inbox) = self.store_inbox(id)
+        {
+            self.put(inbox, lamp);
+            return self.note_change(Some(id));
+        }
+        let items = self.stored([(ItemPlace::Kept(ItemPlace::INBOX), &lamp)]);
+        self.destroy(lamp);
+        self.houses.payments.push(Payment {
+            character: master,
+            gold: 0,
+            items,
+        });
     }
 
     /// Sends an item to the inbox of its owner, in the world or not.
@@ -840,7 +905,8 @@ impl World {
                     _ => None,
                 })
             });
-            let mut items = world.stored(items);
+            let servants = house.servants.iter().map(hireling::saved);
+            let mut items = world.stored(items.chain(servants));
             items.extend(house.withheld.iter().cloned());
             HouseState {
                 record: house.record.clone(),

@@ -183,6 +183,8 @@ impl World {
         });
         self.furnish_store_inbox(id);
         self.tidy_rewards(id);
+        self.collect_lamps(id);
+        self.teach_hirelings(id);
         let count = withheld.len();
         if let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) {
             player.withheld = withheld;

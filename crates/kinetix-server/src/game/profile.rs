@@ -6,8 +6,8 @@
 use kinetix_core::Element;
 use kinetix_data::proficiency::{Augment, Gain, Use};
 use kinetix_game::{
-    Amounts, Belongings, ClosenessRequest, Creature, CreatureId, Offer, TITLES, TierPower,
-    Vocation, World, flat_bonus, level_progress, slot,
+    Amounts, Belongings, ClosenessRequest, Creature, CreatureId, DRESSES, Job, Offer, TITLES,
+    TierPower, Vocation, World, flat_bonus, level_progress, slot,
 };
 use kinetix_protocol::{
     self as protocol, AchievementView, CLIENT_MAGIC, CLIENT_SKILLS, CloseView, Closeness,
@@ -297,10 +297,21 @@ fn write_store(session: &mut Session, world: &World, id: CreatureId) {
     let Some(player) = world.creature(id).and_then(Creature::player) else {
         return;
     };
+    let small = |amount| u8::try_from(amount).unwrap_or(u8::MAX);
     let page = StorePage {
         blessings: NAMES.into_iter().zip(player.blessings).collect(),
         prey_places: player.preys.all_open.into(),
         charm_expansion: player.hunts.expansion,
+        hirelings: small(world.hirelings(id).len()),
+        jobs: (0..)
+            .zip(Job::ALL)
+            .filter_map(|(number, job)| player.has_job(job).then_some(number))
+            .collect(),
+        dresses: DRESSES
+            .iter()
+            .map(|dress| (dress.name, small(player.dresses(dress) as usize)))
+            .filter(|(_, amount)| *amount > 0)
+            .collect(),
     };
     session.write(|writer| protocol::profile_store(writer, &page));
 }

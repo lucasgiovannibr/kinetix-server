@@ -332,6 +332,11 @@ pub struct StorePage<'a> {
     /// Places for preys opened beyond the usual ones.
     pub prey_places: u8,
     pub charm_expansion: bool,
+    pub hirelings: u8,
+    /// What they know, in the numbers of the client.
+    pub jobs: Vec<u8>,
+    /// Their clothes, and how many of each.
+    pub dresses: Vec<(&'a str, u8)>,
 }
 
 pub fn profile_store(writer: &mut Writer, page: &StorePage<'_>) {
@@ -345,8 +350,15 @@ pub fn profile_store(writer: &mut Writer, page: &StorePage<'_>) {
     writer.u8(page.prey_places).u8(0);
     // The expansion of weekly tasks and rewards collected at once.
     writer.bool(false).u8(0).bool(page.charm_expansion);
-    // Hirelings, their jobs, their outfits and things for the house.
-    writer.u8(0).u8(0).u8(0).u16(0);
+    writer.u8(page.hirelings);
+    list(writer, &page.jobs, |writer, &job| {
+        writer.u8(job);
+    });
+    list(writer, &page.dresses, |writer, &(name, amount)| {
+        writer.text(name).u8(amount);
+    });
+    // Things for the house are not counted.
+    writer.u16(0);
 }
 
 /// Something worn: slot, name, item, icons of its imbuements and its
@@ -751,6 +763,16 @@ mod tests {
         let store = 2 * 4 + 1 + 5 + 3 + 2;
         let page = StorePage::default();
         assert_eq!(length(|w| profile_store(w, &page)), 3 + store);
+        let page = StorePage {
+            hirelings: 2,
+            jobs: vec![0, 3],
+            dresses: vec![("Hydra Dress", 1)],
+            ..page
+        };
+        let mut writer = Writer::default();
+        profile_store(&mut writer, &page);
+        let end = [&[2, 2, 0, 3, 1, 11, 0][..], b"Hydra Dress", &[1, 0, 0]].concat();
+        assert!(writer.as_bytes().ends_with(&end));
         assert_eq!(length(|w| profile_badges(w, true, "")), 3 + 3 + 2 + 1);
         assert_eq!(
             length(|w| profile_belongings(w, [&[], &[(1, None, 1)], &[(1, Some(1), 1)], &[], &[]])),

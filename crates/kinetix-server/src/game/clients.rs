@@ -538,6 +538,11 @@ impl Sessions {
                 GameEvent::TrainingOffered { id } => self.tell_self(world, id, |session, _, _| {
                     session.write(kinetix_protocol::training_choice);
                 }),
+                GameEvent::HirelingLooksShown { id, npc } => {
+                    self.tell_self(world, id, |session, world, id| {
+                        podium::write_hireling(session, world, id, npc);
+                    });
+                }
                 GameEvent::PodiumOpened {
                     id,
                     kind,

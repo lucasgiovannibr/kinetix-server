@@ -55,6 +55,7 @@ local function replace()
 	parts.records.after_library()
 	parts.hazard.after_library()
 	parts.soulpit.after_library()
+	parts.hirelings.after_library()
 end
 
 return function(folder)
@@ -173,6 +174,10 @@ return function(folder)
 		-- In `echoes.lua`.
 		["globalevents/echo_raids.lua"] = true,
 		["talkactions/god/echo_raid.lua"] = true,
+		-- In `hirelings.lua`.
+		["npc/hireling.lua"] = true,
+		["actions/items/hireling_lamp.lua"] = true,
+		["globalevents/hireling_save.lua"] = true,
 		-- In `records.lua`.
 		["actions/other/outfit_memorial.lua"] = true,
 	}
@@ -181,7 +186,7 @@ return function(folder)
 		for _, file in ipairs(native.files(path)) do
 			local parent, name = file:match("([^/]+)/([^/]+)$")
 			local other = not is_library and (parent == "lib" or parent == "events")
-			local ours = skipped[name] or skipped[parent] or replaced[file:match("scripts/(.*)$")]
+			local ours = skipped[name] or skipped[parent] or replaced[file:match("scripts/(.*)$") or file:match("npc/.*$")]
 			if name:sub(1, 1) ~= "#" and not ours and not other then
 				run(file)
 			end
@@ -208,6 +213,7 @@ return function(folder)
 	parts.records.after_scripts()
 	parts.soulpit.after_scripts()
 	parts.echoes.after_scripts()
+	parts.hirelings.after_scripts()
 	parts.follow_arrivals()
 	table.insert(kinetix.after_loading, parts.monsters.finish)
 	table.insert(kinetix.after_loading, parts.npcs.finish)

@@ -343,6 +343,7 @@ impl World {
             if let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) {
                 player.withheld.extend(refused);
             }
+            self.collect_lamps(id);
             self.traders.insert(id);
             None
         });

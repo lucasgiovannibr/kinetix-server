@@ -4,7 +4,7 @@
 //! Loads and saves on a real server, in databases created for the test and
 //! removed at the end:
 //! `KINETIX_TEST_DATABASE=mysql://user:password@host cargo test -p kinetix-db -- --ignored`
-#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
 use std::{env, sync::Arc};
 
@@ -84,7 +84,13 @@ CREATE TABLE player_rewards LIKE player_items;
 CREATE TABLE player_stash (player_id INT, item_id INT, item_count INT, PRIMARY KEY (player_id, item_id));
 INSERT INTO player_stash VALUES (1, 3031, 70000), (1, 236, 3);
 INSERT INTO player_depotitems VALUES (1, 4, 101, 2853, 1, ''), (1, 101, 102, 3031, 7, X'0F07'), (1, 0, 103, 3265, 1, '');
-INSERT INTO player_inboxitems VALUES (1, 0, 101, 3504, 1, '');
+INSERT INTO player_inboxitems VALUES (1, 0, 101, 3504, 1, ''),
+  (1, 0, 102, 29432, 1, X'2501000000000000000800486972656C696E67020700000000000000');
+CREATE TABLE player_hirelings (id INT PRIMARY KEY, player_id INT, name VARCHAR(255), active TINYINT UNSIGNED, sex TINYINT UNSIGNED,
+  posx INT, posy INT, posz INT, lookbody INT, lookfeet INT, lookhead INT, looklegs INT, looktype INT);
+-- One in its lamp, one that was out, and one of somebody else.
+INSERT INTO player_hirelings VALUES (7, 1, 'Rosa', 0, 2, 0, 0, 0, 2, 4, 1, 3, 1125), (8, 1, 'Otto', 1, 1, 9, 9, 7, 0, 0, 0, 0, 136),
+  (9, 2, 'Ivo', 1, 1, 0, 0, 0, 0, 0, 0, 0, 1108);
 CREATE TABLE player_storage (player_id INT, `key` INT UNSIGNED, value INT, PRIMARY KEY (player_id, `key`));
 CREATE TABLE global_storage (`key` VARCHAR(32), value TEXT);
 CREATE TABLE kv_store (key_name VARCHAR(191) PRIMARY KEY, timestamp BIGINT, value LONGBLOB);
@@ -289,7 +295,7 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     assert_eq!(ana.progress.outfits, [(131, 3)]);
     assert_eq!(ana.progress.mounts, [1, 3]);
     assert_eq!(ana.progress.position, Position::new(32369, 32241, 7));
-    assert_eq!(ana.items.len(), 9);
+    assert_eq!(ana.items.len(), 11);
     assert_eq!(ana.progress.stash, [(236, 3), (3031, 70000)]);
     assert_eq!(
         ana.progress.hunts,
@@ -363,6 +369,21 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
         items.any(|item| item.type_id == type_id && item.place == ItemPlace::Kept(place))
     };
     assert!(kept(2853, 4) && kept(3265, 20) && kept(3504, ItemPlace::INBOX));
+    // Who was in its lamp and who was out of it, for whom a lamp was made.
+    let lamps: Vec<_> = ana.items.iter().filter(|it| it.type_id == 29432).collect();
+    let [rosa, otto] = &lamps[..] else {
+        panic!("two lamps, not {lamps:?}")
+    };
+    assert_eq!(rosa.place, ItemPlace::Kept(ItemPlace::INBOX));
+    assert_eq!(otto.place, ItemPlace::Kept(ItemPlace::INBOX));
+    let [rosa, otto] = [rosa, otto].map(|it| it.attributes.as_ref().unwrap());
+    assert_eq!(rosa.text(Attributes::HIRELING_NAME), Some("Rosa"));
+    assert_eq!(otto.text(Attributes::HIRELING_NAME), Some("Otto"));
+    assert_eq!(rosa.number("custom.Hireling"), None);
+    let is_male = [rosa, otto].map(|it| it.get(Attributes::HIRELING_MALE).cloned());
+    assert_eq!(is_male, [false, true].map(|it| Some(Attribute::Flag(it))));
+    let look = rosa.number(Attributes::HIRELING_LOOK).unwrap();
+    assert_eq!(Attributes::unpack_hireling_look(look), (1125, [1, 2, 3, 4]));
     let backpack = find(&ana.items, 2854).clone();
     assert_eq!(backpack.place, ItemPlace::Body(3));
     assert_eq!(

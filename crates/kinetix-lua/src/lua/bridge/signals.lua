@@ -162,7 +162,9 @@ function parts.load_modules(folder, run)
 	local answers = {}
 	for tag in (list or ""):gsub("<!%-%-.-%-%->", ""):gmatch("<module%s+(.-)/?>") do
 		local opcode, file = tonumber(tag:match('byte="(%d+)"')), tag:match('script="([^"]+)"')
-		if tag:match('type="recvbyte"') and opcode and file then
+		-- The engine dresses hirelings itself.
+		local ours = file == "hirelings/hireling_module.lua"
+		if tag:match('type="recvbyte"') and opcode and file and not ours then
 			if answers[file] == nil then
 				onRecvbyte = nil
 				run(folder .. "/scripts/" .. file)

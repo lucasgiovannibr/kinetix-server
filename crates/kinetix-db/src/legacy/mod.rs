@@ -8,6 +8,7 @@ mod chronicle;
 mod data;
 mod friends;
 mod guilds;
+mod hirelings;
 mod houses;
 mod hunts;
 mod market;
@@ -53,12 +54,7 @@ pub enum ImportError {
 }
 
 /// Tables that are not brought over yet, because nothing here uses them.
-const LEFT_BEHIND: [&str; 4] = [
-    "player_taskhunt",
-    "player_hirelings",
-    "forge_history",
-    "daily_reward_history",
-];
+const LEFT_BEHIND: [&str; 3] = ["player_taskhunt", "forge_history", "daily_reward_history"];
 
 /// Tells what stays in the old database, so that nobody finds it out later.
 pub async fn tell_left_behind(old: &MySqlPool) -> Result<(), sqlx::Error> {
@@ -142,6 +138,7 @@ pub async fn read(
         }
         character.items.extend(items);
     }
+    hirelings::take(&mut character, old, id, &mut next_id).await?;
     character.progress.stash =
         sqlx::query("SELECT item_id, item_count FROM player_stash WHERE player_id = ?")
             .bind(id)
