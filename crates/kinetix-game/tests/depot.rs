@@ -380,6 +380,25 @@ fn the_stash_counts_common_things_only() {
     assert_eq!(world.unstow(me, COIN, 1), Err(Refusal::NotPossible));
 }
 
+#[test]
+fn what_the_search_gives_back_is_not_put_on() {
+    let mut world = world();
+    let ana = person(&mut world, "Ana", at(5, 5));
+    world.give(ana, BACKPACK, 1).unwrap();
+    let inbox = world.inbox(ana).unwrap();
+    let blade = world.create_item(BLADE, 1).unwrap();
+    world.put_in_inbox(ana, blade).unwrap();
+    assert_eq!(world.container(inbox).unwrap().items().len(), 1);
+    world.open_search(ana);
+    world.search_for(ana, BLADE, 0);
+    assert_eq!(world.findings(ana).unwrap().inbox.0, 1);
+    world.retrieve(ana, (BLADE, 0), true).unwrap();
+    assert_eq!(world.findings(ana).unwrap().inbox.0, 0);
+    let worn = |slot| world.worn(ana, slot).is_some_and(|it| it.type_id == BLADE);
+    assert!(!(1..=slot::EXTRA).any(worn));
+    assert_eq!(world.count_carried(ana, BLADE, None), 1);
+}
+
 fn written(world: &mut World, type_id: u16, text: &str) -> kinetix_game::ItemHandle {
     let item = world.create_item(type_id, 1).unwrap();
     world.set_attribute(item, Attributes::TEXT, Some(Attribute::Text(text.into())));

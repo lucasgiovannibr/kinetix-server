@@ -191,7 +191,7 @@ impl World {
             let bound = self.item(place, number).is_some_and(|it| self.is_bound(it));
             let destination = match bound {
                 true => Err(Refusal::CannotMove),
-                false => self.anywhere(id, place, number, units),
+                false => self.in_a_bag(id, place, number, units),
             };
             match destination {
                 Ok(destination) => self.carry_out(id, place, number, units, destination),

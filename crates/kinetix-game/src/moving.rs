@@ -698,6 +698,28 @@ impl World {
         number: u64,
         count: u16,
     ) -> Result<Destination, Refusal> {
+        self.room_on(id, place, number, count, true)
+    }
+
+    /// The same without putting it on, as a ring would start to wear off.
+    pub(crate) fn in_a_bag(
+        &self,
+        id: CreatureId,
+        place: Place,
+        number: u64,
+        count: u16,
+    ) -> Result<Destination, Refusal> {
+        self.room_on(id, place, number, count, false)
+    }
+
+    fn room_on(
+        &self,
+        id: CreatureId,
+        place: Place,
+        number: u64,
+        count: u16,
+        wears: bool,
+    ) -> Result<Destination, Refusal> {
         let item = self.item(place, number).ok_or(Refusal::NotPossible)?;
         let kind = self.types.get(item.type_id).ok_or(Refusal::NotPossible)?;
         if !kind.takeable {
@@ -706,9 +728,14 @@ impl World {
         self.check_weight(id, place, item, count)?;
         let body = self.body(id).ok_or(Refusal::NotPossible)?;
         let mut containers = Vec::new();
+        let mut wears = wears;
+        if !wears {
+            // Who carries no container at all has only the body for it.
+            wears = !body.iter().flatten().any(|worn| worn.contents.is_some());
+        }
         for slot in 1..=slot::EXTRA {
             match body.get(usize::from(slot)).and_then(Option::as_ref) {
-                None if self.can_wear(id, item.type_id, slot, None).is_ok() => {
+                None if wears && self.can_wear(id, item.type_id, slot, None).is_ok() => {
                     return Ok(Destination::Body(slot));
                 }
                 Some(worn)
