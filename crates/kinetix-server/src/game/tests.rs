@@ -15,8 +15,8 @@ use kinetix_data::{
     otbm::{RawItem, RawTile},
 };
 use kinetix_db::{
-    Answer, Character, CharacterSave, Charge, Membership, Progress, Ranked, Request, StoredFall,
-    StoredPerk, StoredWeapon,
+    Answer, Character, CharacterSave, Charge, Goods, Membership, Progress, Ranked, Request,
+    StoredFall, StoredPerk, StoredWeapon,
 };
 use kinetix_protocol::{
     Assigned, Closeness, ExivaView, ForgeRequest, FriendRequest, Handling, HouseAction, Inspected,
@@ -25,12 +25,13 @@ use kinetix_protocol::{
 };
 use tokio::sync::mpsc::{Receiver, UnboundedReceiver};
 
-use kinetix_game::{Order, Wanted};
+use kinetix_game::{CoinSale, MarketOrder, Order, Wanted};
 
 use super::*;
 
 const GRASS: u16 = 100;
 const COIN: u16 = 101;
+const TIBIA_COIN: u16 = 22118;
 const BAG: u16 = 102;
 const BLADE: u16 = 109;
 const BACK: u8 = 3;
@@ -80,6 +81,14 @@ fn game() -> (Game, Requests) {
         ItemType {
             extra: Extra::Count,
             ware: COIN,
+            ..light
+        },
+    );
+    types.insert(
+        TIBIA_COIN,
+        ItemType {
+            extra: Extra::Count,
+            ware: TIBIA_COIN,
             ..light
         },
     );
@@ -262,6 +271,7 @@ fn saves(requests: &mut Requests) -> Vec<Vec<CharacterSave>> {
             | Request::GiveBack { .. }
             | Request::Gift { .. }
             | Request::StoreHistory { .. }
+            | Request::CoinDetails { .. }
             | Request::NoteInStore { .. } => None,
         })
         .collect()
@@ -1912,4 +1922,110 @@ async fn a_purchase_is_saved_with_the_player_or_given_back() {
     let answered = game.orders.join_next().await.unwrap();
     game.finish_order(answered);
     assert_eq!(given_back(&mut requests), Some(72));
+}
+
+/// Waits for the next answer about coins, as the game does.
+async fn hear(game: &mut Game) {
+    let answered = game.orders.join_next().await.unwrap();
+    game.finish_order(answered);
+    game.scripts.settle(game.now());
+    game.flush();
+}
+
+#[tokio::test]
+async fn coins_are_only_in_the_market_once_the_account_paid() {
+    const OFFERS: u8 = 0xF9;
+    let (mut game, mut requests) = game();
+    let mut trader = character(1, 1020);
+    trader.progress.position = Position::new(1019, 1006, 7);
+    trader.progress.bank = 1_000;
+    let mut first = enter((&mut game, &mut requests), 1, trader).await;
+    let id = player(&game, 1);
+    game.world.borrow_mut().enter_market(id).unwrap();
+    // It asks how many coins there are; nobody answers here.
+    game.world.borrow_mut().take_orders();
+    game.flush();
+    drain(&mut first);
+    whole_saves(&mut requests);
+    let ware = Ware {
+        type_id: TIBIA_COIN,
+        tier: None,
+    };
+    let offer = ClientMessage::Market(MarketAction::Offer {
+        sells: true,
+        ware,
+        amount: 50,
+        price: 10,
+        anonymous: false,
+    });
+    let charge = |requests: &mut Requests| {
+        std::iter::from_fn(|| requests.try_recv().ok()).find_map(|asked| match asked {
+            Request::Charge { bill, reply } => Some((bill, reply)),
+            _ => None,
+        })
+    };
+    let coins = |transferable| Coins {
+        transferable,
+        ..Coins::default()
+    };
+
+    // The account knows better than the game how many there are.
+    say(&mut game, 1, offer.clone());
+    assert!(!drain(&mut first).contains(&OFFERS));
+    game.start_orders();
+    let (bill, reply) = charge(&mut requests).unwrap();
+    assert_eq!((bill.price.coins, bill.goods), (50, Goods::Market));
+    assert!(bill.price.only_transferable);
+    reply.send(Ok(Charge::TooFew(coins(10)))).unwrap();
+    hear(&mut game).await;
+    assert!(tells(&drain(&mut first), "enough transferable Tibia Coins"));
+    assert_eq!(game.world.borrow().offers_of(1).count(), 0);
+    assert_eq!(game.world.borrow().bank(id), 1_000);
+
+    // Paid: offer, fee and receipt are saved in one go.
+    let ask = |game: &mut Game| {
+        let order = MarketOrder {
+            sells: true,
+            type_id: TIBIA_COIN,
+            tier: 0,
+            amount: 50,
+            price: 10,
+            anonymous: false,
+        };
+        let sale = CoinSale::Offer(order);
+        assert!(
+            game.world
+                .borrow_mut()
+                .order(id, Order::Sell { coins: 50, sale })
+        );
+        game.start_orders();
+    };
+    let paid = |number| Charge::Paid {
+        number,
+        coins: coins(20),
+        premium_until: None,
+    };
+    ask(&mut game);
+    let (_, reply) = charge(&mut requests).unwrap();
+    reply.send(Ok(paid(81))).unwrap();
+    hear(&mut game).await;
+    assert!(drain(&mut first).contains(&OFFERS));
+    game.save_due(game.now());
+    let saved = whole_saves(&mut requests);
+    let [save] = &*saved else {
+        panic!("one save is expected: {saved:?}");
+    };
+    assert_eq!(save.characters[0].purchases, [81]);
+    assert_eq!(save.characters[0].progress.bank, 980);
+    assert_eq!(save.market.offers.len(), 1);
+
+    // Whoever leaves before the answer has them back, and offers nothing.
+    ask(&mut game);
+    let (_, reply) = charge(&mut requests).unwrap();
+    reply.send(Ok(paid(82))).unwrap();
+    game.remove(id);
+    let answered = game.orders.join_next().await.unwrap();
+    game.finish_order(answered);
+    assert_eq!(given_back(&mut requests), Some(82));
+    assert_eq!(game.world.borrow().offers_of(1).count(), 1);
 }

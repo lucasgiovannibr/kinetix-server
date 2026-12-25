@@ -6,9 +6,9 @@
 
 use std::time::Duration;
 
-use kinetix_core::{Coins, StoreEntry};
+use kinetix_core::{CoinDetails, Coins, Price, StoreEntry};
 use kinetix_db::{Bill, Charge, Gift, GiftAnswer, Goods, LoadError};
-use kinetix_game::{Creature, CreatureId, Order, Reply, Wanted};
+use kinetix_game::{CoinSale, Creature, CreatureId, Order, Refusal, Reply, Wanted};
 use tokio::{task::JoinError, time::timeout};
 use tracing::{error, info, warn};
 
@@ -25,6 +25,8 @@ pub enum Answer {
     Charge(Result<Charge, LoadError>),
     Gift(Result<GiftAnswer, LoadError>),
     History(Result<(Vec<StoreEntry>, u32), LoadError>),
+    Sale(CoinSale, Result<Charge, LoadError>),
+    Details(u32, Result<Option<CoinDetails>, LoadError>),
     /// Coins that were given back.
     Back(Option<Coins>),
 }
@@ -88,6 +90,26 @@ impl Game {
                 self.orders
                     .spawn(async move { (id, Answer::History(history.await)) });
             }
+            Order::Sell { coins, sale } => {
+                let charge = self.storage.charge(Bill {
+                    account,
+                    character,
+                    product: "Tibia Coins".into(),
+                    description: String::new(),
+                    price: Price {
+                        coins: coins.into(),
+                        only_transferable: true,
+                    },
+                    goods: Goods::Market,
+                });
+                self.orders
+                    .spawn(async move { (id, Answer::Sale(sale, charge.await)) });
+            }
+            Order::Examine { line } => {
+                let details = self.storage.coin_details(account, line);
+                self.orders
+                    .spawn(async move { (id, Answer::Details(line, details.await)) });
+            }
             Order::Note(entry) => self.storage.note_in_store(account, entry),
         }
     }
@@ -113,12 +135,21 @@ impl Game {
                     Err(problem) => return warn!("purchases could not be read: {problem}"),
                 }
             }
+            Answer::Details(line, details) => {
+                self.world.borrow_mut().answer_reading(id);
+                let details = details.unwrap_or_else(|problem| {
+                    warn!("a purchase could not be read: {problem}");
+                    None
+                });
+                Reply::Details { line, details }
+            }
             Answer::Back(None) => return,
             Answer::Back(Some(coins)) => {
                 self.world.borrow_mut().set_coins(id, coins);
                 Reply::Coins
             }
             Answer::Charge(charge) => return self.finish_charge(id, charge),
+            Answer::Sale(sale, charge) => return self.finish_sale(id, sale, charge),
             Answer::Gift(gift) => self.finish_gift(id, gift),
         };
         self.reply(id, &reply);
@@ -158,8 +189,39 @@ impl Game {
             }
         };
         self.world.borrow_mut().answer_payment(id, paid);
-        let is_here = self.world.borrow().creature(id).is_some();
         self.reply(id, &reply);
+        self.return_unkept(id, paid);
+    }
+
+    /// The coins for something of the market came, or did not.
+    fn finish_sale(&mut self, id: CreatureId, sale: CoinSale, charge: Result<Charge, LoadError>) {
+        let (paid, coins, refusal) = match charge {
+            Ok(Charge::Paid { number, coins, .. }) => (Some(number), Some(coins), None),
+            Ok(Charge::TooFew(coins)) => (None, Some(coins), Some(Refusal::NotEnoughCoins)),
+            Ok(Charge::Gone | Charge::NameTaken) => (None, None, Some(Refusal::NotPossible)),
+            Err(problem) => {
+                warn!("coins for the market could not be taken: {problem}");
+                (None, None, Some(Refusal::NotPossible))
+            }
+        };
+        let mut world = self.world.borrow_mut();
+        world.answer_payment(id, paid);
+        if let Some(coins) = coins {
+            world.set_coins(id, coins);
+        }
+        let result = match refusal {
+            Some(refusal) => Err(refusal),
+            None => world.sell_coins(id, sale),
+        };
+        drop(world);
+        self.reply(id, &Reply::Coins);
+        self.show_deal(id, result);
+        self.return_unkept(id, paid);
+    }
+
+    /// Gives back what was paid for something the player does not have.
+    fn return_unkept(&mut self, id: CreatureId, paid: Option<u64>) {
+        let is_here = self.world.borrow().creature(id).is_some();
         // Whoever left did not get it, nor who the scripts could not give to.
         let unkept = match is_here {
             true => self.world.borrow_mut().take_unkept(id),
@@ -197,7 +259,7 @@ impl Game {
     }
 
     /// Whoever of an account is here sees how many coins it has now.
-    fn look_again(&mut self, account: u32) {
+    pub(super) fn look_again(&mut self, account: u32) {
         for id in self.everyone() {
             let mut world = self.world.borrow_mut();
             let player = world.creature(id).and_then(Creature::player);

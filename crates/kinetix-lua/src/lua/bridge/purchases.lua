@@ -16,7 +16,7 @@ local WRONG = "Something went wrong. Your purchase has been cancelled."
 local UNAVAILABLE = "This product is not available for this character."
 local BOOST_DAY = "store.boost-day"
 -- What the client asks for, by the first byte of the message.
-local TRANSFER, HIRELING_NAME, OPEN, BUY, HISTORY, PAGE = 0xEF, 0xEC, 0xFA, 0xFC, 0xFD, 0xFE
+local TRANSFER, HIRELING_NAME, OPEN, BUY, HISTORY, PAGE, DETAILS = 0xEF, 0xEC, 0xFA, 0xFC, 0xFD, 0xFE, 0xC9
 local REGULAR_LINES, MOST_LINES = 26, 50
 
 -- What each player is waiting for, by its number: a purchase being paid, a
@@ -531,6 +531,39 @@ local function show_history(player, asked, lines, total)
 	page = nil
 end
 
+local function no_details(player)
+	refuse(player, "No transaction details available for this transaction.", GameStore.StoreErrors.STORE_ERROR_HISTORY)
+end
+
+-- Coins of the market, in the two forms the client knows: a single trade, or
+-- an offer that was sold little by little.
+local function show_details(player, line, found)
+	if not found then
+		return no_details(player)
+	end
+	local shown = { character = found.character, piecePrice = found.price }
+	if found.left then
+		local sold, parts = 0, {}
+		for index, trade in ipairs(found.trades) do
+			sold = sold - trade.coins
+			parts[index] = {
+				time = trade.time,
+				description = ("%d Tibia Coins sold"):format(-trade.coins), -- ASSUMED(15.40)
+				currency = GameStore.TransactionCurrency.GOLD,
+				balance = -trade.coins * found.price,
+			}
+		end
+		shown.soldCoins, shown.parts = sold, parts
+		shown.totalCoins, shown.coinsInMarket = sold + found.left, found.standing
+		shown.receivedGold = sold * found.price
+	else
+		local trade = found.trades[1]
+		shown.time, shown.description = trade.time, trade.words
+		shown.coins, shown.gold = trade.coins, -trade.coins * found.price
+	end
+	require("gamestore.senders").sendTransactionDetails(player:getId(), line, shown)
+end
+
 ------------------------------------------------------------------ what comes
 
 function kinetix.hooks.store(who, kind, lines, total)
@@ -542,6 +575,8 @@ function kinetix.hooks.store(who, kind, lines, total)
 		local asked = reading[id]
 		reading[id] = nil
 		return asked and show_history(player, asked, lines, total)
+	elseif kind == "details" then
+		return show_details(player, total, lines and lines[1])
 	end
 	local gift, purchase = giving[id], paying[id]
 	giving[id], paying[id] = nil, nil
@@ -572,6 +607,12 @@ local answers = {
 	[PAGE] = function(player, message)
 		local number = message:getU32()
 		read_history(player, number, message:getByte())
+	end,
+	[DETAILS] = function(player, message)
+		-- Its window waits for an answer.
+		if not native.examine_purchase(player, message:getU32()) then
+			no_details(player)
+		end
 	end,
 	[HIRELING_NAME] = function(player, message)
 		local name = message:getString()
@@ -644,7 +685,7 @@ function purchases.open()
 		elseif player:getVocation():getId() == 0 and not GameStore.haveCategoryRook() then
 			player:sendCancelMessage("Store don't have offers for rookgaard citizen.")
 			return false
-		elseif byte ~= HIRELING_NAME then
+		elseif byte ~= HIRELING_NAME and byte ~= DETAILS then
 			if player:isUIExhausted(250) then
 				if byte == BUY or byte == TRANSFER then
 					-- Its window waits for an answer.

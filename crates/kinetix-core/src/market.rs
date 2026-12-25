@@ -3,7 +3,7 @@
 
 //! What the world and the database tell each other about the market.
 
-use crate::Tenant;
+use crate::{CoinPayment, Tenant};
 
 /// Tells one offer from all others: when it ends, in Unix time, and a number
 /// among those that end in the same second. The client knows them by both.
@@ -67,11 +67,13 @@ pub struct MarketChanges {
     pub offers: Vec<(OfferKey, Option<MarketOffer>)>,
     /// New ones.
     pub deals: Vec<MarketDeal>,
+    /// Coins that accounts get, and what they are told of those they sold.
+    pub coins: Vec<CoinPayment>,
 }
 
 impl MarketChanges {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.offers.is_empty() && self.deals.is_empty()
+        self.offers.is_empty() && self.deals.is_empty() && self.coins.is_empty()
     }
 }

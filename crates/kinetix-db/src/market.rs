@@ -6,7 +6,7 @@
 use kinetix_core::{DealEnd, MarketChanges, MarketDeal, MarketOffer, OfferKey, Tenant};
 use sqlx::{MySqlConnection, QueryBuilder, Row};
 
-use crate::character::number;
+use crate::{character::number, coin_market};
 
 /// How long what was dealt is kept, in seconds.
 const KEPT: u32 = 30 * 24 * 60 * 60;
@@ -123,5 +123,5 @@ pub async fn write(
         });
         query.build().execute(&mut *connection).await?;
     }
-    Ok(())
+    coin_market::write(connection, &changes.coins).await
 }

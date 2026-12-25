@@ -25,7 +25,9 @@ user = "kinetix"
 password = "change-me"
 # The database of this world. It must exist; the server creates the tables.
 name = "kinetix"
-# The database of the website, with accounts and sessions. It is only read.
+# The database of the website, with accounts and sessions, on the same
+# server. Besides reading it, the game takes and gives the coins of accounts
+# there, adds premium and renames characters, as the store and the market need.
 website = "website"
 
 [data]

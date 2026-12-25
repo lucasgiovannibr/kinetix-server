@@ -139,7 +139,7 @@ pub use imbuing::{BLANK_SCROLL, Imbuing};
 pub use inventory::slot;
 pub use item::{Container, ContainerId, Item, ItemRef, Look, Place};
 pub use mail::Posted;
-pub use market::{MarketDay, MarketOrder, MarketSum, market_fee};
+pub use market::{CoinSale, MarketDay, MarketOrder, MarketSum, Step, market_fee};
 pub use monk::{Virtue, flat_bonus};
 pub use monster::{Act, Attack, Calling, Drop, Monster, MonsterKind, Preference, Race, Voices};
 pub use moving::MoveOrder;

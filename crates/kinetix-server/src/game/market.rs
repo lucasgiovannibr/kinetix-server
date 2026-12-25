@@ -5,7 +5,7 @@
 
 use kinetix_core::{DealEnd, MarketDeal, MarketOffer, OfferKey};
 use kinetix_data::items::Extra;
-use kinetix_game::{Creature, CreatureId, MarketOrder, Sheet, World};
+use kinetix_game::{Creature, CreatureId, MarketOrder, Refusal, Sheet, Step, World};
 use kinetix_protocol::{
     self as protocol, MarketAction, MarketDayView, MarketPage, OfferId, OfferState, OfferView,
     Resource, Ware,
@@ -36,19 +36,44 @@ impl Game {
                     price,
                     anonymous,
                 };
-                world.make_offer(id, order).map(|()| MarketPage::Type(ware))
+                match world.make_offer(id, order) {
+                    // It is shown once the coins are paid.
+                    Ok(Step::Paying) => return,
+                    made => made.map(|_| MarketPage::Type(ware)),
+                }
             }
             MarketAction::Cancel(offer) => world
                 .cancel_offer(id, key(offer))
                 .map(|_| MarketPage::OwnOffers),
-            MarketAction::Accept { offer, amount } => world
-                .accept_offer(id, key(offer), amount)
-                .map(|offer| MarketPage::Type(ware(&world, offer.type_id, offer.tier))),
+            MarketAction::Accept { offer, amount } => {
+                match world.accept_offer(id, key(offer), amount) {
+                    Ok(Step::Paying) => return,
+                    Ok(Step::Done(offer)) => {
+                        let ware = ware(&world, offer.type_id, offer.tier);
+                        Ok(MarketPage::Type(ware))
+                    }
+                    Err(reason) => Err(reason),
+                }
+            }
         };
         let changed = !matches!(
             action,
             MarketAction::ShowHistory | MarketAction::ShowOwnOffers | MarketAction::Browse(_)
         );
+        drop(world);
+        self.show_market(id, page, changed);
+    }
+
+    /// Shows what became of an offer that had to wait for coins.
+    pub(super) fn show_deal(&mut self, id: CreatureId, result: Result<MarketOffer, Refusal>) {
+        let world = self.world.borrow();
+        let page = result.map(|offer| MarketPage::Type(ware(&world, offer.type_id, offer.tier)));
+        drop(world);
+        self.show_market(id, page, true);
+    }
+
+    fn show_market(&mut self, id: CreatureId, page: Result<MarketPage, Refusal>, changed: bool) {
+        let mut world = self.world.borrow_mut();
         let page = match page {
             Ok(page) => page,
             Err(reason) => return world.refuse(id, reason),

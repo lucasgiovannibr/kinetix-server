@@ -19,9 +19,8 @@ message_meta.has_objects = true
 
 local function little(value, size)
 	value = floor(tonumber(value) or 0)
-	if value < 0 then
-		value = value + 256 ^ size
-	end
+	-- Negative ones come out right by themselves, as both round down. Adding
+	-- 2^64 to them would lose their last digits.
 	local bytes = {}
 	for index = 1, size do
 		bytes[index] = char(value % 256)

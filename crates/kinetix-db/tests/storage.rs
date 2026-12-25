@@ -9,8 +9,9 @@
 use std::{env, sync::Arc};
 
 use kinetix_core::{
-    Attribute, Attributes, Coins, Data, DealEnd, GuildChange, HouseOffer, HouseState, ItemPlace,
-    MarketChanges, MarketDeal, Position, Price, StoredItem,
+    Attribute, Attributes, CoinPayment, CoinTrade, Coins, Data, DealEnd, GuildChange, HouseOffer,
+    HouseState, ItemPlace, MarketChanges, MarketDeal, MarketOffer, OfferKey, Position, Price,
+    StoredItem, Tenant,
 };
 use kinetix_db::{
     Answer, Bill, Character, CharacterSave, Charge, Database, Delivery, Gift, GiftAnswer, Goods,
@@ -243,6 +244,7 @@ async fn scenarios(fixture: Arc<Fixture>) {
     coins_are_never_lost_nor_spent_twice(&fixture).await;
     what_the_website_keeps_is_sold_at_once(&fixture).await;
     gifts_go_from_one_account_to_another(&fixture).await;
+    coins_of_the_market_are_paid_once(&fixture).await;
     only_the_latest_server_of_the_right_world_writes(&fixture).await;
 }
 
@@ -916,6 +918,7 @@ async fn the_market_goes_along_with_who_deals(fixture: &Fixture) {
     let changes = MarketChanges {
         offers: vec![(part.key, Some(part.clone())), (offers[1].key, None)],
         deals: vec![deal.clone()],
+        ..MarketChanges::default()
     };
     let paid = Delivery {
         character: 5,
@@ -1279,6 +1282,133 @@ async fn what_the_website_keeps_is_sold_at_once(fixture: &Fixture) {
     paid(back.await.unwrap());
     drop(storage);
     task.await.unwrap().unwrap();
+}
+
+async fn coins_of_the_market_are_paid_once(fixture: &Fixture) {
+    let Opened {
+        storage,
+        task,
+        mut credited,
+        ..
+    } = Storage::start(fixture.database().await).await.unwrap();
+    set_coins(fixture, 1, 40, 100).await;
+    set_coins(fixture, 2, 0, 0).await;
+    let lines = storage.store_history(1, (0, 50)).await.unwrap().1;
+
+    // The regular ones do not serve, and the history says nothing yet.
+    let sale = |coins| Bill {
+        price: Price {
+            coins,
+            only_transferable: true,
+        },
+        ..bill(coins, Goods::Market)
+    };
+    let short = storage.charge(sale(125)).await.unwrap();
+    assert_eq!(short, Charge::TooFew(coins(40, 100)));
+    let (number, left) = paid(storage.charge(sale(75)).await.unwrap());
+    assert_eq!(left, coins(40, 25));
+    assert_eq!(
+        storage.store_history(1, (0, 50)).await.unwrap().1,
+        lines,
+        "nothing was sold yet"
+    );
+
+    // Ana offers 75 and sells 25 and then 25 to Beto, all saved along.
+    let key = OfferKey {
+        ends_at: 2_100_000_000,
+        number: 1,
+    };
+    let offer = |amount| MarketOffer {
+        key,
+        by: Tenant {
+            character: 1,
+            account: 1,
+            name: "Ana".into(),
+        },
+        sells: true,
+        type_id: 22118,
+        tier: 0,
+        amount,
+        price: 40_000,
+        anonymous: false,
+    };
+    let payment = |account, credit, trade| CoinPayment {
+        account,
+        character: account,
+        at: 2_000_000_000,
+        credit,
+        trade,
+    };
+    let trade = |coins, offer| {
+        Some(CoinTrade {
+            coins,
+            price: 40_000,
+            offer,
+        })
+    };
+    let ana = storage.load(pass(1)).await.unwrap();
+    let mut save = together(vec![save_of(&ana, false)]);
+    save.characters[0].purchases = vec![number];
+    save.market.offers = vec![(key, Some(offer(75)))];
+    storage.save(save);
+    for left in [50, 25] {
+        let mut save = Save::default();
+        save.market.offers = vec![(key, Some(offer(left)))];
+        save.market.coins = vec![
+            payment(1, 0, trade(-25, Some((key, left)))),
+            payment(2, 25, trade(25, None)),
+        ];
+        storage.save(save);
+    }
+    assert_eq!(credited.recv().await, Some(2));
+    // Read after both were written.
+    storage.find("Ana".into()).await.unwrap();
+    assert_eq!(storage.coins(1).await.unwrap(), coins(40, 25));
+    assert_eq!(storage.coins(2).await.unwrap(), coins(0, 50));
+    assert_eq!(storage.give_back(number).await, None, "it was delivered");
+
+    let (page, total) = storage.store_history(1, (0, 2)).await.unwrap();
+    assert_eq!(total, lines + 2);
+    assert!(
+        page.iter()
+            .all(|line| line.description == "Transferred via the Market" && line.amount == -25)
+    );
+    let told = storage.coin_details(1, page[0].id).await.unwrap().unwrap();
+    assert_eq!((&*told.character, told.price), ("Ana", 40_000));
+    assert_eq!(told.trades, [(2_000_000_000, -25); 2]);
+    assert_eq!(told.offer, Some((25, 25)));
+    let (page, _) = storage.store_history(2, (0, 1)).await.unwrap();
+    let told = storage.coin_details(2, page[0].id).await.unwrap().unwrap();
+    assert_eq!(told.trades, [(2_000_000_000, 25)]);
+    assert_eq!(told.offer, None);
+    let foreign = storage.coin_details(1, page[0].id).await.unwrap();
+    assert_eq!(foreign, None, "each one reads only its own");
+
+    // It is cancelled just as the server falls, before the account is paid:
+    // the next one pays it, and one for an account that is gone harms nobody.
+    drop(storage);
+    task.await.unwrap().unwrap();
+    sqlx::query(
+        "INSERT INTO market_coins (account_id, character_id, at, credit) \
+         VALUES (99, 99, 0, 5), (1, 1, 0, 25)",
+    )
+    .execute(&fixture.game)
+    .await
+    .unwrap();
+    for _ in 0..2 {
+        let Opened {
+            storage,
+            task,
+            sales,
+            ..
+        } = Storage::start(fixture.database().await).await.unwrap();
+        assert_eq!(storage.coins(1).await.unwrap(), coins(40, 50));
+        assert!(sales.iter().all(|(name, _)| !name.contains("Market")));
+        drop(storage);
+        task.await.unwrap().unwrap();
+    }
+    let open = "SELECT COUNT(*) FROM market_coins WHERE NOT is_paid";
+    assert_eq!(fixture.count(open).await, 0);
 }
 
 async fn gifts_go_from_one_account_to_another(fixture: &Fixture) {

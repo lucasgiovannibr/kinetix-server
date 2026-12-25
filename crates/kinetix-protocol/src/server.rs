@@ -4,7 +4,7 @@
 //! Messages sent to a client inside the world. Each function appends one
 //! message; several can share a frame.
 
-use kinetix_core::{Direction, Position};
+use kinetix_core::{COIN_PACK, Direction, Position};
 
 use crate::{
     map::Area,
@@ -25,7 +25,7 @@ pub fn enter_world(writer: &mut Writer, player: u32, exiva_options: bool) {
     // Optional PvP frames and expert mode.
     writer.bool(false).bool(false);
     // Store image address, coin package size and exiva options.
-    writer.text("").u16(25).bool(exiva_options);
+    writer.text("").u16(COIN_PACK).bool(exiva_options);
     // Bug reports: 1 would turn them off.
     writer.u8(0x1A).u8(0);
 }

@@ -10,7 +10,7 @@ mod common;
 use std::{collections::BTreeMap, env, fs, path::PathBuf};
 
 use common::Game;
-use kinetix_core::{Coins, Data, Position, Price, StoreEntry};
+use kinetix_core::{CoinDetails, Coins, Data, Position, Price, StoreEntry};
 use kinetix_data::{
     items::ItemTypes,
     map::BaseMap,
@@ -23,6 +23,8 @@ const OPEN: u8 = 0xFA;
 const BUY: u8 = 0xFC;
 const HISTORY: u8 = 0xFD;
 const GIVE: u8 = 0xEF;
+const EXAMINE: u8 = 0xC9;
+const EXAMINED: u8 = 0xCB;
 const HIRELING_NAME: u8 = 0xEC;
 const REFUSED: u8 = 0xE0;
 const BOUGHT: u8 = 0xFE;
@@ -39,6 +41,8 @@ struct Shop {
     returned: Vec<String>,
     premium: Option<u16>,
     name: Option<String>,
+    /// What is told of a line of the history.
+    details: Option<CoinDetails>,
 }
 
 fn start() -> Shop {
@@ -80,6 +84,7 @@ fn start() -> Shop {
         returned: Vec::new(),
         premium: None,
         name: None,
+        details: None,
     };
     shop.change(|player| {
         player.vocation = 4;
@@ -128,7 +133,9 @@ impl Shop {
                 let paid = matches!(reply, Reply::Paid).then_some(9);
                 match reply {
                     Reply::Coins => self.game.world.borrow_mut().answer_look(id),
-                    Reply::Page { .. } => self.game.world.borrow_mut().answer_reading(id),
+                    Reply::Page { .. } | Reply::Details { .. } => {
+                        self.game.world.borrow_mut().answer_reading(id)
+                    }
                     _ => self.game.world.borrow_mut().answer_payment(id, paid),
                 }
                 let before = self.coins;
@@ -196,6 +203,11 @@ impl Shop {
                 assert_eq!(entry.currency, 3);
                 Reply::Failed
             }
+            Order::Sell { .. } => panic!("the store has no market"),
+            Order::Examine { line } => Reply::Details {
+                line,
+                details: self.details.take(),
+            },
         }
     }
 
@@ -562,4 +574,63 @@ fn only_transferable_coins_are_given_to_others() {
     assert!(has_text(answer(&give("Stranger", 5), REFUSED), "find that"));
     assert!(has_text(answer(&give("Friend", 25), BOUGHT), "25 coins"));
     assert_eq!((shop.coins.regular, shop.coins.transferable), (500, 15));
+}
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn a_line_about_coins_of_the_market_can_be_examined() {
+    let mut shop = start();
+    let line = 77_u32.to_le_bytes();
+    assert!(has_text(
+        answer(&shop.ask(EXAMINE, &line), REFUSED),
+        "No transaction details"
+    ));
+
+    // A single trade.
+    let bought = CoinDetails {
+        character: "Tester".into(),
+        price: 40_000,
+        trades: vec![(1_800_000_000, 25)],
+        offer: None,
+    };
+    shop.details = Some(bought.clone());
+    let sent = shop.ask(EXAMINE, &line);
+    let mut wanted = vec![EXAMINED];
+    wanted.extend(line);
+    wanted.push(0);
+    wanted.extend(1_800_000_000_u32.to_le_bytes());
+    wanted.extend(&text(0, "Purchased via the Market")[1..]);
+    wanted.extend(&text(0, "Tester")[1..]);
+    wanted.extend(25_i32.to_le_bytes());
+    wanted.extend(40_000_u64.to_le_bytes());
+    wanted.extend((-1_000_000_i64).to_le_bytes());
+    assert_eq!(answer(&sent, EXAMINED), wanted);
+
+    // An offer of 100 of which 25 and 50 were sold.
+    shop.details = Some(CoinDetails {
+        trades: vec![(1_800_000_000, -25), (1_800_000_060, -50)],
+        offer: Some((25, 25)),
+        ..bought
+    });
+    let sent = shop.ask(EXAMINE, &line);
+    let mut wanted = vec![EXAMINED];
+    wanted.extend(line);
+    wanted.push(1);
+    wanted.extend(&text(0, "Tester")[1..]);
+    for number in [100_u32, 75, 25] {
+        wanted.extend(number.to_le_bytes());
+    }
+    wanted.extend(40_000_u64.to_le_bytes());
+    wanted.extend(3_000_000_u64.to_le_bytes());
+    wanted.extend(2_u16.to_le_bytes());
+    for (time, words, gold) in [
+        (1_800_000_000_u32, "25 Tibia Coins sold", 1_000_000_i64),
+        (1_800_000_060, "50 Tibia Coins sold", 2_000_000),
+    ] {
+        wanted.extend(time.to_le_bytes());
+        wanted.extend(&text(0, words)[1..]);
+        wanted.push(1);
+        wanted.extend(gold.to_le_bytes());
+    }
+    assert_eq!(answer(&sent, EXAMINED), wanted);
 }

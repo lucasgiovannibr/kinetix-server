@@ -1,6 +1,12 @@
 // Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 // SPDX-License-Identifier: GPL-2.0-only
 
+use crate::OfferKey;
+
+/// Coins are given and sold only in packs of this many. The client is told so
+/// when a player enters.
+pub const COIN_PACK: u16 = 25;
+
 /// The Tibia Coins of an account.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Coins {
@@ -51,6 +57,57 @@ pub struct StoreEntry {
     /// Negative for what was spent.
     pub amount: i32,
     pub description: String,
+}
+
+/// What the market has to do with the coins of an account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoinPayment {
+    pub account: u32,
+    pub character: u32,
+    /// Unix time.
+    pub at: u32,
+    /// How many the account gets. Those that are sold left it before.
+    pub credit: u32,
+    /// What the player reads about it; nothing if they only came back.
+    pub trade: Option<CoinTrade>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoinTrade {
+    /// Negative if they were sold.
+    pub coins: i32,
+    /// Gold for each one.
+    pub price: u64,
+    /// The offer of the character they were sold from, and what is left of it.
+    pub offer: Option<(OfferKey, u16)>,
+}
+
+impl CoinTrade {
+    /// What the history of the store says of such a trade.
+    ///
+    /// ASSUMED(15.40): the official words for what was bought are not known.
+    #[must_use]
+    pub const fn words(coins: i32) -> &'static str {
+        if coins < 0 {
+            "Transferred via the Market"
+        } else {
+            "Purchased via the Market"
+        }
+    }
+}
+
+/// What a player sees when it asks about a line of the history that is of the
+/// market.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CoinDetails {
+    pub character: String,
+    /// Gold for each coin.
+    pub price: u64,
+    /// When, in Unix time, and how many coins: negative if they were sold.
+    pub trades: Vec<(u32, i32)>,
+    /// Of an offer sold little by little: the coins left after the last trade
+    /// and how many of them are still on offer.
+    pub offer: Option<(u32, u32)>,
 }
 
 #[cfg(test)]

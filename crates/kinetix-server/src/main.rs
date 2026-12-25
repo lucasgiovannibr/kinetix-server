@@ -92,6 +92,7 @@ async fn main() -> Result<()> {
         estate,
         market,
         sales,
+        credited,
         task: mut saving,
     } = Storage::start(database.clone())
         .await
@@ -111,7 +112,7 @@ async fn main() -> Result<()> {
     };
 
     let (commands, inbox) = mpsc::channel(COMMAND_QUEUE);
-    let game = game::start(world, storage, scripts, [monsters, npcs], inbox)
+    let game = game::start(world, (storage, credited), scripts, [monsters, npcs], inbox)
         .await
         .context("could not start the game")?;
     let services = Arc::new(Services {

@@ -145,7 +145,7 @@ impl World {
         self.guild_rank(id).is_some_and(|rank| rank.level >= LEADER)
     }
 
-    fn tenant(&self, id: CreatureId) -> Option<(Tenant, &Player)> {
+    pub(crate) fn tenant(&self, id: CreatureId) -> Option<(Tenant, &Player)> {
         let creature = self.creature(id)?;
         let player = creature.player()?;
         let tenant = Tenant {

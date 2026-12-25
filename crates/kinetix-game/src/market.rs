@@ -5,13 +5,18 @@
 //! offered leaves whoever offers it at once, and what comes of it goes to the
 //! inbox or the bank, whether they are in the world or not.
 
+mod coins;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kinetix_core::{
-    Attribute, Attributes, DealEnd, ItemPlace, MarketChanges, MarketDeal, MarketOffer, OfferKey,
-    StoredItem, Tenant,
+    Attribute, Attributes, CoinPayment, DealEnd, ItemPlace, MarketChanges, MarketDeal, MarketOffer,
+    OfferKey, StoredItem, Tenant,
 };
 use kinetix_data::items::Extra;
+
+pub use coins::CoinSale;
+use coins::TIBIA_COIN;
 
 use crate::{
     Creature, CreatureId, GameEvent, MessageKind, Payment, Refusal, World,
@@ -33,8 +38,6 @@ const MOST_OFFERS: usize = 100;
 /// Most units in an offer: of what is piled up and of the rest.
 const MOST_UNITS: [u16; 2] = [64_000, 2_000];
 const HIGHEST_PRICE: u64 = 999_999_999_999;
-/// Belong to accounts, not to characters.
-const TIBIA_COIN: u16 = 22118;
 
 #[derive(Debug, Default)]
 pub(crate) struct Market {
@@ -47,6 +50,7 @@ pub(crate) struct Market {
     days: BTreeMap<(u16, u8), Vec<MarketDay>>,
     changed: BTreeSet<OfferKey>,
     new_deals: Vec<MarketDeal>,
+    coins: Vec<CoinPayment>,
     /// The day old deals were forgotten last.
     swept: u32,
 }
@@ -79,6 +83,30 @@ pub struct MarketOrder {
     /// Of each one.
     pub price: u64,
     pub anonymous: bool,
+}
+
+impl MarketOrder {
+    fn standing(self, key: OfferKey, by: Tenant) -> MarketOffer {
+        MarketOffer {
+            key,
+            by,
+            sells: self.sells,
+            type_id: self.type_id,
+            tier: self.tier,
+            amount: self.amount,
+            price: self.price,
+            anonymous: self.anonymous,
+        }
+    }
+}
+
+/// How far something asked of the market went.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// It is done; the offer is as it is now.
+    Done(MarketOffer),
+    /// The account has to pay the coins first, and tells later.
+    Paying,
 }
 
 /// What it costs to make an offer: 2.5% of it, rounded up, from 20 gold to
@@ -192,7 +220,11 @@ impl World {
         let offer = self.market.remove(key)?;
         let character = offer.by.character;
         if offer.sells {
-            self.deliver_goods(character, (offer.type_id, offer.tier), offer.amount);
+            if offer.type_id == TIBIA_COIN {
+                self.return_coins(&offer.by, offer.amount);
+            } else {
+                self.deliver_goods(character, (offer.type_id, offer.tier), offer.amount);
+            }
         } else {
             self.pay_character(character, offer.price * u64::from(offer.amount));
         }
@@ -231,6 +263,8 @@ impl World {
         }
         player.in_market = true;
         self.emit(GameEvent::MarketShown { id });
+        // It is shown again if the account has other coins than thought.
+        self.order(id, crate::Order::Look);
         Ok(())
     }
 
@@ -324,6 +358,10 @@ impl World {
                 *goods.entry((ware, 0)).or_insert(0) += amount;
             }
         }
+        let coins = self.coins_for_sale(id);
+        if coins > 0 {
+            goods.insert((TIBIA_COIN, 0), coins);
+        }
         goods
     }
 
@@ -341,7 +379,9 @@ impl World {
     fn ware_of(&self, item: &Item) -> Option<(u16, u8)> {
         let kind = self.types.get(item.type_id)?;
         let is_empty = |id| self.container(id).is_none_or(|it| it.items.is_empty());
-        if kind.ware == 0 || item.contents.is_some_and(|inside| !is_empty(inside)) {
+        if matches!(kind.ware, 0 | TIBIA_COIN)
+            || item.contents.is_some_and(|inside| !is_empty(inside))
+        {
             return None;
         }
         // A worn one would be worth as much as a new one.
@@ -373,21 +413,43 @@ impl World {
     }
 
     /// Offers something: what is sold, or the gold to buy it, is taken now,
-    /// along with the fee.
+    /// along with the fee. Coins are taken from the account first.
     ///
     /// # Errors
     /// Tells why it is refused; nothing changes.
-    pub fn make_offer(&mut self, id: CreatureId, order: MarketOrder) -> Result<(), Refusal> {
+    pub fn make_offer(&mut self, id: CreatureId, order: MarketOrder) -> Result<Step, Refusal> {
         let by = self.dealer(id)?;
+        let is_coin = order.type_id == TIBIA_COIN;
         let ware = self.check_ware(order.type_id, order.tier, order.amount)?;
         if order.price == 0 || order.price > HIGHEST_PRICE {
             return Err(Refusal::NotPossible);
         }
         let player = self.creature(id).and_then(Creature::player);
-        if !player.is_some_and(|player| player.is_premium(self.unix_time())) {
+        // Coins may be offered by everyone.
+        if !is_coin && !player.is_some_and(|player| player.is_premium(self.unix_time())) {
             return Err(Refusal::MarketNeedsPremium);
         }
-        if self.offers_of(by.character).count() >= MOST_OFFERS {
+        let key = self.next_offer(by.character)?;
+        let fee = market_fee(order.price, order.amount);
+        if order.sells {
+            if self.wealth(id) < fee {
+                return Err(Refusal::NotEnoughMoney);
+            }
+            if is_coin {
+                return self.charge_for(id, order.amount, CoinSale::Offer(order));
+            }
+            self.take_goods(id, ware, order.amount)?;
+            self.pay(id, fee, true)?;
+        } else {
+            let total = order.price * u64::from(order.amount);
+            self.pay(id, total + fee, true)?;
+        }
+        Ok(Step::Done(self.place_offer(id, order.standing(key, by))))
+    }
+
+    /// What the next offer of a character is known by.
+    fn next_offer(&self, character: u32) -> Result<OfferKey, Refusal> {
+        if self.offers_of(character).count() >= MOST_OFFERS {
             return Err(Refusal::TooManyOffers);
         }
         let ends_at = self.market_time().saturating_add(LASTS);
@@ -398,42 +460,25 @@ impl World {
         let first = OfferKey { ends_at, number: 0 };
         let taken = self.market.offers.range(first..=last).next_back();
         let number = taken.map_or(Some(1), |(key, _)| key.number.checked_add(1));
-        let key = OfferKey {
+        Ok(OfferKey {
             ends_at,
             number: number.ok_or(Refusal::Exhausted)?,
-        };
-        let fee = market_fee(order.price, order.amount);
-        if order.sells {
-            if self.wealth(id) < fee {
-                return Err(Refusal::NotEnoughMoney);
-            }
-            self.take_goods(id, ware, order.amount)?;
-            self.pay(id, fee, true)?;
-        } else {
-            let total = order.price * u64::from(order.amount);
-            self.pay(id, total + fee, true)?;
-        }
-        self.market.insert(MarketOffer {
-            key,
-            by,
-            sells: order.sells,
-            type_id: ware.0,
-            tier: ware.1,
-            amount: order.amount,
-            price: order.price,
-            anonymous: order.anonymous,
-        });
-        self.market.changed.insert(key);
+        })
+    }
+
+    fn place_offer(&mut self, id: CreatureId, offer: MarketOffer) -> MarketOffer {
+        self.market.insert(offer.clone());
+        self.market.changed.insert(offer.key);
         self.traders.insert(id);
-        Ok(())
+        offer
     }
 
     /// Who deals in the market, if it is open and not used too quickly.
     fn dealer(&mut self, id: CreatureId) -> Result<Tenant, Refusal> {
         let now = self.now;
-        let creature = self.creature_mut(id).ok_or(Refusal::NotPossible)?;
-        let name = creature.name.as_ref().into();
-        let player = creature.player_mut().ok_or(Refusal::NotPossible)?;
+        let (by, _) = self.tenant(id).ok_or(Refusal::NotPossible)?;
+        let player = self.creature_mut(id).and_then(Creature::player_mut);
+        let player = player.ok_or(Refusal::NotPossible)?;
         if !player.in_market || !player.near_depot {
             return Err(Refusal::NotPossible);
         }
@@ -441,11 +486,7 @@ impl World {
             return Err(Refusal::Exhausted);
         }
         player.may_offer_at = now + PAUSE;
-        Ok(Tenant {
-            character: player.character,
-            account: player.account,
-            name,
-        })
+        Ok(by)
     }
 
     fn check_ware(&self, type_id: u16, tier: u8, amount: u16) -> Result<(u16, u8), Refusal> {
@@ -454,7 +495,8 @@ impl World {
         let [piled, single] = MOST_UNITS;
         let most = if kind.stackable() { piled } else { single };
         let tiered = tier == 0 || kind.extra == Extra::Tier;
-        if type_id == TIBIA_COIN || amount == 0 || amount > most || !tiered {
+        let is_split = type_id == TIBIA_COIN && !coins::fits(amount, 0);
+        if amount == 0 || amount > most || !tiered || is_split {
             return Err(Refusal::NotPossible);
         }
         Ok((type_id, tier))
@@ -563,12 +605,17 @@ impl World {
         offer
             .filter(|offer| offer.by.character == by.character)
             .ok_or(Refusal::OfferGone)?;
-        self.end_offer(key, DealEnd::Cancelled)
-            .ok_or(Refusal::OfferGone)
+        let offer = self.end_offer(key, DealEnd::Cancelled);
+        let offer = offer.ok_or(Refusal::OfferGone)?;
+        if offer.type_id == TIBIA_COIN {
+            // The account gets them once it is saved.
+            self.ask_save(id);
+        }
+        Ok(offer)
     }
 
-    /// Sells to, or buys from, the offer of someone else. Returns the offer
-    /// with what is left of it.
+    /// Sells to, or buys from, the offer of someone else. Coins that are sold
+    /// are taken from the account first.
     ///
     /// # Errors
     /// Tells why not; nothing changes.
@@ -577,8 +624,28 @@ impl World {
         id: CreatureId,
         key: OfferKey,
         amount: u16,
-    ) -> Result<MarketOffer, Refusal> {
+    ) -> Result<Step, Refusal> {
         let by = self.dealer(id)?;
+        let offer = self.acceptable(&by, key, amount)?;
+        let is_coin = offer.type_id == TIBIA_COIN;
+        let total = offer.price * u64::from(amount);
+        if offer.sells {
+            self.pay(id, total, true)?;
+            self.pay_character(offer.by.character, total);
+            if is_coin {
+                self.ask_save(id);
+            }
+        } else if is_coin {
+            return self.charge_for(id, amount, CoinSale::Accept { key, amount });
+        } else {
+            self.take_goods(id, (offer.type_id, offer.tier), amount)?;
+            self.set_bank(id, self.bank(id).saturating_add(total));
+        }
+        Ok(Step::Done(self.finish_deal(id, &by, offer, amount)))
+    }
+
+    /// An offer, if this much of it can be accepted by someone.
+    fn acceptable(&self, by: &Tenant, key: OfferKey, amount: u16) -> Result<MarketOffer, Refusal> {
         let offer = self.market.offers.get(&key).ok_or(Refusal::OfferGone)?;
         if offer.by.account == by.account || offer.by.character == by.character {
             return Err(Refusal::OwnOffer);
@@ -586,18 +653,21 @@ impl World {
         if amount == 0 || amount > offer.amount {
             return Err(Refusal::OfferGone);
         }
-        let mut offer = offer.clone();
-        let ware = (offer.type_id, offer.tier);
-        let total = offer.price * u64::from(amount);
-        if offer.sells {
-            self.pay(id, total, true)?;
-            self.pay_character(offer.by.character, total);
-            self.deliver_goods(by.character, ware, amount);
-        } else {
-            self.take_goods(id, ware, amount)?;
-            self.set_bank(id, self.bank(id).saturating_add(total));
-            self.deliver_goods(offer.by.character, ware, amount);
+        if offer.type_id == TIBIA_COIN && !coins::fits(amount, offer.amount) {
+            return Err(Refusal::NotPossible);
         }
+        Ok(offer.clone())
+    }
+
+    /// Gives what was bought, and notes who sold and who bought. The gold is
+    /// with the right one already. Returns the offer with what is left of it.
+    fn finish_deal(
+        &mut self,
+        id: CreatureId,
+        by: &Tenant,
+        mut offer: MarketOffer,
+        amount: u16,
+    ) -> MarketOffer {
         let accepted = self.deal(&offer, amount, DealEnd::Accepted);
         self.record(MarketDeal {
             character: by.character,
@@ -607,6 +677,13 @@ impl World {
         });
         self.record(accepted);
         offer.amount -= amount;
+        let key = offer.key;
+        if offer.type_id == TIBIA_COIN {
+            self.trade_coins(&offer, by, amount);
+        } else {
+            let buyer = if offer.sells { by } else { &offer.by }.character;
+            self.deliver_goods(buyer, (offer.type_id, offer.tier), amount);
+        }
         if offer.amount == 0 {
             self.market.remove(key);
         } else {
@@ -616,12 +693,18 @@ impl World {
             }
         }
         self.traders.insert(id);
-        Ok(offer)
+        offer
     }
 
     #[must_use]
     pub fn has_market_changes(&self) -> bool {
-        !self.market.changed.is_empty() || !self.market.new_deals.is_empty()
+        let Market {
+            changed,
+            new_deals,
+            coins,
+            ..
+        } = &self.market;
+        !changed.is_empty() || !new_deals.is_empty() || !coins.is_empty()
     }
 
     /// What changed since the last call. It must be saved along with the
@@ -632,6 +715,7 @@ impl World {
         MarketChanges {
             offers: offers.collect(),
             deals: std::mem::take(&mut self.market.new_deals),
+            coins: std::mem::take(&mut self.market.coins),
         }
     }
 }

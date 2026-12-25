@@ -5,6 +5,7 @@
 
 mod character;
 mod chronicle;
+mod coin_market;
 mod data;
 mod exiva;
 mod friends;

@@ -13,8 +13,8 @@ use std::{
 };
 
 use kinetix_core::{
-    Coins, Data, GuildChange, GuildRecord, GuildWar, HouseState, ItemPlace, MarketChanges,
-    OfferKey, StoreEntry, StoredItem, Tenant,
+    CoinDetails, Coins, Data, GuildChange, GuildRecord, GuildWar, HouseState, ItemPlace,
+    MarketChanges, OfferKey, StoreEntry, StoredItem, Tenant,
 };
 use sqlx::{MySql, MySqlConnection, QueryBuilder, Row};
 use thiserror::Error;
@@ -27,6 +27,7 @@ use tracing::{error, info, warn};
 use crate::{
     Character, Database, ImportError, Pass,
     chronicle::{self, Measure, Ranked},
+    coin_market,
     data::{self, Changes, Owner, Pending},
     guild,
     house::{self, Estate},
@@ -181,6 +182,12 @@ pub enum Request {
         page: (u32, u8),
         reply: oneshot::Sender<Result<(Vec<StoreEntry>, u32), sqlx::Error>>,
     },
+    /// Asks what a line of that is about.
+    CoinDetails {
+        account: u32,
+        line: u32,
+        reply: oneshot::Sender<Result<Option<CoinDetails>, sqlx::Error>>,
+    },
     /// Adds to that something not paid with coins.
     NoteInStore {
         account: u32,
@@ -209,6 +216,8 @@ pub struct Opened {
     pub market: MarketState,
     /// How many times each thing was bought in the store, by its description.
     pub sales: Vec<(String, u32)>,
+    /// Accounts that got coins from the market, as it happens.
+    pub credited: mpsc::UnboundedReceiver<u32>,
     /// Ends when everything asked was done and every handle is gone.
     pub task: JoinHandle<Result<(), StorageError>>,
 }
@@ -231,9 +240,11 @@ impl Storage {
             purchase::give_back(&database, purchase).await?;
             warn!("purchase {purchase} was not delivered: its coins were given back");
         }
+        let (_, owes) = coin_market::settle(&database).await;
         let sales = purchase::sales(&database.website).await?;
         let data = world_data(&database).await?;
         let (guilds, wars) = guilds(&database).await?;
+        let (credits, credited) = mpsc::unbounded_channel();
         let mut worker = Worker {
             database,
             run,
@@ -246,6 +257,8 @@ impl Storage {
             held: Vec::new(),
             tried_at: Instant::now(),
             saves: 0,
+            owes,
+            credits,
         };
         let estate = worker.open_estate().await?;
         let market = worker.open_market().await?;
@@ -258,6 +271,7 @@ impl Storage {
             estate,
             market,
             sales,
+            credited,
             task: tokio::spawn(worker.run(inbox)),
         })
     }
@@ -413,6 +427,21 @@ impl Storage {
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
+    /// What a line of that is about, if it is of coins dealt in the market.
+    pub fn coin_details(
+        &self,
+        account: u32,
+        line: u32,
+    ) -> impl Future<Output = Result<Option<CoinDetails>, LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.requests.send(Request::CoinDetails {
+            account,
+            line,
+            reply,
+        });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
     /// Adds to that something not paid with coins.
     pub fn note_in_store(&self, account: u32, entry: StoreEntry) {
         let _ = self.requests.send(Request::NoteInStore { account, entry });
@@ -466,6 +495,9 @@ struct Worker {
     tried_at: Instant,
     /// Number of the last save written.
     saves: u64,
+    /// Whether accounts may still have to get coins of the market.
+    owes: bool,
+    credits: mpsc::UnboundedSender<u32>,
 }
 
 impl Worker {
@@ -555,6 +587,16 @@ impl Worker {
                         let _ = reply.send(purchase::history(&website, account, page).await);
                     });
                 }
+                Request::CoinDetails {
+                    account,
+                    line,
+                    reply,
+                } => {
+                    let game = self.database.game.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(coin_market::details(&game, account, line).await);
+                    });
+                }
                 Request::NoteInStore { account, entry } => {
                     let website = self.database.website.clone();
                     tokio::spawn(async move {
@@ -583,6 +625,7 @@ impl Worker {
                         self.tried_at = Instant::now();
                         self.retry(|_| true).await?;
                     }
+                    self.pay_coins().await;
                 }
             }
             if next.is_none() {
@@ -590,6 +633,7 @@ impl Worker {
             }
         }
         self.retry(|_| true).await?;
+        self.pay_coins().await;
         for save in &self.held {
             error!("lost at the end: {save:?}");
         }
@@ -790,6 +834,7 @@ impl Worker {
             }
         }
         self.saves = number;
+        self.owes |= !save.market.coins.is_empty();
         for (character, items) in after {
             let id = character.character;
             if character.leaving {
@@ -801,6 +846,20 @@ impl Worker {
         }
         self.saved_houses.extend(houses);
         Ok(Ok(()))
+    }
+
+    /// Pays accounts the coins that saves wrote they get. What fails waits for
+    /// the next save.
+    async fn pay_coins(&mut self) {
+        if !self.owes {
+            return;
+        }
+        let (accounts, is_left) = coin_market::settle(&self.database).await;
+        self.owes = is_left;
+        for account in accounts {
+            // Nobody listens any more while the server closes.
+            let _ = self.credits.send(account);
+        }
     }
 
     /// Characters who get something may still be only in the old database, or
@@ -1228,6 +1287,7 @@ fn merge(saves: impl IntoIterator<Item = Save>) -> Save {
         all.debts.extend(save.debts);
         all.market.offers.extend(save.market.offers);
         all.market.deals.extend(save.market.deals);
+        all.market.coins.extend(save.market.coins);
         world.extend(save.world);
     }
     for character in &mut all.characters {

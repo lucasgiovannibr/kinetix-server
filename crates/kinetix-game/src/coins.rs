@@ -7,9 +7,9 @@
 //! later. Meanwhile a player cannot buy anything else. What was paid is only
 //! kept once the player has what it bought; anything else is given back.
 
-use kinetix_core::{Coins, Price, StoreEntry};
+use kinetix_core::{CoinDetails, Coins, Price, StoreEntry};
 
-use crate::{Creature, CreatureId, GameEvent, Player, World};
+use crate::{CoinSale, Creature, CreatureId, GameEvent, Player, World};
 
 /// What a player does with the coins of its account.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +25,10 @@ pub enum Order {
     },
     /// Gives transferable coins to the account of a character.
     Give { to: String, coins: u32 },
+    /// Pays with transferable coins for something in the market.
+    Sell { coins: u16, sale: CoinSale },
+    /// Reads what a line of what was bought is about, by its number.
+    Examine { line: u32 },
     /// Reads a page of what was bought, with this many lines.
     Read { page: u32, lines: u8 },
     /// Something was bought without coins.
@@ -51,6 +55,11 @@ pub enum Reply {
         entries: Vec<StoreEntry>,
         /// Lines there are in all.
         total: u32,
+    },
+    /// What a line is about, if there is more to tell than what it says.
+    Details {
+        line: u32,
+        details: Option<CoinDetails>,
     },
 }
 
@@ -112,7 +121,10 @@ impl World {
     /// Coins there are now, as the account says.
     pub fn set_coins(&mut self, id: CreatureId, coins: Coins) {
         if let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) {
-            player.wallet.coins = coins;
+            let known = std::mem::replace(&mut player.wallet.coins, coins);
+            if known != coins && player.in_market {
+                self.emit(GameEvent::MarketShown { id });
+            }
         }
     }
 
@@ -138,9 +150,11 @@ impl World {
             return false;
         };
         let waits = match order {
-            Order::Buy { .. } | Order::Give { .. } => &mut player.wallet.is_waiting,
+            Order::Buy { .. } | Order::Give { .. } | Order::Sell { .. } => {
+                &mut player.wallet.is_waiting
+            }
             Order::Look => &mut player.wallet.is_looking,
-            Order::Read { .. } => &mut player.wallet.is_reading,
+            Order::Read { .. } | Order::Examine { .. } => &mut player.wallet.is_reading,
             Order::Note(_) => &mut false,
         };
         if std::mem::replace(waits, true) {

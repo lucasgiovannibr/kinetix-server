@@ -24,6 +24,9 @@ const SECONDS_A_DAY: u64 = 86_400;
 pub enum Goods {
     /// Something the game gives, and saves with the character.
     InGame,
+    /// Something of the market, saved with the character too. The player reads
+    /// of the coins only once they are sold.
+    Market,
     /// Days of premium, which the website keeps.
     Premium { days: u16 },
     /// Another name for the character, which the website keeps.
@@ -109,15 +112,16 @@ async fn read(
     .transpose()
 }
 
-/// Adds to the coins of an account, or takes them.
-async fn change(
+/// Adds to the coins of an account, or takes them. False if there is no such
+/// account.
+pub(crate) async fn change(
     connection: &mut MySqlConnection,
     account: u32,
     (regular, transferable): (i64, i64),
-) -> Result<(), sqlx::Error> {
+) -> Result<bool, sqlx::Error> {
     // The columns have no sign: a result below zero is refused by the
     // database, whatever was checked before.
-    sqlx::query(
+    let done = sqlx::query(
         "UPDATE accounts SET coins = CAST(coins AS SIGNED) + ?, \
          coins_transferable = CAST(coins_transferable AS SIGNED) + ? WHERE id = ?",
     )
@@ -126,12 +130,12 @@ async fn change(
     .bind(account)
     .execute(connection)
     .await?;
-    Ok(())
+    Ok(done.rows_affected() > 0)
 }
 
 /// Adds a line to what the player and the website read. The number is that of
 /// the line.
-async fn note(
+pub(crate) async fn note(
     connection: &mut MySqlConnection,
     account: u32,
     entry: &StoreEntry,
@@ -219,7 +223,7 @@ pub(crate) async fn charge(
     };
     let mut premium_until = None;
     match &bill.goods {
-        Goods::InGame => {}
+        Goods::InGame | Goods::Market => {}
         Goods::Premium { days } => {
             premium_until = Some(extend_premium(&mut transaction, bill.account, *days).await?);
         }
@@ -254,12 +258,12 @@ pub(crate) async fn charge(
         ..StoreEntry::default()
     };
     // What costs nothing leaves no line.
-    let history = match bill.price.coins {
-        0 => 0,
+    let history = match (&bill.goods, bill.price.coins) {
+        (Goods::Market, _) | (_, 0) => 0,
         _ => note(&mut transaction, bill.account, &entry).await?,
     };
     let state = match bill.goods {
-        Goods::InGame => PAID,
+        Goods::InGame | Goods::Market => PAID,
         Goods::Premium { .. } | Goods::Name(_) => DELIVERED,
     };
     let query = format!(
@@ -378,7 +382,8 @@ pub(crate) async fn open(game: &MySqlPool) -> Result<Vec<u64>, sqlx::Error> {
 pub(crate) async fn sales(website: &MySqlPool) -> Result<Vec<(String, u32)>, sqlx::Error> {
     let rows = sqlx::query(
         "SELECT description, COUNT(*) AS sold FROM store_history WHERE coin_amount < 0 \
-         AND description NOT LIKE 'You transferred this amount to %' GROUP BY description",
+         AND description NOT LIKE 'You transferred this amount to %' \
+         AND description <> 'Transferred via the Market' GROUP BY description",
     )
     .fetch_all(website)
     .await?;

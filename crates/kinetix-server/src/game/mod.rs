@@ -97,7 +97,7 @@ const SAVE_EVERY: u64 = 5 * 60 * 1000;
 /// Fails if the system cannot start the thread or the scripts cannot be read.
 pub async fn start(
     world: World,
-    storage: Storage,
+    (storage, credited): (Storage, mpsc::UnboundedReceiver<u32>),
     scripts: Folders,
     [monsters, npcs]: [Vec<Spawn>; 2],
     commands: mpsc::Receiver<Command>,
@@ -108,7 +108,8 @@ pub async fn start(
     let (ready, loaded) = oneshot::channel();
     let thread = thread::Builder::new().name("game".into()).spawn(move || {
         // Scripts belong to this thread, so they are born in it.
-        let game = Game::new(world, storage).and_then(|game| {
+        let game = Game::new(world, storage).and_then(|mut game| {
+            game.credited = credited;
             game.load_scripts(&scripts)?;
             game.populate(&monsters, &npcs);
             Ok(game)
@@ -167,6 +168,8 @@ struct Game {
     rankings_at: u64,
     /// What players do with their coins, on its way.
     orders: JoinSet<store::Answered>,
+    /// Accounts that got coins from the market.
+    credited: mpsc::UnboundedReceiver<u32>,
     /// What players told the staff, on its way to the database, and who waits
     /// to hear that it got there.
     reports: JoinSet<report::Reported>,
@@ -208,6 +211,7 @@ impl Game {
             ranks: JoinSet::new(),
             rankings_at: 0,
             orders: JoinSet::new(),
+            credited: mpsc::unbounded_channel().1,
             reports: JoinSet::new(),
             reporting: HashSet::new(),
             desks: desk::Desks::default(),
@@ -319,6 +323,7 @@ impl Game {
                 Some(found) = self.seeks.join_next() => self.finish_find(found),
                 Some(reported) = self.reports.join_next() => self.finish_report(reported),
                 Some(answered) = self.orders.join_next() => self.finish_order(answered),
+                Some(account) = self.credited.recv() => self.look_again(account),
                 Some(done) = self.desks.errands.join_next() => self.finish_errand(done),
                 Some(made) = self.ranks.join_next() => {
                     match made {

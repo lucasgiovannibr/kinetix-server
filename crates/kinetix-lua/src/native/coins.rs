@@ -4,7 +4,7 @@
 //! Coins of the account: scripts say what is bought and give it once it is
 //! paid. None of these waits; the answers come to `kinetix.hooks.store`.
 
-use kinetix_core::{Price, StoreEntry};
+use kinetix_core::{CoinTrade, Price, StoreEntry};
 use kinetix_game::{Order, Reply, Wanted};
 use mlua::{Lua, Table};
 
@@ -56,6 +56,9 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
         "read_purchases",
         |world, (who, page, lines): (Who, u32, u8)| world.order(who.0, Order::Read { page, lines }),
     )?;
+    natives.change("examine_purchase", |world, (who, line): (Who, u32)| {
+        world.order(who.0, Order::Examine { line })
+    })?;
     natives.change(
         "note_purchase",
         |world, (who, mode, currency, amount, description): (Who, u8, u8, i32, String)| {
@@ -88,7 +91,7 @@ fn text(text: String) -> String {
 }
 
 /// What the hook is given: the kind of answer, and the lines of a page with
-/// how many there are in all.
+/// how many there are in all, or what the line of a number is about.
 pub fn told(lua: &Lua, reply: &Reply) -> mlua::Result<(&'static str, Option<Vec<Table>>, u32)> {
     let kind = match reply {
         Reply::Coins => "coins",
@@ -99,6 +102,25 @@ pub fn told(lua: &Lua, reply: &Reply) -> mlua::Result<(&'static str, Option<Vec<
         Reply::Given => "given",
         Reply::Nobody => "nobody",
         Reply::Oneself => "oneself",
+        Reply::Details { line, details } => {
+            let details = details.as_ref().map(|details| {
+                let trades = details.trades.iter().map(|&(time, coins)| {
+                    let trade = lua.create_table()?;
+                    trade.set("time", time)?;
+                    trade.set("coins", coins)?;
+                    trade.set("words", CoinTrade::words(coins))?;
+                    Ok(trade)
+                });
+                let told = lua.create_table()?;
+                told.set("trades", trades.collect::<mlua::Result<Vec<_>>>()?)?;
+                told.set("character", &*details.character)?;
+                told.set("price", details.price)?;
+                told.set("left", details.offer.map(|(left, _)| left))?;
+                told.set("standing", details.offer.map(|(_, standing)| standing))?;
+                mlua::Result::Ok(vec![told])
+            });
+            return Ok(("details", details.transpose()?, *line));
+        }
         Reply::Page { entries, total } => {
             let lines = entries.iter().map(|entry| {
                 let line = lua.create_table()?;

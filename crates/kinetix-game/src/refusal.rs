@@ -141,6 +141,8 @@ pub enum Refusal {
     TooManyOffers,
     #[error("You cannot accept your own offer.")]
     OwnOffer,
+    #[error("You don't have enough transferable Tibia Coins.")]
+    NotEnoughCoins,
     #[error("This offer is not available any more.")]
     OfferGone,
     #[error("You are not invited.")]

@@ -73,5 +73,9 @@ pub async fn read(old: &MySqlPool) -> Result<MarketChanges, sqlx::Error> {
             end,
         });
     }
-    Ok(MarketChanges { offers, deals })
+    Ok(MarketChanges {
+        offers,
+        deals,
+        ..MarketChanges::default()
+    })
 }

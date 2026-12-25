@@ -5,11 +5,12 @@
 #![allow(
     clippy::unwrap_used,
     clippy::field_reassign_with_default,
-    clippy::indexing_slicing
+    clippy::indexing_slicing,
+    clippy::panic
 )]
 
 use kinetix_core::{
-    Attribute, Attributes, DealEnd, ItemPlace, OfferKey, Position, Spot, StoredItem,
+    Attribute, Attributes, Coins, DealEnd, ItemPlace, OfferKey, Position, Spot, StoredItem,
 };
 use kinetix_data::{
     items::{Extra, ItemType, ItemTypes, Layer, Role, Wear},
@@ -17,14 +18,15 @@ use kinetix_data::{
     otbm::{RawItem, RawTile},
 };
 use kinetix_game::{
-    Creature, CreatureId, CreatureKind, GameEvent, MarketOrder, MoveOrder, Place, Player, Refusal,
-    Stow, Trigger, UseOn, UseOrder, World, locker, slot,
+    CoinSale, Creature, CreatureId, CreatureKind, GameEvent, MarketOrder, MoveOrder, Order, Place,
+    Player, Refusal, Step, Stow, Trigger, UseOn, UseOrder, World, locker, slot,
 };
 
 const GRASS: u16 = 1;
 const ROCK: u16 = 2;
 const BLADE: u16 = 3;
 const BACKPACK: u16 = 10;
+const TIBIA_COIN: u16 = 22118;
 const COIN: u16 = 3031;
 const MAILBOX: u16 = 3501;
 const PARCEL: u16 = 3503;
@@ -92,6 +94,14 @@ fn world() -> World {
             ItemType {
                 extra: Extra::Tier,
                 ware: BLADE,
+                ..plain
+            },
+        ),
+        (
+            TIBIA_COIN,
+            ItemType {
+                extra: Extra::Count,
+                ware: TIBIA_COIN,
                 ..plain
             },
         ),
@@ -545,7 +555,9 @@ fn what_is_sold_leaves_the_depot_and_what_is_paid_arrives() {
     assert_eq!(world.accept_offer(ana, key, 1), Err(Refusal::OwnOffer));
     assert_eq!(world.accept_offer(bia, key, 201), Err(Refusal::OfferGone));
     pass(&mut world, 1000);
-    let left = world.accept_offer(bia, key, 120).unwrap();
+    let Step::Done(left) = world.accept_offer(bia, key, 120).unwrap() else {
+        panic!("nothing has to be paid outside");
+    };
     assert_eq!(left.amount, 80);
     assert_eq!((world.bank(ana), world.bank(bia)), (1575, 400));
     assert_eq!(mailed(&world, bia, COIN), 120);
@@ -645,4 +657,155 @@ fn the_market_is_only_at_the_depot() {
     assert!(world.add_stashed(me, COIN, 5));
     let result = world.make_offer(me, sale(COIN, 5, 1));
     assert_eq!(result, Err(Refusal::NotPossible));
+}
+
+/// A player of an account of its own, with 1000 gold, no premium and as many
+/// transferable coins.
+fn coin_dealer(world: &mut World, name: &str, x: u16, coins: u32) -> CreatureId {
+    let id = dealer(world, name, x);
+    world
+        .creature_mut(id)
+        .unwrap()
+        .player_mut()
+        .unwrap()
+        .premium_until = 0;
+    world.set_coins(
+        id,
+        Coins {
+            transferable: coins,
+            ..Coins::default()
+        },
+    );
+    id
+}
+
+/// What the account is asked to pay for in the market.
+fn charged(world: &mut World) -> (CreatureId, u16, CoinSale) {
+    let mut orders = world.take_orders();
+    orders.retain(|(_, order)| *order != Order::Look);
+    match &*orders {
+        [(id, Order::Sell { coins, sale })] => (*id, *coins, *sale),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn coins_are_sold_from_an_offer_little_by_little() {
+    let mut world = world();
+    world.set_epoch(2_000_000_000);
+    world.open_the_market(Vec::new(), Vec::new());
+    let ana = coin_dealer(&mut world, "Ana", 4, 200);
+    let bia = coin_dealer(&mut world, "Bia", 6, 0);
+    assert!(world.take_orders().contains(&(ana, Order::Look)));
+    let shown = GameEvent::MarketShown { id: ana };
+    let events = world.take_events();
+    let times = events.iter().filter(|event| **event == shown).count();
+    assert_eq!(times, 2, "again once the coins are known");
+    assert_eq!(world.market_goods(ana)[&(TIBIA_COIN, 0)], 200);
+    // Only in packs.
+    let result = world.make_offer(ana, sale(TIBIA_COIN, 30, 10));
+    assert_eq!(result, Err(Refusal::NotPossible));
+    pass(&mut world, 1000);
+
+    // Nothing happens until the account paid, not even the fee.
+    let asked = world.make_offer(ana, sale(TIBIA_COIN, 100, 4));
+    assert_eq!(asked, Ok(Step::Paying));
+    assert_eq!((world.bank(ana), world.offers_of(1).count()), (1000, 0));
+    let (id, coins, order) = charged(&mut world);
+    assert_eq!((id, coins), (ana, 100));
+    pass(&mut world, 1000);
+    let again = world.make_offer(ana, sale(TIBIA_COIN, 100, 4));
+    assert_eq!(again, Err(Refusal::Exhausted), "one at a time");
+    world.answer_payment(ana, Some(7));
+    let offer = world.sell_coins(ana, order).unwrap();
+    assert_eq!((offer.amount, world.bank(ana)), (100, 980));
+    assert_eq!(world.take_unkept(ana), None, "they are in the offer now");
+    let player = world.creature_mut(ana).unwrap().player_mut().unwrap();
+    assert_eq!(player.take_delivered(), [7]);
+    assert!(world.take_market_changes().coins.is_empty());
+
+    pass(&mut world, 1000);
+    let split = world.accept_offer(bia, offer.key, 30);
+    assert_eq!(split, Err(Refusal::NotPossible));
+    pass(&mut world, 1000);
+    world.take_asked_saves();
+    world.accept_offer(bia, offer.key, 25).unwrap();
+    assert_eq!((world.bank(ana), world.bank(bia)), (1080, 900));
+    assert_eq!(world.take_asked_saves(), [bia]);
+    assert_eq!(mailed(&world, bia, TIBIA_COIN), 0, "they are no items");
+    let coins = world.take_market_changes().coins;
+    let [sold, bought] = &*coins else {
+        panic!("{coins:?}");
+    };
+    // They left the account of who sold them before.
+    assert_eq!((sold.account, sold.credit), (1, 0));
+    let trade = sold.trade.as_ref().unwrap();
+    assert_eq!((trade.coins, trade.price), (-25, 4));
+    assert_eq!(trade.offer, Some((offer.key, 75)));
+    assert_eq!((bought.account, bought.credit), (2, 25));
+    let trade = bought.trade.as_ref().unwrap();
+    assert_eq!((trade.coins, trade.offer), (25, None));
+
+    // The rest comes back, once, without a word in the history.
+    world.cancel_offer(ana, offer.key).unwrap();
+    assert_eq!(mailed(&world, ana, TIBIA_COIN), 0);
+    let coins = world.take_market_changes().coins;
+    assert_eq!(coins.len(), 1);
+    assert_eq!((coins[0].account, coins[0].credit), (1, 75));
+    assert_eq!(coins[0].trade, None);
+    assert!(!world.has_market_changes());
+}
+
+#[test]
+fn coins_go_to_who_wants_them_even_away() {
+    let mut world = world();
+    world.set_epoch(2_000_000_000);
+    world.open_the_market(Vec::new(), Vec::new());
+    let ana = coin_dealer(&mut world, "Ana", 4, 0);
+    let bia = coin_dealer(&mut world, "Bia", 6, 100);
+    let wanted = MarketOrder {
+        sells: false,
+        ..sale(TIBIA_COIN, 50, 10)
+    };
+    // Gold is of the world: nothing has to be asked.
+    let made = world.make_offer(ana, wanted).unwrap();
+    let Step::Done(offer) = made else {
+        panic!("{made:?}");
+    };
+    assert_eq!(world.bank(ana), 480);
+    world.remove_creature(ana);
+
+    let asked = world.accept_offer(bia, offer.key, 50);
+    assert_eq!(asked, Ok(Step::Paying));
+    assert_eq!(world.bank(bia), 1000);
+    let (_, coins, order) = charged(&mut world);
+    assert_eq!(coins, 50);
+    world.answer_payment(bia, Some(8));
+    let left = world.sell_coins(bia, order).unwrap();
+    assert_eq!((left.amount, world.bank(bia)), (0, 1500));
+    let coins = world.take_market_changes().coins;
+    let credits: Vec<_> = coins.iter().map(|it| (it.account, it.credit)).collect();
+    assert_eq!(credits, [(2, 0), (1, 50)]);
+    let of = |index: usize| coins[index].trade.as_ref().unwrap();
+    assert_eq!((of(0).coins, of(0).offer), (-50, None));
+    assert_eq!(of(1).coins, 50);
+    assert!(world.take_payments().is_empty(), "no items on the way");
+
+    // It ended while the account paid: nothing changes, and they go back.
+    world.answer_payment(bia, Some(9));
+    let late = world.sell_coins(bia, order);
+    assert_eq!(late, Err(Refusal::OfferGone));
+    assert_eq!((world.bank(bia), world.take_unkept(bia)), (1500, Some(9)));
+    assert!(world.take_market_changes().is_empty());
+
+    // Time is over for coins on sale: they are of the account again.
+    let mut order = sale(TIBIA_COIN, 25, 1);
+    order.anonymous = true;
+    world.answer_payment(bia, Some(10));
+    world.sell_coins(bia, CoinSale::Offer(order)).unwrap();
+    world.take_market_changes();
+    pass(&mut world, 31 * 24 * 60 * 60 * 1000);
+    let coins = world.take_market_changes().coins;
+    assert_eq!((coins.len(), coins[0].credit), (1, 25));
+    assert_eq!(coins[0].trade, None);
 }
