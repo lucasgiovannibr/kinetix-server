@@ -308,6 +308,9 @@ impl World {
             self.list_summons(first, first, true);
         }
         self.list_with(id, &others, true);
+        for &one in others.iter().chain([&id]) {
+            self.tell_once(GameEvent::SkillsChanged { id: one });
+        }
         self.play_to_party(party, JOINED);
         self.triggers.push_back(Trigger::Party {
             id,
@@ -502,7 +505,10 @@ impl World {
         }
         let others: Vec<_> = self.companions(id).collect();
         self.set_party(id, None);
+        // What a monk among them shared is another now.
+        self.tell_once(GameEvent::SkillsChanged { id });
         for other in others {
+            self.tell_once(GameEvent::SkillsChanged { id: other });
             self.show_hazard(other);
         }
         self.triggers.push_back(Trigger::Party {

@@ -454,8 +454,9 @@ end
 function kinetix.hooks.death(who, corpse, killer, worst)
 	local lead = leader(killer)
 	local body = corpse and parts.monsters.kind_of(who) and old(corpse)
-	-- Some leave nothing, or nothing that could be opened.
-	if body and body:isContainer() and not native.is_barren(who) then
+	-- Some leave nothing, or nothing that could be opened. What the strongest
+	-- leave waits in the reward chest of each one.
+	if body and body:isContainer() and not native.is_barren(who) and not old(who):getType():isRewardBoss() then
 		parts.callbacks("monsterOnDropLoot", old(who), body)
 		parts.callbacks("monsterPostDropLoot", old(who), body)
 	end

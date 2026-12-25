@@ -6,7 +6,7 @@
 
 mod board;
 mod fight;
-mod gems;
+pub(crate) mod gems;
 mod powers;
 
 use kinetix_core::Data;
@@ -399,6 +399,7 @@ impl World {
         wheel.powers = powers;
         self.refresh_limits(id);
         self.tell_once(GameEvent::SkillsChanged { id });
+        self.show_mantra(id);
         self.tell_once(GameEvent::SpellsAltered { id });
         self.tell_once(GameEvent::GiftChanged { id });
     }

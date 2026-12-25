@@ -193,6 +193,13 @@ impl World {
         for _ in 0..draws {
             self.fill(inside, &kind.loot, 0, more);
         }
+        if let Some(boss) = kind.boss {
+            for gem in crate::wheel::gems::of_a_boss(boss.rank, &mut self.chance) {
+                if let Some(gem) = self.create_item(gem, 1) {
+                    let _ = self.put_inside(inside, gem);
+                }
+            }
+        }
         let units = self.units_inside(inside).into_iter();
         let mut types: Vec<_> = units.map(|it| it.0).collect();
         types.sort_unstable();

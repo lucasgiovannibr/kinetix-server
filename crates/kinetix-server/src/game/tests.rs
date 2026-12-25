@@ -1782,7 +1782,7 @@ async fn a_ranking_is_asked_once_and_told_to_who_waits() {
             own: false,
             category,
             vocation: None,
-            world: String::new(),
+            world: "OWN".into(),
             world_types: Vec::new(),
             battleye: 0,
             page: 1,

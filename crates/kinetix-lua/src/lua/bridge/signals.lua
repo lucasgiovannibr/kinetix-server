@@ -341,6 +341,15 @@ function Position:sendDoubleSoundEffect(first, second)
 	return self:sendSingleSoundEffect(second)
 end
 
+-- For one player alone, where it is.
+function Player:sendSingleSoundEffect(sound)
+	local at = self:getPosition()
+	native.sound(at.x, at.y, at.z, sound, self)
+	return true
+end
+
+Player.sendDoubleSoundEffect = Position.sendDoubleSoundEffect
+
 function Player:sendBlessStatus()
 	local count = 0
 	for blessing = 2, 8 do

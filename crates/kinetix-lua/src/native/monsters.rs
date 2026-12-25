@@ -276,6 +276,7 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("add_defense", |world, (who, amount): (Who, i32)| {
         world.add_defense(who.0, amount);
     })?;
+    natives.ask("defense", |world, who: Who| world.defense(who.0))?;
     natives.change(
         "add_reflection",
         |world, (who, element, percent): (Who, u8, i8)| {
@@ -827,8 +828,9 @@ fn read_act(
                 row.whole("interval", EVERY_MS)?,
             ));
         }
-        // Only something to see.
-        "effect" => {}
+        // Only something to see. ASSUMED(15.40): the second should make who it
+        // hits weaker, as it did long ago, but no source tells by how much.
+        "effect" | "strength" => {}
         _ => {
             return Ok(Act::Script {
                 name: name.into(),

@@ -16,8 +16,8 @@ use kinetix_data::{
     otbm::{RawItem, RawTile},
 };
 use kinetix_game::{
-    Aim, Blow, Creature, CreatureId, CreatureKind, GameEvent, Gem, GemOrder, MonsterKind, Origin,
-    Player, Points, Quality, Refusal, SLICES, SpellFacts, SpellRules, Strike, Wheel, World,
+    Ailment, Aim, Blow, Creature, CreatureId, CreatureKind, GameEvent, Gem, GemOrder, MonsterKind,
+    Origin, Player, Points, Quality, Refusal, SLICES, SpellFacts, SpellRules, Strike, Wheel, World,
     experience_for_level,
 };
 
@@ -615,9 +615,19 @@ fn a_monk_who_guides_shares_its_mantra() {
     world.join_party(knight, monk);
     // Only one who fights guides the others, and not itself.
     assert_eq!(world.shared_mantra(knight), 12);
+    let shown = GameEvent::SkillsChanged { id: knight };
+    assert!(world.take_events().contains(&shown));
     hit(&mut world, monk, monster, blow(0, 1));
     assert_eq!(world.shared_mantra(knight), 24);
+    assert!(world.take_events().contains(&shown));
+    // Told of when it begins, not with every blow.
+    hit(&mut world, monk, monster, blow(0, 1));
+    assert!(!world.take_events().contains(&shown));
     assert_eq!(world.shared_mantra(monk), 12);
     let guided = hit(&mut world, monster, knight, burn(Origin::Spell));
     assert_eq!(alone - guided, 24);
+    world.take_events();
+    world.cure(monk, Ailment::InFight);
+    assert_eq!(world.shared_mantra(knight), 12);
+    assert!(world.take_events().contains(&shown));
 }

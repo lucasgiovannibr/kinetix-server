@@ -538,6 +538,16 @@ impl World {
         own.saturating_add(best)
     }
 
+    /// Tells the party of a monk that the mantra it shares may be another.
+    pub(crate) fn show_mantra(&mut self, id: CreatureId) {
+        let player = self.creature(id).and_then(Creature::player);
+        if player.and_then(|it| Path::of(it.vocation)) == Some(Path::Monk) {
+            for other in self.companions(id).chain([id]).collect::<Vec<_>>() {
+                self.tell_once(GameEvent::SkillsChanged { id: other });
+            }
+        }
+    }
+
     /// The healing of a spell or rune with what the wheel adds.
     pub(crate) fn wheel_healing(
         &mut self,

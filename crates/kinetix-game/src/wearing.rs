@@ -68,6 +68,7 @@ impl World {
         self.review_gifts(id);
         self.refresh_speed(id);
         self.tell_once(GameEvent::SkillsChanged { id });
+        self.show_mantra(id);
     }
 
     /// Whether something worn gives this.

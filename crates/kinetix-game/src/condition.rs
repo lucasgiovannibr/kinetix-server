@@ -533,7 +533,12 @@ impl World {
         match creature.conditions.iter_mut().find(same) {
             Some(other) if !condition.outdoes(other) => return false,
             Some(other) => *other = condition,
-            None => creature.conditions.push(condition),
+            None => {
+                creature.conditions.push(condition);
+                if kind == Ailment::InFight {
+                    self.show_mantra(id);
+                }
+            }
         }
         self.after_condition(id, kind);
         self.wake(id);
@@ -566,6 +571,9 @@ impl World {
         });
         for &kind in &ended {
             self.after_condition(id, kind);
+        }
+        if ended.contains(&Ailment::InFight) {
+            self.show_mantra(id);
         }
         !ended.is_empty()
     }

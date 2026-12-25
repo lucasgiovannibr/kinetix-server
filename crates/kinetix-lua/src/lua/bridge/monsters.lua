@@ -78,7 +78,7 @@ for name, fact in pairs({
 end
 
 for name, field in pairs({
-	raceId = "race_id", bossRaceId = "boss_race", bossRace = "boss_class",
+	raceId = "race_id", bossRaceId = "boss_race",
 	Bestiaryclass = "bestiary_class", Bestiaryrace = "bestiary_race", BestiarytoKill = "to_kill",
 	BestiaryFirstUnlock = "first_unlock", BestiarySecondUnlock = "second_unlock",
 	BestiaryCharmsPoints = "charm_points", BestiaryStars = "stars",
@@ -92,6 +92,12 @@ for name, field in pairs({
 		end
 		return value
 	end
+end
+
+-- How rare a boss is, by name; nothing for who is no boss.
+function MonsterType:bossRace()
+	local class = rawget(self, "boss_class")
+	return class and ({ [RARITY_BANE] = "Bane", [RARITY_ARCHFOE] = "Archfoe", [RARITY_NEMESIS] = "Nemesis" })[class]
 end
 
 -- What it bleeds.
@@ -292,6 +298,10 @@ end
 function Monster:addDefense(amount)
 	native.add_defense(self, math.floor(amount))
 	return true
+end
+
+function Monster:getDefense()
+	return native.defense(self)
 end
 
 function Monster:addReflectElement(kind, percent)

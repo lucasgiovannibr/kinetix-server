@@ -19,7 +19,8 @@ local function guild(number)
 end
 
 local function is_guild(value)
-	return type(value) == "table" and getmetatable(value) == meta
+	-- Scripts and this see the methods, not the metatable.
+	return type(value) == "table" and getmetatable(value) == Guild
 end
 
 function Player:getGuild()

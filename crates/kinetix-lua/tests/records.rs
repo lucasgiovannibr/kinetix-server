@@ -356,3 +356,35 @@ fn events_of_the_year_begin_and_end_at_their_hour() {
     at("year = 2027, month = 1, day = 16, hour = 12");
     assert_eq!(game.world.borrow().festivity().forge, 20);
 }
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn what_only_some_classes_had_is_in_all_of_them() {
+    let (game, _) = start();
+    check(
+        &game,
+        "assert(CreatureIconQuests_YellowShield == 7 and CreatureIconModifications_Fiendish == 5)
+        assert(GlobalStorage.HeroRathleton.AccessTeleport2 == Storage.HeroRathleton.AccessTeleport2)
+        assert(Storage.HeroRathleton.FastWay == GlobalStorage.HeroRathleton.FastWay)
+        assert(Storage.TheIceIslands.Questline == Storage.Quest.U8_0.TheIceIslands.Questline)
+        assert(Storage.OutfitQuest.GoldenOutfit == Storage.Quest.U12_15.GoldenOutfits)
+        assert(GlobalStorage.FerumbrasAscendant.Habitats.Ice > 0)
+        me:setStorageValue(Storage.Quest.U9_60.BigfootsBurden.NeedsBeer, 1)
+        assert(me:getStorageValue(Storage.Quest.U9_60.BigfootsBurden.NeedsBeer) == 1)
+        assert(MonsterType('Izcandar the Banished'):bossRace() == 'Nemesis')
+        assert(MonsterType('Rat'):bossRace() == nil)
+        assert(me:getGroup():getMaxDepotItems() == 0)
+        assert(not me:hasFlag(PlayerFlag_CanSummonAll) and not me:hasGroupFlag(CannotBeAttacked))
+        assert(Group(6):hasFlag(PlayerFlag_CanSummonAll) and Group(4):hasFlag(PlayerFlag_NotGenerateLoot))
+        assert(not Group(5):hasFlag(PlayerFlag_NotGenerateLoot) and Group(4):hasFlag(CannotBeAttacked))
+        assert(me:sendSingleSoundEffect(1) and me:sendDoubleSoundEffect(1, 2))
+        local near = me:getPosition()
+        local beast = Game.createMonster('Rat', near, true, true)
+        local before = beast:getDefense()
+        beast:addDefense(4)
+        assert(beast:getDefense() == before + 4)
+        beast:remove()
+        local apple = me:addItem(3585, 2)
+        assert(apple:getPluralName() == ItemType(3585):getPluralName())",
+    );
+}

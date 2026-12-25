@@ -12,6 +12,7 @@ use super::{
     board::Domain,
     powers::{Boost, Path},
 };
+use crate::{bosstiary::BossRank, chance::Chance};
 
 /// How good a gem is: it has one, two or three mods.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -98,6 +99,29 @@ pub(super) fn unrevealed(path: Path) -> [u16; 3] {
         Path::Monk => [49_371, 49_372, 49_373],
     }
 }
+
+/// Unrevealed gems a boss leaves for one player.
+///
+/// ASSUMED(15.40): only archfoes do, with the odds of Canary.
+pub(crate) fn of_a_boss(rank: BossRank, chance: &mut Chance) -> Vec<u16> {
+    // Which quality, how many at most and how often, in a hundred.
+    const ODDS: [(usize, u32, u32); 2] = [(1, 2, 9), (2, 1, 3)];
+    let mut found = Vec::new();
+    if rank != BossRank::Archfoe {
+        return found;
+    }
+    for (quality, most, percent) in ODDS {
+        for _ in 0..most {
+            if !chance.percent(percent) {
+                break;
+            }
+            let path = chance.pick(&Path::ALL).copied();
+            found.extend(path.and_then(|path| unrevealed(path).get(quality).copied()));
+        }
+    }
+    found
+}
+
 pub(super) const LESSER_FRAGMENT: u16 = 46_625;
 pub(super) const GREATER_FRAGMENT: u16 = 46_626;
 
@@ -413,6 +437,26 @@ mod tests {
         assert_eq!(all.len(), SUPREME_MODS);
         let offered = FIRST_MODS.into_iter().chain(SECOND_MODS);
         assert!(offered.into_iter().all(is_basic));
+    }
+
+    #[test]
+    fn archfoes_leave_gems_now_and_then() {
+        let mut chance = Chance::seeded(7);
+        let mut left = |rank| -> Vec<u16> {
+            let fights = 0..2_000;
+            fights.flat_map(|_| of_a_boss(rank, &mut chance)).collect()
+        };
+        assert!(left(BossRank::Bane).is_empty());
+        assert!(left(BossRank::Nemesis).is_empty());
+        let found = left(BossRank::Archfoe);
+        // Never a lesser one, and three regular for each greater.
+        let count = |quality: usize| {
+            let kinds = Path::ALL.map(|path| unrevealed(path)[quality]);
+            found.iter().filter(|gem| kinds.contains(gem)).count()
+        };
+        assert_eq!(count(0), 0);
+        assert!((140..260).contains(&count(1)), "{}", count(1));
+        assert!((30..100).contains(&count(2)), "{}", count(2));
     }
 
     #[test]

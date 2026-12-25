@@ -155,13 +155,8 @@ function Player:getGroup()
 	return rank and Group(rank)
 end
 
--- What players of the staff can do that the engine cares about.
-local of_staff = {}
-for _, flag in ipairs({ CannotBeAttacked, IgnoredByMonsters, IsAlwaysPremium }) do
-	of_staff[flag] = true
-end
 function Player:hasGroupFlag(flag)
-	return of_staff[flag] == true and native.creature(self, "rank") >= 4
+	return self:getGroup():hasFlag(flag)
 end
 
 -- There is no way to choose one yet, so no one has.
@@ -1035,6 +1030,10 @@ function Vocation:getClientId()
 	return vocations[self.id][3]
 end
 
+function Item:getPluralName()
+	return ItemType(self:getId()):getPluralName()
+end
+
 local groups = { "player", "tutor", "senior tutor", "gamemaster", "community manager", "god" }
 local group_meta
 local Group
@@ -1052,4 +1051,43 @@ end
 
 function Group:getAccess()
 	return self.id >= 4
+end
+
+-- What each group may do, by the first one that may. Gamemasters only watch:
+-- they do not fight or carry things, which those above them do.
+local allowed, watching = {}, {}
+for least, names in pairs({
+	[2] = "TalkOrangeHelpChannel",
+	[3] = "CanTalkRedPrivate CanTalkRedChannel",
+	[4] = "CannotAttackPlayer CannotBeAttacked CanSenseInvisibility IgnoredByMonsters IgnoredByNpcs \
+		NotGainInFight HasNoExhaustion CanAlwaysLogin CanBroadcast CannotBeBanned CannotBePushed \
+		NotGainExperience NotGainMana NotGainHealth NotGainSkill SetMaxSpeed SpecialVIP \
+		IgnoreProtectionZone IsAlwaysPremium",
+	[5] = "CanConvinceAll CanSummonAll CanIllusionAll HasInfiniteMana HasInfiniteSoul CanEditHouses \
+		HasInfiniteCapacity CanPushAllCreatures CanTalkRedChannelAnonymous IgnoreSpellCheck \
+		IgnoreWeaponCheck",
+	[6] = "CanMapClickTeleport",
+}) do
+	for name in names:gmatch("%S+") do
+		allowed[_G[name]] = least
+		-- Scripts also have them by this name, which nothing else defines.
+		_G["PlayerFlag_" .. name] = _G[name]
+	end
+end
+for name in ("CannotUseCombat CannotAttackMonster CannotUseSpells CannotPickupItem NotGenerateLoot"):gmatch("%S+") do
+	watching[_G[name]] = true
+	_G["PlayerFlag_" .. name] = _G[name]
+end
+
+function Group:hasFlag(flag)
+	if watching[flag] then
+		return self.id == 4
+	end
+	local least = allowed[flag]
+	return least ~= nil and self.id >= least
+end
+
+-- None has a limit of its own.
+function Group:getMaxDepotItems()
+	return 0
 end

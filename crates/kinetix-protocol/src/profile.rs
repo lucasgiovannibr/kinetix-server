@@ -634,7 +634,7 @@ pub struct RankingRequest {
     pub category: u8,
     /// A base vocation as the client numbers it, or everyone.
     pub vocation: Option<u8>,
-    /// Empty for every world.
+    /// Empty for every world, and "OWN" for the one the player is in.
     pub world: String,
     pub world_types: Vec<u8>,
     pub battleye: u8,

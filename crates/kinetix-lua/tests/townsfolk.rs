@@ -11,7 +11,7 @@ mod common;
 use std::{collections::BTreeMap, env, fs, fs::File, path::PathBuf};
 
 use common::{Game, own_scripts};
-use kinetix_core::Position;
+use kinetix_core::{GuildRank, GuildRecord, GuildSeat, Position};
 use kinetix_data::{items::ItemTypes, map::BaseMap, spawns};
 use kinetix_game::{CreatureId, Deal, GameEvent, World};
 use kinetix_lua::Folders;
@@ -192,6 +192,7 @@ fn npcs_of_canary_talk_trade_and_keep_money() {
     assert_eq!(game.world.borrow().bank(me), before - 1_234);
     println!("{:?}", game.talk("balance"));
     gold_for_who_is_away(&mut game);
+    gold_of_the_guild(&mut game);
     println!("{:?}", game.talk("bye"));
     assert_eq!(game.world.borrow().topic(banker, me), None);
 }
@@ -232,6 +233,78 @@ fn gold_for_who_is_away(game: &mut Game) {
         panic!("one payment is expected: {paid:?}");
     };
     assert_eq!((paid.character, paid.gold), (9, 100));
+}
+
+/// Says something to the banker and gives the whole answer.
+fn hear(game: &mut Game, words: &str) -> String {
+    game.talk(words).join(" ")
+}
+
+fn gold_of_the_guild(game: &mut Game) {
+    let me = game.player;
+    let guild = |id, name: &str, level| GuildRecord {
+        id,
+        name: name.into(),
+        motto: "".into(),
+        bank: 0,
+        members: 1,
+        ranks: vec![GuildRank {
+            id: id * 10,
+            name: "Rank".into(),
+            level,
+        }],
+    };
+    let sit = |game: &Game, level| {
+        let mut world = game.world.borrow_mut();
+        world.load_guilds(
+            vec![guild(1, "Knights", level), guild(2, "Mages", 3)],
+            vec![],
+        );
+        let seat = GuildSeat {
+            guild: 1,
+            rank: 10,
+            nick: "".into(),
+        };
+        world.set_guild(me, Some(seat));
+    };
+    let bank = |game: &Game, id| game.world.borrow().guild(id).unwrap().bank;
+    assert!(hear(game, "guild balance").contains("not a member"));
+    sit(game, 3);
+    let before = game.world.borrow().bank(me);
+    assert!(hear(game, "guild deposit 900000000").contains("not have enough"));
+    assert!(hear(game, "guild deposit 500").contains("deposit 500 gold"));
+    assert!(hear(game, "yes").contains("500 gold"));
+    // Step by step.
+    assert!(hear(game, "guild deposit").contains("how much gold"));
+    assert!(hear(game, "200").contains("deposit 200 gold"));
+    assert!(hear(game, "yes").contains("200 gold"));
+    assert_eq!(
+        (game.world.borrow().bank(me), bank(game, 1)),
+        (before - 700, 700)
+    );
+    assert!(hear(game, "guild balance").contains("700 gold"));
+    assert!(hear(game, "guild withdraw 701").contains("not enough"));
+    assert!(hear(game, "guild withdraw 100").contains("withdraw 100 gold"));
+    assert!(hear(game, "no").contains("As you wish"));
+    // It was given up: this answers nothing.
+    hear(game, "yes");
+    assert_eq!(bank(game, 1), 700);
+    hear(game, "guild withdraw 100");
+    hear(game, "yes");
+    assert_eq!(
+        (game.world.borrow().bank(me), bank(game, 1)),
+        (before - 600, 600)
+    );
+    assert!(hear(game, "guild transfer 50 to knights").contains("account the gold is on"));
+    assert!(hear(game, "guild transfer 50 to nobody").contains("Which guild"));
+    assert!(hear(game, "mages").contains("50 gold from your guild account to guild Mages"));
+    hear(game, "yes");
+    assert_eq!((bank(game, 1), bank(game, 2)), (550, 50));
+    // Members put gold there and do not take it.
+    sit(game, 1);
+    assert!(hear(game, "guild withdraw 1").contains("Only guild leaders"));
+    assert!(hear(game, "guild transfer 1 to mages").contains("Only guild leaders"));
+    game.world.borrow_mut().set_guild(me, None);
 }
 
 /// Greets every kind of NPC, one of each.

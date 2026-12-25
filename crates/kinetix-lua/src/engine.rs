@@ -61,7 +61,7 @@ pub struct Engine {
 const KINETIX: &str = include_str!("lua/kinetix.lua");
 const CHECK: &str = include_str!("lua/check.lua");
 /// In the order they run; each receives what the first one returned.
-const BRIDGE: [(&str, &str); 37] = [
+const BRIDGE: [(&str, &str); 39] = [
     ("constants", include_str!("lua/bridge/constants.lua")),
     ("settings", include_str!("lua/bridge/settings.lua")),
     ("names", include_str!("lua/bridge/names.lua")),
@@ -79,6 +79,7 @@ const BRIDGE: [(&str, &str); 37] = [
     ("money", include_str!("lua/bridge/money.lua")),
     ("parties", include_str!("lua/bridge/parties.lua")),
     ("guilds", include_str!("lua/bridge/guilds.lua")),
+    ("guild_bank", include_str!("lua/bridge/guild_bank.lua")),
     ("houses", include_str!("lua/bridge/houses.lua")),
     ("npcs", include_str!("lua/bridge/npcs.lua")),
     ("achievements", include_str!("lua/bridge/achievements.lua")),
@@ -101,6 +102,7 @@ const BRIDGE: [(&str, &str); 37] = [
     ("purchases", include_str!("lua/bridge/purchases.lua")),
     ("arrival", include_str!("lua/bridge/arrival.lua")),
     ("staff", include_str!("lua/bridge/staff.lua")),
+    ("storages", include_str!("lua/bridge/storages.lua")),
     ("loading", include_str!("lua/bridge/loading.lua")),
 ];
 

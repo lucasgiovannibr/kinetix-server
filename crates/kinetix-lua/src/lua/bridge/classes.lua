@@ -215,7 +215,7 @@ end
 -- are too common to be recognized: there the class itself is what is missing.
 local running = {
 	"Player", "Creature", "Monster", "MonsterType", "Npc", "Item", "Container", "Teleport",
-	"Tile", "Position", "ItemType", "Game", "Vocation", "db", "_G",
+	"Tile", "Position", "ItemType", "Game", "Vocation", "Group", "Guild", "House", "Party", "db", "_G",
 }
 -- Functions of this bridge need no looking into.
 local own = {}

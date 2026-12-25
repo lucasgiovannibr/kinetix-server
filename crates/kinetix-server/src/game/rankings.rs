@@ -25,6 +25,8 @@ pub const EVERY: u64 = LASTS_SECONDS * 1_000;
 const LENGTH: u32 = 1_000;
 /// Entries of a page.
 const ENTRIES: std::ops::RangeInclusive<u8> = 5..=30;
+/// What the client asks for when its window opens, instead of a name.
+const OWN_WORLD: &str = "OWN";
 /// Vocations before their promotion, with the one after it.
 const VOCATIONS: [(u8, u8); 6] = [(0, 0), (1, 5), (2, 6), (3, 7), (4, 8), (9, 10)];
 
@@ -97,7 +99,7 @@ impl Game {
         });
         // Another world, a kind of world this one is not, or something nobody
         // is compared by.
-        let world = asked.world.is_empty() || *asked.world == *self.world.borrow().name;
+        let world = ["", OWN_WORLD, &self.world.borrow().name].contains(&asked.world.as_str());
         let (Some(ranking), Some(vocation), true) = (
             ranking,
             vocation.map_or(Some(None), |it| it.map(Some)),
