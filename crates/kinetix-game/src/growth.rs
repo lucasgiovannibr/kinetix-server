@@ -234,8 +234,10 @@ impl World {
             .and_then(Creature::player)
             .and_then(|player| player.skills.get(skill))
             .map_or(0, |skill| skill.level);
+        let player = self.creature(id).and_then(Creature::player);
+        let loyal = player.map_or(0, |player| player.loyal_skill(skill));
         let worn = self.worn_gear(id).filter_map(|gear| gear.skills.get(skill));
-        let mut level = i64::from(base) + worn.map(|&extra| i64::from(extra)).sum::<i64>();
+        let mut level = i64::from(loyal) + worn.map(|&extra| i64::from(extra)).sum::<i64>();
         for strength in self.strengths(id) {
             let percent = strength.skills_percent.get(skill).copied().unwrap_or(100);
             let extra = strength.skills.get(skill).copied().unwrap_or(0);
@@ -252,8 +254,10 @@ impl World {
             .creature(id)
             .and_then(Creature::player)
             .map_or(0, |player| player.magic.level);
+        let player = self.creature(id).and_then(Creature::player);
+        let loyal = player.map_or(0, Player::loyal_magic);
         let worn = self.worn_gear(id).map(|gear| i64::from(gear.magic));
-        let mut level = i64::from(base) + worn.sum::<i64>();
+        let mut level = i64::from(loyal) + worn.sum::<i64>();
         for strength in self.strengths(id) {
             level += i64::from(strength.magic)
                 + i64::from(base) * (i64::from(strength.magic_percent) - 100) / 100;

@@ -64,14 +64,25 @@ impl Game {
             ProfilePage::Inspection => write_inspection(session, &world, id),
             ProfilePage::Badges => {
                 let premium = world.is_premium(id);
-                session.write(|writer| protocol::profile_badges(writer, premium, ""));
+                let Some(player) = world.creature(id).and_then(Creature::player) else {
+                    return;
+                };
+                let badges = player.badges();
+                let badges: Vec<_> = badges.iter().map(|it| (it.id, it.name)).collect();
+                let title = player.standing.title();
+                session.write(|writer| {
+                    protocol::profile_badges(writer, premium, title, &badges);
+                });
             }
             ProfilePage::Titles => write_titles(session, &mut world, id),
             ProfilePage::Offence => write_offence(session, &world, id),
             ProfilePage::Defence => write_defence(session, &world, id),
             ProfilePage::Misc => write_misc(session, &world, id),
+            // The window of the wheel shows itself inside this page.
             ProfilePage::Wheel => {
-                session.write(|writer| protocol::no_profile(writer, page, NoProfile::NoData));
+                drop(clients);
+                drop(world);
+                self.open_wheel(id, number);
             }
         }
     }

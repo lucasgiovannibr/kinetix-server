@@ -215,6 +215,16 @@ fn add_players(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("give_title", |world, (who, number): (Who, u8)| {
         world.give_title(who.0, number)
     })?;
+    natives.change("give_badge", |world, (who, number): (Who, u32)| {
+        world.give_badge(who.0, number)
+    })?;
+    natives.ask("loyalty", |world, who: Who| {
+        let player = world
+            .creature(who.0)
+            .and_then(kinetix_game::Creature::player);
+        let standing = player.map(|player| player.standing).unwrap_or_default();
+        (standing.points, standing.percent(), standing.title())
+    })?;
     natives.change("show_title", |world, (who, number): (Who, u8)| {
         world.show_title(who.0, number).is_ok()
     })?;

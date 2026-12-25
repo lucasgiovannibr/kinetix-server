@@ -25,6 +25,8 @@ pub struct Character {
     pub guild: Option<Membership>,
     /// The gift it has to get for coming back after a long time.
     pub homecoming: Option<u64>,
+    /// What its account has done.
+    pub facts: crate::AccountFacts,
     /// What scripts keep about the character.
     pub data: Vec<(String, Data)>,
 }
@@ -44,6 +46,7 @@ impl Character {
             items: Vec::new(),
             guild: None,
             homecoming: None,
+            facts: crate::AccountFacts::default(),
             data: Vec::new(),
         })
     }

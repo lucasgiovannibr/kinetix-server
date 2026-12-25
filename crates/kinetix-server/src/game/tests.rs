@@ -189,6 +189,7 @@ fn character(id: u32, x: u16) -> Character {
         },
         guild: None,
         homecoming: None,
+        facts: kinetix_db::AccountFacts::default(),
         items: vec![
             item(id, 1, ItemPlace::Body(BACK), BAG, 1),
             item(id, 2, ItemPlace::Inside(number(id, 1)), COIN, 50),
@@ -1482,8 +1483,15 @@ async fn every_page_about_a_character_is_shown() {
         level: 8,
         by: "a rat".into(),
     });
+    // Old enough for the first two badges, and loyal enough for a title.
+    hero.facts = kinetix_db::AccountFacts {
+        created_at: 1,
+        premium_bought: 720,
+        characters: Vec::new(),
+    };
     let mut inbox = enter((&mut game, &mut requests), 1, hero).await;
-    drain(&mut inbox);
+    let told = drain(&mut inbox);
+    assert!(tells(&told, "currently benefit from a 10% bonus on all"));
     let ask = |character, page| {
         ClientMessage::AskProfile(ProfileRequest {
             character,
@@ -1514,7 +1522,15 @@ async fn every_page_about_a_character_is_shown() {
         if page == ProfilePage::Deaths {
             assert!(tells(&bytes, "Died at level 8 by a rat."));
         }
+        if page == ProfilePage::Badges {
+            assert!(tells(&bytes, "Warden of Tibia"));
+            assert!(tells(&bytes, "Veteran Hero") && tells(&bytes, "Loyalist (Grade 1)"));
+        }
     }
+    // The page of the wheel is its window, which not everyone may have.
+    say(&mut game, 1, ask(0, ProfilePage::Wheel));
+    let bytes = drain(&mut inbox);
+    assert_eq!((bytes[0], bytes.len(), bytes.last()), (0x5F, 6, Some(&0)));
     say(&mut game, 1, ask(77, ProfilePage::General));
     assert_eq!(drain(&mut inbox), [PROFILE, 1, NOT_ALLOWED]);
     // A title it does not have.

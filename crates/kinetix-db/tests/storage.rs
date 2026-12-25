@@ -47,7 +47,8 @@ fn warden(hunt: StoredHunt) -> StoredHunt {
 const WEBSITE: &str = "
 CREATE TABLE accounts (id INT AUTO_INCREMENT PRIMARY KEY, lastday INT UNSIGNED NOT NULL, type TINYINT UNSIGNED NOT NULL DEFAULT 1,
   coins INT UNSIGNED NOT NULL DEFAULT 0, coins_transferable INT UNSIGNED NOT NULL DEFAULT 0, coins_reserved INT UNSIGNED NOT NULL DEFAULT 0,
-  premdays INT NOT NULL DEFAULT 0, premdays_purchased INT NOT NULL DEFAULT 0);
+  premdays INT NOT NULL DEFAULT 0, premdays_purchased INT NOT NULL DEFAULT 0,
+  creation INT UNSIGNED NOT NULL DEFAULT 0);
 CREATE TABLE store_history (id INT AUTO_INCREMENT PRIMARY KEY, account_id INT UNSIGNED NOT NULL, mode SMALLINT NOT NULL DEFAULT 0,
   description VARCHAR(3500) NOT NULL, coin_type TINYINT(1) NOT NULL DEFAULT 0, coin_amount INT NOT NULL, time BIGINT UNSIGNED NOT NULL,
   timestamp INT NOT NULL DEFAULT 0, coins INT NOT NULL DEFAULT 0);
@@ -1289,7 +1290,18 @@ async fn what_the_website_keeps_is_sold_at_once(fixture: &Fixture) {
         name: "Bento".into(),
         ..pass(2)
     };
-    assert_eq!(storage.load(named).await.unwrap().name, "Bento");
+    let query = "UPDATE accounts SET creation = 1500000000 WHERE id = 2";
+    sqlx::query(query).execute(&fixture.website).await.unwrap();
+    let bento = storage.load(named).await.unwrap();
+    assert_eq!(bento.name, "Bento");
+    // The days of the purchase above count, and he is alone in the account.
+    let facts = &bento.facts;
+    assert_eq!(
+        (facts.created_at, facts.premium_bought),
+        (1_500_000_000, 30)
+    );
+    let progress = &bento.progress;
+    assert_eq!(facts.characters, [(progress.vocation, progress.experience)]);
     let back = storage.charge(to_beto(0, Goods::Name("Beto".into())));
     paid(back.await.unwrap());
     drop(storage);

@@ -3,6 +3,7 @@
 
 //! The game's own database, and what it shares with the website's.
 
+mod account;
 mod character;
 mod chronicle;
 mod coin_market;
@@ -28,6 +29,7 @@ use std::time::Duration;
 use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions};
 use thiserror::Error;
 
+pub use account::AccountFacts;
 pub use character::Character;
 pub use chronicle::{Measure, Ranked, StoredChronicle, StoredFall, StoredVictim};
 pub use data::Changes;

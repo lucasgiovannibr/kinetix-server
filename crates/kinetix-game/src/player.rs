@@ -29,6 +29,8 @@ pub struct Player {
     /// Id of the character in the database.
     pub character: u32,
     pub account: u32,
+    /// What its account earned by staying.
+    pub standing: crate::Standing,
     /// Rank of the account: 1 is any player, 6 has every command.
     pub rank: u8,
     /// Whether only the staff sees it.

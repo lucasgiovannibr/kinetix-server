@@ -1186,6 +1186,7 @@ impl Game {
         {
             return session.end();
         }
+        self.world.borrow_mut().greet_loyal(id);
         if let Some(number) = returned {
             self.world.borrow_mut().welcome_back(id, number);
         }

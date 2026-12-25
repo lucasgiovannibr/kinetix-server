@@ -201,9 +201,8 @@ pub fn profile_general(writer: &mut Writer, page: &GeneralPage) {
         .chain(skills)
         .collect();
     list(writer, &skills, |writer, &(number, skill)| {
-        // With what loyalty adds, which is nothing here.
         writer.u8(number).u16(skill.level).u16(skill.base);
-        writer.u16(skill.base).u16(skill.progress);
+        writer.u16(skill.loyal).u16(skill.progress);
     });
     list(writer, &page.element_magic, |writer, &(element, more)| {
         writer.u8(element).i16(more);
@@ -411,11 +410,18 @@ fn close_view(writer: &mut Writer, view: &CloseView<'_>) {
     about_of(writer, &view.about);
 }
 
-/// Badges belong to accounts, which this server does not keep.
-pub fn profile_badges(writer: &mut Writer, is_premium: bool, loyalty: &str) {
+/// What the account of a player has to show.
+pub fn profile_badges(
+    writer: &mut Writer,
+    is_premium: bool,
+    loyalty: &str,
+    badges: &[(u32, &str)],
+) {
     begin(writer, ProfilePage::Badges);
-    writer.bool(true).bool(true).bool(is_premium);
-    writer.text(loyalty).u8(0);
+    writer.bool(true).bool(true).bool(is_premium).text(loyalty);
+    list(writer, badges, |writer, &(id, name)| {
+        writer.u32(id).text(name);
+    });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -773,7 +779,12 @@ mod tests {
         profile_store(&mut writer, &page);
         let end = [&[2, 2, 0, 3, 1, 11, 0][..], b"Hydra Dress", &[1, 0, 0]].concat();
         assert!(writer.as_bytes().ends_with(&end));
-        assert_eq!(length(|w| profile_badges(w, true, "")), 3 + 3 + 2 + 1);
+        assert_eq!(length(|w| profile_badges(w, true, "", &[])), 3 + 3 + 2 + 1);
+        let badges = [(9, "Hero")];
+        assert_eq!(
+            length(|w| profile_badges(w, true, "Sage", &badges)),
+            3 + 3 + 6 + 1 + 4 + 6
+        );
         assert_eq!(
             length(|w| profile_belongings(w, [&[], &[(1, None, 1)], &[(1, Some(1), 1)], &[], &[]])),
             3 + 5 * 2 + 6 + 7

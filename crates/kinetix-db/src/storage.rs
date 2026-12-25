@@ -694,6 +694,7 @@ impl Worker {
         character.account = pass.account;
         character.premium_until = pass.premium_until;
         character.rank = pass.rank;
+        character.facts = crate::account::facts(&self.database, pass.account).await?;
         // Before the login is noted, which makes the account a present one.
         if let Some(gift) = homecoming::welcome(&self.database, &pass).await? {
             character.homecoming = Some(gift.number);

@@ -184,6 +184,8 @@ pub struct Skill {
     /// With everything that changes it.
     pub level: u16,
     pub base: u16,
+    /// The base with what loyalty adds.
+    pub loyal: u16,
     /// Progress to the next level, in hundredths of a percent.
     pub progress: u16,
 }
@@ -220,7 +222,7 @@ pub fn skills(writer: &mut Writer, skills: &Skills) {
     writer.u8(0xA1);
     for skill in [skills.magic].iter().chain(&skills.weapons) {
         // Current, base and base with loyalty bonus.
-        writer.u16(skill.level).u16(skill.base).u16(skill.base);
+        writer.u16(skill.level).u16(skill.base).u16(skill.loyal);
         writer.u16(skill.progress);
     }
     // Magic level bonuses by element.

@@ -103,6 +103,7 @@ pub fn levels_of(
     let magic = protocol::Skill {
         level: world.magic_level(id),
         base: player.magic.level,
+        loyal: player.loyal_level(None),
         progress: player.magic_progress(),
     };
     let mut index = 0;
@@ -110,6 +111,7 @@ pub fn levels_of(
         let shown = protocol::Skill {
             level: world.skill_level(id, index),
             base: skill.level,
+            loyal: player.loyal_level(Some(index)),
             progress: player.skill_progress(index),
         };
         index += 1;

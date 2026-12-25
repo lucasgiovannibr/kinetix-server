@@ -13,7 +13,7 @@ use kinetix_game::{
     Affliction, BossPlaces, Charm, Chronicle, Closet, Creature, CreatureId, CreatureKind, Fall,
     Forge, ForgeWork, Forging, Friend, Friends, Gem, Luck, MOST_SHAPED, Masteries, Mastery, Murder,
     OwnCharm, Player, Prey, PreyBonus, PreyRenewal, Purpose, Quality, Ranking, Shape, Skill, Skull,
-    Store, Tally, Victim, Virtue, Vocation, Wheel, World, level_for_experience,
+    Standing, Store, Tally, Victim, Virtue, Vocation, Wheel, World, level_for_experience,
 };
 use tracing::{error, warn};
 
@@ -50,6 +50,10 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     player.character = character.id;
     player.account = character.account;
     player.rank = character.rank;
+    let facts = &character.facts;
+    let premium = (facts.premium_bought, character.premium_until.into());
+    let characters = facts.characters.iter().copied();
+    player.standing = Standing::new(now, facts.created_at, premium, characters);
     player.data = Store::loaded(character.data.clone());
     player.last_login = character.last_login;
     player.last_logout = character.last_logout;

@@ -340,6 +340,11 @@ local function official_only()
 	end
 	classes.own(Player.sendExtendedOpcode)
 	classes.own(Player.isUsingOTCR)
+	-- The server knows what loyalty gives and tells it to who comes in.
+	function Player.initializeLoyaltySystem()
+		return true
+	end
+	classes.own(Player.initializeLoyaltySystem)
 end
 
 function boards.after_library()

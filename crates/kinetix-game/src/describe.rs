@@ -502,6 +502,11 @@ impl World {
             let article = if vocation.starts_with('e') { "an" } else { "a" };
             let _ = write!(text, " {they} {are} {article} {vocation}.");
         }
+        let title = player.standing.title();
+        if !title.is_empty() {
+            let article = if title.starts_with('E') { "an" } else { "a" };
+            let _ = write!(text, " {they} {are} {article} {title}.");
+        }
         if let Some(party) = self.party_of(id).and_then(|party| self.party(party)) {
             let start = if is_self {
                 "Your party has".to_owned()

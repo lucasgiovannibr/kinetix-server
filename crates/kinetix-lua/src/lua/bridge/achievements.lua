@@ -128,6 +128,23 @@ function Player:getTitles()
 	return found
 end
 
+-- False when there is no such badge or the player already has it.
+function Player:addBadge(id)
+	return native.give_badge(self, id)
+end
+
+function Player:getLoyaltyPoints()
+	return (native.loyalty(self))
+end
+
+function Player:getLoyaltyBonus()
+	return (select(2, native.loyalty(self)))
+end
+
+function Player:getLoyaltyTitle()
+	return (select(3, native.loyalty(self)))
+end
+
 function Player:setCurrentTitle(id)
 	return native.show_title(self, id)
 end
