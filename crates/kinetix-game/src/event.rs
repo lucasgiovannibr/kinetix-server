@@ -541,6 +541,10 @@ pub enum GameEvent {
         id: CreatureId,
     },
     /// The icons beside its name.
+    /// What an echo made of a monster.
+    EchoChanged {
+        id: CreatureId,
+    },
     IconsChanged {
         id: CreatureId,
     },

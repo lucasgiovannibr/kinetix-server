@@ -93,7 +93,7 @@ impl World {
     /// Whether the forge can touch a monster.
     #[must_use]
     pub fn is_touchable(&self, id: CreatureId) -> bool {
-        let Some(creature) = self.creature(id) else {
+        let Some(creature) = self.creature(id).filter(|_| !self.is_warden(id)) else {
             return false;
         };
         creature.monster().is_some_and(|monster| {
@@ -234,24 +234,29 @@ impl World {
             hunters.push(killer);
         }
         for id in hunters {
-            if self.forge(id).is_none() {
-                continue;
-            }
             let amount = self.chance.between(stacks, stacks * MOST_DUST);
-            let given = self.add_dust(id, u16::try_from(amount).unwrap_or(u16::MAX));
-            let (dust, limit) = self.forge(id).map_or((0, 0), |it| (it.dust, it.limit));
-            let text = if given > 0 {
-                format!(
-                    "You received {given} dust for the Exaltation Forge. \
-                     You now have {dust} out of a maximum of {limit} dusts."
-                )
-            } else {
-                format!(
-                    "You did not receive {amount} dust for the Exaltation Forge because \
-                     you have already reached the maximum of {limit} dust."
-                )
-            };
-            self.tell(id, MessageKind::Event, &text);
+            self.offer_dust(id, u16::try_from(amount).unwrap_or(u16::MAX));
         }
+    }
+
+    /// Gives a player dust, as much as there is room for, and tells so.
+    pub(crate) fn offer_dust(&mut self, id: CreatureId, amount: u16) {
+        if self.forge(id).is_none() {
+            return;
+        }
+        let given = self.add_dust(id, amount);
+        let (dust, limit) = self.forge(id).map_or((0, 0), |it| (it.dust, it.limit));
+        let text = if given > 0 {
+            format!(
+                "You received {given} dust for the Exaltation Forge. \
+                 You now have {dust} out of a maximum of {limit} dusts."
+            )
+        } else {
+            format!(
+                "You did not receive {amount} dust for the Exaltation Forge because \
+                 you have already reached the maximum of {limit} dust."
+            )
+        };
+        self.tell(id, MessageKind::Event, &text);
     }
 }

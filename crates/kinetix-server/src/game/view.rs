@@ -652,6 +652,7 @@ fn creature_view<'a>(
         speed: creature.pace(),
         light: creature.light(),
         icons: status::icons_seen(world, viewer, id),
+        echo: status::echo_seen(creature),
         skull: world.skull_seen(viewer, id) as u8,
         shield: world.shield_seen(viewer, id) as u8,
         emblem: world.emblem_seen(viewer, id) as u8,

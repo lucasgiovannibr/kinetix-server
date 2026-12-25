@@ -155,6 +155,7 @@ pub async fn read(
     character.data = data::of_character(old, id).await?;
     wardrobe::take(&mut character);
     hunts::take_kills(&mut character);
+    hunts::take_wardens(&mut character);
     hunts::take_charms(&mut character, old, id).await?;
     hunts::take_masteries(&mut character, old, id).await?;
     hunts::take_preys(&mut character, old, id).await?;

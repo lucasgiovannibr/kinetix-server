@@ -75,6 +75,13 @@ impl CreatureKind {
     }
 }
 
+/// What the client draws around a monster because of an echo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EchoView {
+    Warden = 0,
+    Empowered = 1,
+}
+
 /// An icon beside the name of a creature.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct IconView {
@@ -95,6 +102,7 @@ pub struct CreatureView<'a> {
     /// Level and color.
     pub light: (u8, u8),
     pub icons: Vec<IconView>,
+    pub echo: Option<EchoView>,
     pub skull: u8,
     /// Mark of the party.
     pub shield: u8,
@@ -159,8 +167,7 @@ impl Writer {
         // Own light, then speed.
         self.u8(creature.light.0).u8(creature.light.1);
         self.u16(creature.speed);
-        // A second list of icon numbers follows the first.
-        self.icons(&creature.icons).u8(0);
+        self.icons(&creature.icons).echo(creature.echo);
         self.u8(creature.skull).u8(creature.shield);
         if matches!(knowledge, Knowledge::New { .. }) {
             self.u8(creature.emblem);
@@ -178,6 +185,14 @@ impl Writer {
     fn master(&mut self, kind: CreatureKind) {
         if let CreatureKind::OwnServant(master) = kind {
             self.u32(master);
+        }
+    }
+
+    /// A list, though no creature has more than one.
+    pub(crate) fn echo(&mut self, echo: Option<EchoView>) -> &mut Self {
+        match echo {
+            Some(echo) => self.u8(1).u8(echo as u8),
+            None => self.u8(0),
         }
     }
 
@@ -250,6 +265,7 @@ mod tests {
             speed: 110,
             light: (0, 0),
             icons: Vec::new(),
+            echo: None,
             skull: 0,
             shield: 0,
             emblem: 0,

@@ -29,6 +29,15 @@ fn hunt(race: u16, kills: u32, tracked: bool, mastered: bool) -> StoredHunt {
         kills,
         tracked,
         mastered,
+        warden: false,
+    }
+}
+
+/// The same, with a warden defeated.
+fn warden(hunt: StoredHunt) -> StoredHunt {
+    StoredHunt {
+        warden: true,
+        ..hunt
     }
 }
 
@@ -132,7 +141,8 @@ INSERT INTO market_history (player_id, sale, itemtype, amount, price, expires_at
 CREATE TABLE player_wheeldata (player_id INT PRIMARY KEY, slot BLOB NOT NULL);
 INSERT INTO player_wheeldata VALUES (1, X'0F3200160A00010000');
 INSERT INTO player_storage VALUES (1, 43200, 600);
-INSERT INTO kv_store VALUES ('player.1.wheel-of-destiny.scrolls.basic', 0, X'3001'),
+INSERT INTO kv_store VALUES ('player.1.echo-wardens-defeated', 0, X'2A140A080A023231120230010A080A02333412023001'),
+  ('player.1.wheel-of-destiny.scrolls.basic', 0, X'3001'),
   ('player.1.wheel-of-destiny.gems.initialGems', 0, X'3001'), ('player.1.wheel-of-destiny.gems.Lesser.31.grade', 0, X'1002'),
   ('player.1.wheel-of-destiny.gems.active.vessel1', 0, X'0A026232'),
   ('player.1.wheel-of-destiny.gems.revealed.b2', 0, X'2A7E0A0C0A047575696412040A0262320A0C0A066C6F636B6564120230010A0E0A08616666696E697479120210020A0D0A077175616C697479120210010A140A0E62617369634D6F64696669657231120210050A140A0E62617369634D6F64696669657232120210070A150A0F73757072656D654D6F64696669657212021009');
@@ -283,7 +293,11 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     assert_eq!(ana.progress.stash, [(236, 3), (3031, 70000)]);
     assert_eq!(
         ana.progress.hunts,
-        [hunt(21, 40, true, false), hunt(300, 7, true, false)]
+        [
+            warden(hunt(21, 40, true, false)),
+            warden(hunt(34, 0, false, false)),
+            hunt(300, 7, true, false)
+        ]
     );
     // Only the scripts know which races these are.
     let brought = ana.data.iter().find(|(name, _)| name == "soulpit.brought");
@@ -404,7 +418,8 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     progress.stash = vec![(236, 2), (3035, 9)];
     progress.hunts = vec![
         hunt(21, 41, true, true),
-        hunt(22, 0, false, true),
+        warden(hunt(22, 0, false, true)),
+        warden(hunt(34, 0, false, false)),
         hunt(300, 7, false, false),
     ];
     progress.charms = vec![(4, 1, 22)];

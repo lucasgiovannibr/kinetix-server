@@ -242,6 +242,10 @@ impl Context {
                 );
                 self.fire::<()>(lua, "sold", told);
             }
+            Trigger::Echo { id, fallen } => {
+                let (race, points) = fallen.unzip();
+                self.fire::<()>(lua, "echo", (Who(id), race, points));
+            }
             Trigger::Region {
                 id,
                 region,

@@ -98,6 +98,7 @@ fn race_view(world: &World, id: CreatureId, beast: &Beast) -> RaceView {
         stars: beast.stars,
         occurrence: beast.occurrence,
         mastery: world.animus_bonus(id, beast.race),
+        warden: world.has_defeated_warden(id, beast.race),
     }
 }
 
@@ -150,6 +151,7 @@ fn beast_view(world: &World, id: CreatureId, kind: &MonsterKind, beast: &Beast) 
         stage,
         mastery: world.animus_bonus(id, beast.race),
         masteries: world.animus_count(id),
+        warden: world.has_defeated_warden(id, beast.race),
         kills,
         steps: steps(beast),
         stars: beast.stars,

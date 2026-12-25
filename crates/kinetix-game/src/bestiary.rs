@@ -50,6 +50,8 @@ pub struct Tally {
     pub tracked: bool,
     /// Whether its soul was defeated in the soulpit.
     pub mastered: bool,
+    /// Whether it defeated an echo warden of the race.
+    pub warden: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

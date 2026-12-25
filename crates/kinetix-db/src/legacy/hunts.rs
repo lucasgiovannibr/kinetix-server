@@ -47,6 +47,31 @@ pub fn take_kills(character: &mut Character) {
     hunts.sort_unstable_by_key(|hunt| hunt.race);
 }
 
+/// Takes the races whose echo wardens were defeated out of the data of
+/// scripts.
+pub fn take_wardens(character: &mut Character) {
+    const WARDENS: &str = "echo-wardens-defeated";
+    let hunts = &mut character.progress.hunts;
+    character.data.retain(|(name, value)| {
+        let (WARDENS, Data::Map(races)) = (name.as_str(), value) else {
+            return true;
+        };
+        let defeated = races.iter().filter(|(_, it)| **it == Data::Flag(true));
+        for race in defeated.filter_map(|(race, _)| race.parse().ok()) {
+            match hunts.iter_mut().find(|hunt| hunt.race == race) {
+                Some(hunt) => hunt.warden = true,
+                None => hunts.push(StoredHunt {
+                    race,
+                    warden: true,
+                    ..StoredHunt::default()
+                }),
+            }
+        }
+        false
+    });
+    hunts.sort_unstable_by_key(|hunt| hunt.race);
+}
+
 pub async fn take_charms(
     character: &mut Character,
     old: &MySqlPool,

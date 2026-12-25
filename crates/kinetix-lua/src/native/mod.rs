@@ -7,6 +7,7 @@
 mod boards;
 mod combat;
 mod creatures;
+mod echoes;
 mod files;
 mod forge;
 mod growth;
@@ -114,6 +115,7 @@ pub fn table(lua: &Lua) -> mlua::Result<Table> {
     proficiency::add(&natives)?;
     boards::add(&natives)?;
     forge::add(&natives)?;
+    echoes::add(&natives)?;
     regions::add(&natives)?;
     items::add(&natives)?;
     places::add(&natives)?;

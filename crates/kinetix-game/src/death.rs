@@ -96,6 +96,7 @@ impl World {
             self.fallen.push(id);
         } else {
             self.tell_harvest(id);
+            self.leave_echo(id);
             self.remove_creature(id);
         }
     }
@@ -167,6 +168,8 @@ impl World {
             is_hazardous: self.is_hazardous(id),
         };
         let experience = kind.experience * self.forge_experience(id);
+        let experience = experience * self.echo_experience(id);
+        self.praise_for_warden(id, &kind);
         if let Some(worst) = worst {
             self.share_dust(id, worst);
         }
@@ -205,6 +208,8 @@ impl World {
             && !is_barren
             && let Some(container) = self.item_of(corpse).and_then(crate::Item::contents)
         {
+            // Before the rest, so that there is room for it.
+            self.fill_from_warden(id, container);
             let gut = worst.map_or(0, |worst| {
                 self.charms_between(worst, id).strength(crate::Charm::Gut)
             });

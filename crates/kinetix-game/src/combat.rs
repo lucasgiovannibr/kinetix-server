@@ -518,7 +518,9 @@ impl World {
         mut force: Force,
     ) {
         if let Some(by) = by.filter(|&by| by != target)
-            && (self.dodges(target) || self.dodges_by_hazard(target, by))
+            && (self.dodges(target)
+                || self.dodges_by_hazard(target, by)
+                || self.dodges_by_echo(target))
         {
             return;
         }

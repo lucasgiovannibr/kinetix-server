@@ -170,6 +170,9 @@ return function(folder)
 		["quests/soulpit/soulpit_fight.lua"] = true,
 		["quests/soulpit/soulpit_intensehex.lua"] = true,
 		["quests/soulpit/soulpit_opressor.lua"] = true,
+		-- In `echoes.lua`.
+		["globalevents/echo_raids.lua"] = true,
+		["talkactions/god/echo_raid.lua"] = true,
 		-- In `records.lua`.
 		["actions/other/outfit_memorial.lua"] = true,
 	}
@@ -204,6 +207,7 @@ return function(folder)
 	run_folder(pack .. "/npc")
 	parts.records.after_scripts()
 	parts.soulpit.after_scripts()
+	parts.echoes.after_scripts()
 	parts.follow_arrivals()
 	table.insert(kinetix.after_loading, parts.monsters.finish)
 	table.insert(kinetix.after_loading, parts.npcs.finish)

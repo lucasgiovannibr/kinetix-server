@@ -121,6 +121,7 @@ pub struct World {
     pub(crate) rests: crate::rest::Known,
     /// Monsters the forge made stronger.
     pub(crate) touched: crate::influence::Touched,
+    pub(crate) echoes: crate::echo::Echoes,
     /// Players to be sent away, and to be saved soon.
     pub(crate) leavers: Vec<CreatureId>,
     pub(crate) to_save: Vec<CreatureId>,
@@ -384,6 +385,7 @@ impl World {
         self.mind_mount(id);
         self.mind_talks(id);
         self.stir(id);
+        self.tread(id, to);
     }
 
     /// Tells something that only matters once however many times it happens.

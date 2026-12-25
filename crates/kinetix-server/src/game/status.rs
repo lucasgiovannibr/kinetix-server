@@ -5,11 +5,11 @@
 
 use kinetix_core::Element;
 use kinetix_game::{
-    Ailment, Creature, CreatureId, Dealt, Player, Skull, Tactics, TierPower, Virtue, World,
-    flat_bonus, level_progress,
+    Ailment, Creature, CreatureId, Dealt, EchoMark, Player, Skull, Tactics, TierPower, Virtue,
+    World, flat_bonus, level_progress,
 };
 use kinetix_protocol::{
-    self as protocol, BoostView, Counted, IconView, Monk, Skills, Stats, Writer,
+    self as protocol, BoostView, Counted, EchoView, IconView, Monk, Skills, Stats, Writer,
 };
 
 use super::session::Session;
@@ -275,6 +275,13 @@ pub fn icons_seen(world: &World, viewer: CreatureId, id: CreatureId) -> Vec<Icon
         count: icon.count,
     });
     icons.collect()
+}
+
+pub fn echo_seen(creature: &Creature) -> Option<EchoView> {
+    creature.echo_mark().map(|mark| match mark {
+        EchoMark::Warden => EchoView::Warden,
+        EchoMark::Empowered => EchoView::Empowered,
+    })
 }
 
 pub fn write_icons(session: &mut Session, world: &World, viewer: CreatureId, id: CreatureId) {

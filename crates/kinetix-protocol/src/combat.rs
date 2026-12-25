@@ -6,7 +6,7 @@
 use kinetix_core::{Outfit, Position};
 
 use crate::{
-    thing::{CreatureView, IconView, Knowledge},
+    thing::{CreatureView, EchoView, IconView, Knowledge},
     wire::Writer,
 };
 
@@ -55,6 +55,12 @@ pub fn companion(writer: &mut Writer, creature: u32, news: Companion) {
 pub fn creature_icons(writer: &mut Writer, creature: u32, icons: &[IconView]) {
     const ICONS: u8 = 0x0E;
     writer.u8(0x8B).u32(creature).u8(ICONS).icons(icons);
+}
+
+/// What an echo made of a monster, or nothing any more.
+pub fn creature_echo(writer: &mut Writer, creature: u32, echo: Option<EchoView>) {
+    const ECHO: u8 = 0x0F;
+    writer.u8(0x8B).u32(creature).u8(ECHO).echo(echo);
 }
 
 /// Describes a creature again, or one that is not on the screen.
@@ -207,6 +213,13 @@ mod tests {
             bytes(|w| creature_icons(w, 9, &[icon])),
             [0x8B, 9, 0, 0, 0, 14, 1, 5, 1, 44, 1, 0]
         );
+        let echo = |echo| bytes(|w| creature_echo(w, 9, echo));
+        assert_eq!(echo(Some(EchoView::Warden)), [0x8B, 9, 0, 0, 0, 15, 1, 0]);
+        assert_eq!(
+            echo(Some(EchoView::Empowered)),
+            [0x8B, 9, 0, 0, 0, 15, 1, 1]
+        );
+        assert_eq!(echo(None), [0x8B, 9, 0, 0, 0, 15, 0]);
         let item = Outfit {
             item: 3000,
             ..Outfit::default()

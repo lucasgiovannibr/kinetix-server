@@ -433,7 +433,9 @@ impl World {
         if !self.traits(position).has_ground() {
             return Err(Refusal::NotPossible);
         }
-        if kind.blocks && self.creatures_at(position).next().is_some() {
+        // ASSUMED(15.40): nothing covers an echo.
+        if self.has_echo(position) || (kind.blocks && self.creatures_at(position).next().is_some())
+        {
             return Err(Refusal::NoRoom);
         }
         let mut count = 0;

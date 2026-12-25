@@ -97,6 +97,12 @@ pub enum Trigger {
         parts: Hurt,
         mark: Mark,
     },
+    /// A player woke an echo, or helped to defeat a warden: its race and the
+    /// charm points given for the first one.
+    Echo {
+        id: CreatureId,
+        fallen: Option<(u16, u32)>,
+    },
     /// A creature got into a region, or out of it.
     Region {
         id: CreatureId,
@@ -438,6 +444,10 @@ impl World {
         let result = match order.on {
             UseOn::Itself { .. } if order.type_id == locker::STASH => self.open_stash(id, false),
             UseOn::Itself { .. } if order.type_id == locker::MARKET => self.enter_market(id),
+            UseOn::Itself { .. } if order.type_id == crate::echo::ECHO => match order.spot {
+                Spot::Tile(at) => self.use_echo(id, at),
+                _ => Err(Refusal::CannotUse),
+            },
             UseOn::Itself { .. } if self.types.paper(order.type_id).is_some() => {
                 self.read_item(id, order.spot, order.stack, order.type_id)
             }

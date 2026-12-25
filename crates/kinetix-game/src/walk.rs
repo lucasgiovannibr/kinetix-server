@@ -407,9 +407,15 @@ impl World {
         traits.has_ground() && !traits.blocks() && self.is_free(position)
     }
 
+    /// Whether someone could stay there, be the tile taken now or not.
+    pub(crate) fn is_stand(&self, position: Position) -> bool {
+        let traits = self.traits(position);
+        traits.has_ground() && !traits.blocks() && self.carried_to(position).is_none()
+    }
+
     /// Whether someone can be placed there and stay.
     pub(crate) fn is_resting_place(&self, position: Position) -> bool {
-        self.has_room(position) && self.carried_to(position).is_none()
+        self.is_free(position) && self.is_stand(position)
     }
 }
 

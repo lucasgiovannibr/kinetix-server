@@ -54,9 +54,9 @@ pub use chat::{
 };
 pub use client::{ClientMessage, Speech, Stowed};
 pub use combat::{
-    Companion, Counted, Monk, companion, counted, creature_again, creature_health, creature_icons,
-    creature_outfit, creature_shield, creature_skull, creature_speed, dead, group_waits, monk,
-    resting, spell_waits, target_lost, unjustified,
+    Companion, Counted, Monk, companion, counted, creature_again, creature_echo, creature_health,
+    creature_icons, creature_outfit, creature_shield, creature_skull, creature_speed, dead,
+    group_waits, monk, resting, spell_waits, target_lost, unjustified,
 };
 pub use dialog::{Dialog, DialogAnswer, dialog};
 pub use effects::{effect, missile, sound};
@@ -129,7 +129,9 @@ pub use server::{
 pub use team::{
     Goal, LeaderRequest, MemberRequest, TeamMemberView, TeamTerms, TeamView, own_team, teams,
 };
-pub use thing::{CreatureKind, CreatureView, IconView, ItemExtra, ItemView, Knowledge, PodiumView};
+pub use thing::{
+    CreatureKind, CreatureView, EchoView, IconView, ItemExtra, ItemView, Knowledge, PodiumView,
+};
 pub use trade::{
     Button, Offer, Resource, conversation, map_mark, resource, sellable, shop, shop_closed,
     trade_closed, trade_offer,

@@ -106,6 +106,8 @@ pub struct StoredHunt {
     pub tracked: bool,
     /// Its soul was defeated in the soulpit.
     pub mastered: bool,
+    /// Helped to defeat an echo warden of it.
+    pub warden: bool,
 }
 
 /// A monster hunted with a bonus.
@@ -333,7 +335,8 @@ impl Progress {
             }
         }
         self.hunts = sqlx::query_as(
-            "SELECT race, kills, tracked <> 0 AS tracked, mastered <> 0 AS mastered \
+            "SELECT race, kills, tracked <> 0 AS tracked, mastered <> 0 AS mastered, \
+             warden <> 0 AS warden \
              FROM character_hunts WHERE character_id = ? ORDER BY race",
         )
         .bind(id)
@@ -527,13 +530,14 @@ impl Progress {
         let hunts = hunts
             .map(|hunt| {
                 let (tracked, mastered) = (hunt.tracked.into(), hunt.mastered.into());
-                [hunt.race.into(), hunt.kills, tracked, mastered]
+                let warden = hunt.warden.into();
+                [hunt.race.into(), hunt.kills, tracked, mastered, warden]
             })
             .collect();
         write_changed(
             connection,
             "character_hunts",
-            ["race", "kills", "tracked", "mastered"],
+            ["race", "kills", "tracked", "mastered", "warden"],
             id,
             hunts,
         )

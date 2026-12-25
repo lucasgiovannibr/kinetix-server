@@ -6,7 +6,7 @@
 
 use kinetix_core::{Element, Resistances};
 
-use crate::{Creature, CreatureId, GameEvent, World};
+use crate::{Creature, CreatureId, GameEvent, World, echo::AURA_REFLECTION};
 
 /// Shown beside the name of a creature.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +38,9 @@ pub(crate) struct Quirks {
     pub spared: bool,
     /// One of the soulpit.
     pub soul: Option<crate::soul::Soul>,
+    /// What an echo made of it, and whether it came with one.
+    pub echo: Option<crate::EchoMark>,
+    pub in_echo_raid: bool,
     /// The lowest hazard it was fought at.
     pub faced: Option<u16>,
 }
@@ -95,7 +98,9 @@ impl Creature {
         let own = self.monster().map(|it| it.kind.reflects.get(element));
         let more = self.quirks.as_ref().map(|it| it.reflects.get(element));
         let all = i32::from(own.unwrap_or(0)) + i32::from(more.unwrap_or(0));
-        u32::try_from(all).unwrap_or(0)
+        let is_empowered = self.echo_mark() == Some(crate::EchoMark::Empowered);
+        let aura = if is_empowered { AURA_REFLECTION } else { 0 };
+        u32::try_from(all).unwrap_or(0) + aura
     }
 
     /// How far a monster stays from its target.

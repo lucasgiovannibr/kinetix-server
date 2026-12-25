@@ -55,6 +55,8 @@ pub struct Region {
     pub bars_servants: bool,
     /// Monsters do not get out.
     pub keeps_monsters: bool,
+    /// No echoes come there.
+    pub bars_echoes: bool,
     /// Its monsters are as dangerous as each player chooses.
     pub is_hazardous: bool,
 }

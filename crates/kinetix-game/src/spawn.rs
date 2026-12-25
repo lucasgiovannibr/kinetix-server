@@ -15,8 +15,8 @@ use crate::{
 /// A place where a monster is born.
 #[derive(Debug)]
 pub(crate) struct Cradle {
-    kind: Arc<MonsterKind>,
-    position: Position,
+    pub(crate) kind: Arc<MonsterKind>,
+    pub(crate) position: Position,
     seconds: u32,
     /// Whether it is somewhere monsters return twice as fast today.
     hastened: bool,
@@ -240,8 +240,8 @@ impl World {
 
     /// Makes a monster serve someone, or no one.
     pub fn set_master(&mut self, id: CreatureId, master: Option<CreatureId>) {
-        // No one tames what the soulpit called.
-        if self.is_soul(id) {
+        // No one tames what the soulpit called, nor a warden.
+        if self.is_soul(id) || self.is_warden(id) {
             return;
         }
         let master = master.map(|master| self.leader(master));

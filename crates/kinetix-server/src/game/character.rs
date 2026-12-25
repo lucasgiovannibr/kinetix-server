@@ -122,6 +122,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
                 kills: hunt.kills,
                 tracked: hunt.tracked,
                 mastered: hunt.mastered,
+                warden: hunt.warden,
             };
             (hunt.race, tally)
         })
@@ -277,6 +278,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
                     kills: tally.kills,
                     tracked: tally.tracked,
                     mastered: tally.mastered,
+                    warden: tally.warden,
                 })
                 .collect(),
             charms: (0..)

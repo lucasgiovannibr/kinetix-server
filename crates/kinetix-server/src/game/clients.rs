@@ -812,6 +812,12 @@ impl Sessions {
                     });
                 }
             }
+            GameEvent::EchoChanged { id } => {
+                self.tell_about(world, id, |writer, creature| {
+                    let echo = status::echo_seen(creature);
+                    protocol::creature_echo(writer, creature.number(), echo);
+                });
+            }
             GameEvent::MarksChanged { id } => {
                 self.tell_self(world, id, view::write_marks);
             }

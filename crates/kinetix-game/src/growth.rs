@@ -341,6 +341,7 @@ impl World {
     /// Hundredths of its damage a creature deals.
     pub(crate) fn strength_dealt(&self, id: CreatureId) -> u32 {
         let own = self.enraged(id, self.forge_attack(id), true);
+        let own = own * self.echo_attack(id) / 100;
         self.strengths(id).fold(own, |percent, strength| {
             percent * u32::from(strength.dealt_percent) / 100
         })

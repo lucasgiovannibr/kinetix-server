@@ -94,14 +94,15 @@ pub struct RaceView {
     pub occurrence: u8,
     /// What animus mastery adds to its experience, in thousandths.
     pub mastery: u16,
+    /// Whether its echo warden was defeated.
+    pub warden: bool,
 }
 
 /// The last number is how many masteries the player has.
 pub fn bestiary_races(writer: &mut Writer, class: &str, races: &[RaceView], masteries: u16) {
     writer.u8(0xD6).text(class);
     list(writer, races, word, |writer, view| {
-        // Whether its echo warden was defeated.
-        writer.u16(view.race).bool(false).u8(view.stage);
+        writer.u16(view.race).bool(view.warden).u8(view.stage);
         if view.stage != 0 {
             writer.u8(view.stars).u8(view.occurrence);
         }
@@ -129,6 +130,8 @@ pub struct BeastView {
     pub mastery: u16,
     /// Of all races.
     pub masteries: u16,
+    /// Whether its echo warden was defeated.
+    pub warden: bool,
     pub kills: u32,
     pub steps: [u16; 3],
     pub stars: u8,
@@ -158,7 +161,7 @@ pub fn bestiary_page(writer: &mut Writer, view: &BeastView) {
     for step in view.steps {
         writer.u16(step);
     }
-    writer.bool(false);
+    writer.bool(view.warden);
     if view.stage == 0 {
         return;
     }
@@ -291,6 +294,7 @@ mod tests {
             stars: 2,
             occurrence: 3,
             mastery: 21,
+            warden: true,
         };
         let unknown = RaceView {
             race: 22,
@@ -298,7 +302,7 @@ mod tests {
         };
         let races = bytes(|w| bestiary_races(w, "", &[known, unknown], 10));
         let expected = [
-            0xD6, 0, 0, 2, 0, 21, 0, 0, 1, 2, 3, 21, 0, 22, 0, 0, 0, 0, 0, 10, 0,
+            0xD6, 0, 0, 2, 0, 21, 0, 1, 1, 2, 3, 21, 0, 22, 0, 0, 0, 0, 0, 10, 0,
         ];
         assert_eq!(races, expected);
         let one = CharmView {

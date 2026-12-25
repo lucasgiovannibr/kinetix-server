@@ -29,6 +29,12 @@ pub(crate) enum Due {
     Market,
     /// Time to see whether monsters touched by the forge are missing.
     Influence,
+    /// Time to see where echoes are missing.
+    Echoes,
+    /// The monsters of an echo have been there for long enough.
+    EchoRaid,
+    /// What wardens do to who is near them.
+    EchoAura,
     /// Time to see whether a raid comes.
     Raid,
     /// The next thing that happens in the raid of now.
@@ -95,6 +101,9 @@ impl World {
             Due::Daylight => self.days_pass(),
             Due::Market => self.market_clock(),
             Due::Influence => self.renew_influence(),
+            Due::Echoes => self.renew_echoes(),
+            Due::EchoRaid => self.end_echo_raids(),
+            Due::EchoAura => self.glow(),
             Due::Raid => self.raid_clock(),
             Due::RaidStep => self.raid_step(),
             Due::Fade { item, x, y, z } => self.fade(item, kinetix_core::Position::new(x, y, z)),

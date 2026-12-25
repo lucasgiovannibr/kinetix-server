@@ -23,6 +23,7 @@ mod death;
 mod decay;
 mod depot;
 mod describe;
+mod echo;
 mod event;
 mod exiva;
 mod forge;
@@ -106,6 +107,7 @@ pub use creature::{Creature, CreatureId, CreatureKind};
 pub use daylight::Period;
 pub use depot::locker;
 pub use describe::{RuneNeeds, Sheet};
+pub use echo::{EchoMark, Formation};
 pub use event::{Change, Dealt, GameEvent, Mark, MessageKind, Named};
 pub use exiva::{ExivaRules, MOST_NAMED};
 pub use forge::{
