@@ -902,6 +902,19 @@ for name, role in pairs({ isDoor = "door", isCorpse = "corpse", isKey = "key", i
 	end
 end
 
+local apart = {
+	depot = ITEM_TYPE_DEPOT, mailbox = ITEM_TYPE_MAILBOX, trash = ITEM_TYPE_TRASHHOLDER, door = ITEM_TYPE_DOOR,
+	field = ITEM_TYPE_MAGICFIELD, teleport = ITEM_TYPE_TELEPORT, bed = ITEM_TYPE_BED, key = ITEM_TYPE_KEY,
+	reward_chest = ITEM_TYPE_REWARDCHEST, rune = ITEM_TYPE_RUNE,
+}
+
+-- What it is for, or else the category of the market it is in.
+function ItemType:getType()
+	local category = native.type(self.id, "category") or 0
+	local plain = category == 0 and self:isContainer() and ITEM_TYPE_CONTAINER or category
+	return apart[native.type(self.id, "role")] or plain
+end
+
 for name, fact in pairs({
 	getAttack = "attack", getDefense = "defense", getExtraDefense = "extra_defense", getArmor = "armor",
 	getWeaponType = "arm", getAmmoType = "ammunition", getHitChance = "hit_chance", getShootRange = "range",

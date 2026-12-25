@@ -95,7 +95,15 @@ fn types() -> ItemTypes {
             },
         ),
         (BACKPACK, holder),
-        (REWARDS, holder),
+        (
+            REWARDS,
+            // As in the files: nobody can carry it.
+            ItemType {
+                takeable: false,
+                fixed: true,
+                ..holder
+            },
+        ),
         (COIN, pile),
         (
             FIRE,
@@ -1059,6 +1067,40 @@ fn bosses_give_points_and_take_places() {
     world.place_boss(hero, 0, 501).unwrap();
     assert_eq!(world.boss_removal_price(hero), 100_000);
     assert!(world.place_boss(hero, 0, 0).is_err(), "no gold");
+}
+
+#[test]
+fn scripts_decide_what_a_boss_leaves() {
+    let mut world = world(&[]);
+    let mut boss = rat();
+    boss.reward_boss = true;
+    boss.loot[0].chance = Drop::ALWAYS;
+    world.define_monster(boss);
+    let one = world.add_creature(knight("One", 1, 100, at(5, 5)));
+    world.equip(one, Vec::new());
+    let fallen = |world: &mut World, barren| {
+        let boss = world.create_monster("rat", at(6, 5), None, true).unwrap();
+        world.set_barren(boss, barren);
+        assert!(world.share_spoils(boss, 1.0, &[]).is_empty(), "it lives");
+        world.strike(Some(one), Aim::Creature(boss), &hurt(500));
+        assert_eq!(world.fighters(boss), [one]);
+        boss
+    };
+    // What has no chance for a player never comes, and it is shared once.
+    let boss = fallen(&mut world, false);
+    let none = vec![(one, vec![(COIN, 0.0)])];
+    assert_eq!(world.share_spoils(boss, 1.0, &none), [(one, Vec::new())]);
+    assert!(world.share_spoils(boss, 1.0, &[]).is_empty());
+    live(&mut world, 1);
+    assert_eq!(world.rewards(one), 0);
+    let boss = fallen(&mut world, false);
+    assert_eq!(world.share_spoils(boss, 1.0, &[]), [(one, vec![COIN])]);
+    live(&mut world, 1);
+    assert_eq!(world.rewards(one), 1);
+    // One that leaves nothing gives nothing either.
+    fallen(&mut world, true);
+    live(&mut world, 1);
+    assert_eq!(world.rewards(one), 1);
 }
 
 #[test]

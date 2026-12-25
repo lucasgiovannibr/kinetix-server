@@ -244,6 +244,12 @@ pub struct Monster {
     pub(crate) spawn: Option<u32>,
     /// How many times the forge made it stronger.
     pub(crate) stacks: u8,
+    /// Leaves nothing behind.
+    pub(crate) is_barren: bool,
+    /// Does not count as a boss defeated.
+    pub(crate) is_uncounted: bool,
+    /// Those who fought it have what it left.
+    pub(crate) is_shared: bool,
     /// Only while someone is around.
     pub(crate) mind: Option<Box<Mind>>,
 }
@@ -277,6 +283,9 @@ impl Monster {
             home,
             spawn: None,
             stacks: 0,
+            is_barren: false,
+            is_uncounted: false,
+            is_shared: false,
             mind: None,
         }
     }

@@ -149,6 +149,7 @@ pub use quirk::Icon;
 pub use raid::{RaidNews, RaidRefusal};
 pub use refusal::Refusal;
 pub use region::Region;
+pub use reward::Odds;
 pub use search::Findings;
 pub use shop::{Bought, Deal, Shop};
 pub use spell::SpellRules;

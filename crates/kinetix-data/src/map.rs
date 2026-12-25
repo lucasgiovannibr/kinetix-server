@@ -165,11 +165,9 @@ impl BaseMap {
     /// # Errors
     /// See [`otbm::read`].
     pub fn load<R: Read>(source: R, types: &ItemTypes) -> Result<Self, OtbmError> {
-        let mut builder = Builder::new(types);
-        let header = otbm::read(source, &mut builder)?;
-        let mut map = builder.finish();
-        map.header = header;
-        Ok(map)
+        let mut builder = MapBuilder::new(types);
+        builder.read(source)?;
+        Ok(builder.finish())
     }
 
     /// Builds a map from loose tiles, for tests and generated areas.
@@ -180,7 +178,7 @@ impl BaseMap {
         tiles: impl IntoIterator<Item = &'a RawTile>,
         types: &ItemTypes,
     ) -> Result<Self, OtbmError> {
-        let mut builder = Builder::new(types);
+        let mut builder = MapBuilder::new(types);
         for tile in tiles {
             builder.tile(tile)?;
         }
@@ -360,10 +358,13 @@ impl<'a> Item<'a> {
     }
 }
 
-/// Lookup tables that exist only while loading.
-struct Builder<'a> {
+/// Puts a map together from one file or several, with lookup tables that exist
+/// only while loading.
+pub struct MapBuilder<'a> {
     types: &'a ItemTypes,
     map: BaseMap,
+    /// How many files were read.
+    files: usize,
     known_contents: HashTable<u32>,
     known_details: HashTable<u32>,
     scratch: Vec<PackedItem>,
@@ -392,13 +393,14 @@ fn arrange<'a>(items: &'a [RawItem], types: &'a ItemTypes) -> Vec<(&'a RawItem, 
     arranged
 }
 
-impl MapVisitor for Builder<'_> {
+impl MapVisitor for MapBuilder<'_> {
     fn tile(&mut self, tile: &RawTile) -> Result<(), OtbmError> {
         let zones = tile.zones.iter().map(|&zone| (tile.position, zone));
         self.map.zones.extend(zones);
         if tile.items.is_empty() {
             return Ok(());
         }
+        self.clear(tile.position);
 
         let plain = match tile.items.as_slice() {
             [only] if only.details.is_none() && tile.house_id == 0 && tile.flags == 0 => {
@@ -441,7 +443,10 @@ impl MapVisitor for Builder<'_> {
     }
 
     fn town(&mut self, town: Town) {
-        self.map.towns.push(town);
+        // Those of the first file count.
+        if self.map.towns.iter().all(|known| known.id != town.id) {
+            self.map.towns.push(town);
+        }
     }
 
     fn waypoint(&mut self, waypoint: Waypoint) {
@@ -449,8 +454,9 @@ impl MapVisitor for Builder<'_> {
     }
 }
 
-impl<'t> Builder<'t> {
-    fn new(types: &'t ItemTypes) -> Self {
+impl<'t> MapBuilder<'t> {
+    #[must_use]
+    pub fn new(types: &'t ItemTypes) -> Self {
         let mut map = BaseMap::default();
         // Reference 0 means "no tile", so the first slot is never used.
         map.contents.push(TileContent {
@@ -463,6 +469,7 @@ impl<'t> Builder<'t> {
         Self {
             types,
             map,
+            files: 0,
             known_contents: HashTable::new(),
             known_details: HashTable::new(),
             scratch: Vec::new(),
@@ -470,7 +477,31 @@ impl<'t> Builder<'t> {
         }
     }
 
-    fn finish(self) -> BaseMap {
+    /// Adds a map file. Its tiles take the place of those already there, and
+    /// the first one is what the whole map is known by.
+    ///
+    /// # Errors
+    /// See [`otbm::read`].
+    pub fn read<R: Read>(&mut self, source: R) -> Result<(), OtbmError> {
+        let header = otbm::read(source, self)?;
+        if self.files == 0 {
+            self.map.header = header;
+        }
+        self.files += 1;
+        Ok(())
+    }
+
+    /// Forgets that a tile about to be replaced belonged to a house.
+    fn clear(&mut self, position: Position) {
+        let house = self.map.tile(position).and_then(|tile| tile.house_id());
+        if let Some(house) = house.and_then(|id| self.map.houses.get_mut(&id)) {
+            house.tiles.retain(|&tile| tile != position);
+            house.doors.retain(|&(_, door)| door != position);
+        }
+    }
+
+    #[must_use]
+    pub fn finish(self) -> BaseMap {
         let mut map = self.map;
         map.zones.shrink_to_fit();
         map.chunk_index.shrink_to_fit();

@@ -8,7 +8,7 @@ use std::fs::File;
 
 use kinetix_core::Position;
 use kinetix_data::items::{FloorChange, ItemType, ItemTypes, Layer};
-use kinetix_data::map::{BaseMap, Item};
+use kinetix_data::map::{BaseMap, Item, MapBuilder};
 use kinetix_data::otbm::{self, MapVisitor, OtbmError, RawItem, RawTile};
 use proptest::prelude::*;
 
@@ -93,6 +93,30 @@ fn reads_plain_tiles_and_shares_equal_contents() {
     assert_eq!(types, [10_000]);
     assert!(map.tile(at(2, 0)).is_none());
     assert!(map.tile(Position::new(0, 0, 0)).is_none());
+}
+
+#[test]
+fn a_second_file_lies_over_the_first() {
+    let plain = |x, ground: u16| {
+        let [low, high] = ground.to_le_bytes();
+        node(5, &[x, 0, 9, low, high], &[])
+    };
+    // Two tiles of house 7, of which only the first one is replaced.
+    let home = |x| node(14, &[x, 0, 7, 0, 0, 0, 9, 0x10, 0x27], &[]);
+    let types = types();
+    let mut builder = MapBuilder::new(&types);
+    let first = map_file(&[area(&[plain(0, 10_000), home(1), home(2)])]);
+    let second = map_file(&[area(&[plain(1, 10_001), plain(9, 10_001)])]);
+    builder.read(&*first).unwrap();
+    builder.read(&*second).unwrap();
+    let map = builder.finish();
+    let ground = |x| {
+        let mut items = map.tile(at(x, 0)).unwrap().items();
+        items.next().unwrap().type_id
+    };
+    assert_eq!([0, 1, 2, 9].map(ground), [10_000, 10_001, 10_000, 10_001]);
+    assert_eq!(map.tile_count(), 4);
+    assert_eq!(map.house(7).unwrap().tiles, [at(2, 0)]);
 }
 
 #[test]

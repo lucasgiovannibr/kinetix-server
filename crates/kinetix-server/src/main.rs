@@ -14,7 +14,7 @@ use anyhow::{Context, Result};
 use kinetix_data::{
     houses, imbuements,
     items::ItemTypes,
-    map::BaseMap,
+    map::MapBuilder,
     proficiency::Proficiencies,
     raids::{self, Raid},
     spawns::{self, Spawn},
@@ -77,8 +77,8 @@ async fn main() -> Result<()> {
     world.rates = config.rates.check()?;
     world.name = name;
     world.is_peaceful = config.world.pvp == Pvp::Optional;
-    let monsters = read_spawns(config.data.monsters.as_deref())?;
-    let npcs = read_spawns(config.data.npcs.as_deref())?;
+    let monsters = read_spawns(&config.data.monsters)?;
+    let npcs = read_spawns(&config.data.npcs)?;
     let listener = TcpListener::bind(config.network.listen)
         .await
         .with_context(|| format!("could not listen on {}", config.network.listen))?;
@@ -162,9 +162,14 @@ fn load_world(files: &config::Data) -> Result<World> {
     types
         .apply_xml(&read(&files.items)?)
         .with_context(|| invalid(&files.items))?;
-    let file = File::open(&files.map)
-        .with_context(|| format!("could not open {}", files.map.display()))?;
-    let map = BaseMap::load(file, &types).with_context(|| invalid(&files.map))?;
+    anyhow::ensure!(!files.map.is_empty(), "the configuration names no map");
+    let mut map = MapBuilder::new(&types);
+    for path in &files.map {
+        let file =
+            File::open(path).with_context(|| format!("could not open {}", path.display()))?;
+        map.read(file).with_context(|| invalid(path))?;
+    }
+    let map = map.finish();
     info!(
         "world loaded in {:.2?}: {} item types, {} tiles, {} MB",
         start.elapsed(),
@@ -179,7 +184,7 @@ fn load_world(files: &config::Data) -> Result<World> {
         );
     }
     let mut world = World::new(map, types);
-    if let Some(path) = &files.houses {
+    for path in &files.houses {
         let text = fs::read_to_string(path)
             .with_context(|| format!("could not read {}", path.display()))?;
         world.load_houses(houses::read(&text).with_context(|| invalid(path))?);
@@ -251,13 +256,15 @@ fn read_raids(path: &Path) -> Result<Vec<Raid>> {
     Ok(all)
 }
 
-fn read_spawns(path: Option<&Path>) -> Result<Vec<Spawn>> {
-    let Some(path) = path else {
-        return Ok(Vec::new());
-    };
-    let text =
-        fs::read_to_string(path).with_context(|| format!("could not read {}", path.display()))?;
-    spawns::read(&text).with_context(|| format!("invalid file {}", path.display()))
+fn read_spawns(paths: &[PathBuf]) -> Result<Vec<Spawn>> {
+    let mut all = Vec::new();
+    for path in paths {
+        let text = fs::read_to_string(path)
+            .with_context(|| format!("could not read {}", path.display()))?;
+        let more = spawns::read(&text);
+        all.append(&mut more.with_context(|| format!("invalid file {}", path.display()))?);
+    }
+    Ok(all)
 }
 
 async fn serve(

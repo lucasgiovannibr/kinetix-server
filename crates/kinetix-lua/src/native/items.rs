@@ -237,6 +237,7 @@ fn add_types(natives: &Natives<'_>) -> mlua::Result<()> {
             "container" => kind.is_container().into_lua(lua),
             "fluid" => (kind.extra == Extra::Fluid).into_lua(lua),
             "charged" => (kind.extra == Extra::Charges).into_lua(lua),
+            "category" => kind.category.into_lua(lua),
             "classification" => kind.classification.into_lua(lua),
             "imbuements" => types
                 .notes(type_id)

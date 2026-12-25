@@ -4,7 +4,7 @@
 use std::{fmt, fs, net::SocketAddr, path::Path, path::PathBuf};
 
 use anyhow::{Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -78,17 +78,22 @@ impl fmt::Debug for Database {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Data {
-    pub map: PathBuf,
+    /// The map. With several files, the later ones lie over the earlier.
+    #[serde(deserialize_with = "one_or_more")]
+    pub map: Vec<PathBuf>,
     /// Item types, from the client files.
     pub appearances: PathBuf,
     /// Item rules the client files do not have.
     pub items: PathBuf,
     /// Where monsters live. Without it, only scripts bring them.
-    pub monsters: Option<PathBuf>,
+    #[serde(default, deserialize_with = "one_or_more")]
+    pub monsters: Vec<PathBuf>,
     /// Where NPCs stay.
-    pub npcs: Option<PathBuf>,
+    #[serde(default, deserialize_with = "one_or_more")]
+    pub npcs: Vec<PathBuf>,
     /// Which houses there are. Without it, nobody owns any.
-    pub houses: Option<PathBuf>,
+    #[serde(default, deserialize_with = "one_or_more")]
+    pub houses: Vec<PathBuf>,
     /// The list of raids. Without it, only scripts bring them.
     pub raids: Option<PathBuf>,
     /// The list of imbuements. Without it there are none.
@@ -99,6 +104,20 @@ pub struct Data {
     /// Lists of outfits, mounts and familiars.
     #[serde(default)]
     pub looks: Vec<PathBuf>,
+}
+
+/// Reads a path or a list of paths.
+fn one_or_more<'de, D: Deserializer<'de>>(source: D) -> Result<Vec<PathBuf>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Paths {
+        One(PathBuf),
+        More(Vec<PathBuf>),
+    }
+    Ok(match Paths::deserialize(source)? {
+        Paths::One(path) => vec![path],
+        Paths::More(paths) => paths,
+    })
 }
 
 /// How much faster than usual players grow here.
@@ -184,16 +203,12 @@ impl Config {
     fn start_paths_at(&mut self, folder: &Path) {
         let paths = [
             &mut self.network.rsa_key,
-            &mut self.data.map,
             &mut self.data.appearances,
             &mut self.data.items,
             &mut self.scripts.folder,
         ];
         let optional = [
             &mut self.scripts.canary,
-            &mut self.data.monsters,
-            &mut self.data.npcs,
-            &mut self.data.houses,
             &mut self.data.raids,
             &mut self.data.imbuements,
             &mut self.data.proficiencies,
@@ -202,6 +217,10 @@ impl Config {
             .into_iter()
             .chain(optional.into_iter().flatten())
             .chain(&mut self.data.looks)
+            .chain(&mut self.data.map)
+            .chain(&mut self.data.monsters)
+            .chain(&mut self.data.npcs)
+            .chain(&mut self.data.houses)
         {
             *path = folder.join(&*path);
         }
@@ -223,9 +242,30 @@ mod tests {
         config.rates.loot = f64::NAN;
         assert!(config.rates.check().is_err());
         assert!(!format!("{config:?}").contains(&config.database.password));
+        assert_eq!(config.data.map.len(), 1);
+        assert!(config.data.npcs.is_empty());
+        config.data.npcs = vec!["one.xml".into(), "/other.xml".into()];
         config.scripts.canary = Some("/elsewhere".into());
         config.start_paths_at(Path::new("/server"));
         assert_eq!(config.scripts.folder, Path::new("/server/data"));
         assert_eq!(config.scripts.canary, Some("/elsewhere".into()));
+        assert_eq!(
+            config.data.npcs,
+            [Path::new("/server/one.xml"), Path::new("/other.xml")]
+        );
+    }
+
+    #[test]
+    fn a_map_may_have_several_files() {
+        let text = include_str!("../../../config.example.toml");
+        let several = text.replace(
+            "map = \"data/world/world.otbm\"",
+            "map = [\"one.otbm\", \"two.otbm\"]",
+        );
+        let config: Config = toml::from_str(&several).unwrap();
+        assert_eq!(
+            config.data.map,
+            [Path::new("one.otbm"), Path::new("two.otbm")]
+        );
     }
 }

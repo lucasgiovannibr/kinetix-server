@@ -29,13 +29,14 @@ name = "kinetix"
 website = "website"
 
 [data]
+# One file or a list of them; the later ones lie over the earlier.
 map = "data/world/world.otbm"
 # Item types: the appearances file of the 15.40 client.
 appearances = "data/items/appearances.dat"
 # Item rules the client file does not have, such as stairs.
 items = "data/items/items.xml"
 # Where monsters live, in the format of the map editors. Their kinds come from
-# the scripts.
+# the scripts. This, the NPCs and the houses may also be lists.
 # monsters = "data/world/monsters.xml"
 # The same for NPCs.
 # npcs = "data/world/npcs.xml"

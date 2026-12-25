@@ -29,14 +29,18 @@ function type_meta.__eq(one, other)
 	return rawequal(one, other)
 end
 
-function Game.createMonsterType(name)
-	return setmetatable({ key = name }, type_meta)
+-- Two kinds may have the same name: the other one is a variant, known by both,
+-- as in "Final|Mimar Haffar".
+function Game.createMonsterType(name, variant)
+	return setmetatable({ key = variant and variant ~= "" and variant .. "|" .. name or name }, type_meta)
 end
 
 function Game.getMonsterTypes()
 	local list = {}
 	for _, kind in pairs(kinds) do
-		list[kind:getName()] = kind
+		if not kind.key:find("|", 1, true) then
+			list[kind:getName()] = kind
+		end
 	end
 	return list
 end

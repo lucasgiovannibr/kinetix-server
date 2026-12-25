@@ -43,6 +43,11 @@ end
 Zone.getByPosition = at
 Position.getZones = at
 
+function Creature:getZones()
+	local position = self:getPosition()
+	return position and at(position) or {}
+end
+
 function Zone.getAll()
 	local all = {}
 	for _, zone in pairs(by_name) do

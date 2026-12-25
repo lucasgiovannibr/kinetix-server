@@ -282,6 +282,7 @@ impl World {
 
     pub fn remove_creature(&mut self, id: CreatureId) -> Option<Creature> {
         let index = self.stack_index(id)?;
+        self.share_spoils(id, 1.0, &[]);
         self.close_all(id);
         self.cancel_trade(id);
         self.part_from_party(id);

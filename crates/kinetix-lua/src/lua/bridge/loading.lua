@@ -51,6 +51,7 @@ local function replace()
 	end
 	classes.own(Player.feed)
 	parts.boards.after_library()
+	parts.bosses.after_library()
 end
 
 return function(folder)

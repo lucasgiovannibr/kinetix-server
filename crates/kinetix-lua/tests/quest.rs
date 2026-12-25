@@ -255,7 +255,8 @@ fn seal_of_demonrage(game: &mut Game) {
     // Both came. Fighting them is for other tests.
     let clear = "local came = 0
         for _, it in ipairs(Game.getSpectators(Position(32215, 31838, 15), false, false, 9, 9, 9, 9)) do
-            if it:isMonster() then came = came + 1 it:remove() end
+            -- One may have called a golem, which leaves with it.
+            if it:isMonster() and not it:getMaster() then came = came + 1 it:remove() end
         end
         assert(came == 2, came)";
     game.engine.run_old("clear", clear).unwrap();

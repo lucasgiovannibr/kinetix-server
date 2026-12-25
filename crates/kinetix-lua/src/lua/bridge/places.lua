@@ -223,13 +223,14 @@ end
 Tile.getTopVisibleCreature = Tile.getTopCreature
 Tile.getBottomVisibleCreature = Tile.getBottomCreature
 
--- Without the ground, as Canary counts them.
+-- Without the ground, as Canary counts them. Always a list: most scripts count
+-- it without asking whether there is one.
 function Tile:getItems()
 	local items = native.tile_items(self.x, self.y, self.z)
 	if has_ground(kinds(self)) then
 		table.remove(items, 1)
 	end
-	return #items > 0 and all(items) or nil
+	return all(items)
 end
 
 function Tile:getItemCount()

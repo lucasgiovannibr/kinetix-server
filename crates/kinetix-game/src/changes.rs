@@ -244,7 +244,7 @@ impl World {
 
     /// What a player has is another: tell the weight and save it along with
     /// whoever else took part.
-    fn note_change(&mut self, owner: Option<CreatureId>) {
+    pub(crate) fn note_change(&mut self, owner: Option<CreatureId>) {
         if let Some(owner) = owner {
             self.traders.insert(owner);
             self.tell_load_changed(owner);

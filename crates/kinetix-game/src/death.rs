@@ -115,7 +115,9 @@ impl World {
     fn reward(&mut self, id: CreatureId, worst: Option<CreatureId>) -> Option<ItemHandle> {
         let creature = self.creature(id)?;
         let position = creature.position;
-        let kind = Arc::clone(&creature.monster()?.kind);
+        let monster = creature.monster()?;
+        let kind = Arc::clone(&monster.kind);
+        let (is_barren, is_uncounted) = (monster.is_barren, monster.is_uncounted);
         let summoned = creature.master.is_some();
         let wounds = creature.wounds.clone();
         if summoned {
@@ -146,7 +148,9 @@ impl World {
         for &hunter in &hunters {
             let twice = kind.boss.is_none() && self.learns_twice(hunter);
             let times = self.rates.bestiary * if twice { 2 } else { 1 };
-            self.count_kills(hunter, &kind, times);
+            if !is_uncounted {
+                self.count_kills(hunter, &kind, times);
+            }
             self.study_kill(hunter, id, &kind);
         }
         let race = kind.beast.as_deref().map_or(0, |beast| beast.race);
@@ -179,17 +183,28 @@ impl World {
             Some((worst, player.character, player.stamina_minutes))
         });
         let earned = owner.is_none_or(|(_, _, stamina)| stamina > TIRED);
+        // Those who fought it get their share once scripts had their say.
         if kind.reward_boss {
-            self.give_rewards(id, &kind);
             hunters.retain(|&it| self.creature(it).is_some_and(|it| it.player().is_some()));
             self.emit_slain(id, hunters, Vec::new());
             return self.lay_body(position, corpse);
         }
-        if earned && let Some(container) = self.item_of(corpse).and_then(crate::Item::contents) {
+        if earned
+            && !is_barren
+            && let Some(container) = self.item_of(corpse).and_then(crate::Item::contents)
+        {
             let gut = worst.map_or(0, |worst| {
                 self.charms_between(worst, id).strength(crate::Charm::Gut)
             });
-            self.fill(container, &kind.loot, 0, Draw { gut, ..Draw::USUAL });
+            self.fill(
+                container,
+                &kind.loot,
+                0,
+                Draw {
+                    gut,
+                    ..Draw::usual()
+                },
+            );
             if let Some((type_id, count)) = self.slivers_of(id)
                 && let Some(slivers) = self.create_item(type_id, count)
             {
@@ -269,7 +284,7 @@ impl World {
         }
     }
 
-    fn units_inside(&self, container: crate::ContainerId) -> Vec<(u16, u16)> {
+    pub(crate) fn units_inside(&self, container: crate::ContainerId) -> Vec<(u16, u16)> {
         let inside = self.items.tree(container).into_iter();
         let inside = inside.filter_map(|id| self.container(id));
         let inside = inside.flat_map(|it| &it.items);
@@ -313,7 +328,7 @@ impl World {
         container: crate::ContainerId,
         loot: &[Drop],
         depth: u8,
-        draw: Draw,
+        draw: Draw<'_>,
     ) {
         const DEEPEST: u8 = 4;
         for drop in loot {
@@ -325,7 +340,7 @@ impl World {
             }
             let is_product = self.types.notes(drop.type_id).is_some_and(|it| it.product);
             let gut = if is_product { draw.gut } else { 0 };
-            let more = draw.factor * f64::from(10_000 + gut) / 10_000.0;
+            let more = draw.odds_of(drop.type_id) * f64::from(10_000 + gut) / 10_000.0;
             let chance = f64::from(drop.chance) * self.rates.loot * more;
             // Never negative, and the conversion stops at the limits.
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

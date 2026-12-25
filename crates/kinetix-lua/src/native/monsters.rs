@@ -9,8 +9,8 @@ use kinetix_core::{Element, Resistances};
 use kinetix_data::{items::ItemTypes, raids::Happening};
 use kinetix_game::{
     Act, Affliction, Ailment, Area, Attack, Beast, Blow, Boss, BossRank, Calling, Creature,
-    CreatureId, Dose, Drop, Heeds, MonsterKind, Preference, PreyBonus, Race, RaidRefusal, Strike,
-    Voices, Work, most_melee_damage,
+    CreatureId, Dose, Drop, Heeds, MonsterKind, Odds, Preference, PreyBonus, Race, RaidRefusal,
+    Strike, Voices, Work, most_melee_damage,
 };
 use mlua::{Table, Value};
 
@@ -27,6 +27,10 @@ const EVERY_MS: u32 = 2000;
 /// How long what is not told lasts.
 const LASTS_MS: u32 = 10_000;
 const FEAR_MS: u32 = 6000;
+
+/// A boss, how much more likely everything is, who fought it and, for each of
+/// them, the items with odds of their own and those odds.
+type Shares = (Who, f64, Vec<Who>, Vec<Vec<u16>>, Vec<Vec<f64>>);
 
 pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     // What is wrong with it is returned, one line each; it is kept anyway.
@@ -103,6 +107,34 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             .is_none_or(|creature| creature.player().is_some());
         !is_player && world.remove_creature(who.0).is_some()
     })?;
+    natives.change("set_barren", |world, (who, barren): (Who, bool)| {
+        world.set_barren(who.0, barren);
+    })?;
+    natives.change("set_counted", |world, (who, counted): (Who, bool)| {
+        world.set_counted(who.0, counted);
+    })?;
+    natives.ask("fighters", |world, who: Who| {
+        let fighters = world.fighters(who.0).into_iter();
+        fighters.map(Who).collect::<Vec<_>>()
+    })?;
+    // Some items may be more likely for some of the fighters: for each one, a
+    // list of types and another of how much. Gives the types each one got.
+    natives.change(
+        "share_spoils",
+        |world, (boss, times, fighters, items, odds): Shares| {
+            let own = items.into_iter().zip(odds).map(|(items, odds)| {
+                let odds = odds.into_iter().map(|times| times.max(0.0));
+                items.into_iter().zip(odds).collect::<Odds>()
+            });
+            let own: Vec<_> = fighters.iter().map(|who| who.0).zip(own).collect();
+            let given = world.share_spoils(boss.0, times.max(0.0), &own);
+            let given = fighters.iter().map(|who| {
+                let own = given.iter().find(|(it, _)| *it == who.0);
+                own.map_or_else(Vec::new, |(_, types)| types.clone())
+            });
+            given.collect::<Vec<_>>()
+        },
+    )?;
     natives.ask("monster_count", |world, ()| world.monster_count())?;
     natives.ask("monster_key", |world, who: Who| {
         let monster = world.creature(who.0)?.monster()?;
@@ -344,6 +376,8 @@ fn read(
     notes: &mut Vec<String>,
 ) -> mlua::Result<MonsterKind> {
     let usual = MonsterKind::default();
+    // A variant has the same name as the kind it comes from.
+    let usual_name = name.split_once('|').map_or(name, |(_, name)| name);
     let part = |name: &str| mask.get::<Option<Table>>(name);
     let race: Option<String> = mask.get("race")?;
     let race = race.map_or(Some(usual.race), |race| Race::named(&race));
@@ -351,7 +385,7 @@ fn read(
         key: name.into(),
         name: mask
             .get::<Option<String>>("name")?
-            .map_or_else(|| name.into(), Into::into),
+            .map_or_else(|| usual_name.into(), Into::into),
         description: mask
             .get::<Option<String>>("description")?
             .unwrap_or_default()

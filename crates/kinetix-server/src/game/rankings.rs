@@ -46,7 +46,7 @@ fn measure(ranking: Ranking) -> Measure {
     match ranking {
         Ranking::Experience => Measure::Experience,
         Ranking::Magic => Measure::Skill(0),
-        Ranking::BossPoints => Measure::Score(ranking as u8),
+        Ranking::BossPoints | Ranking::PhosphorusRecord => Measure::Score(ranking as u8),
         // From fist, 1, to fishing, 7, as in the database.
         skill => Measure::Skill(skill as u8),
     }
@@ -193,10 +193,12 @@ impl Game {
             .map(|(&(base, _), name)| (view::client_vocation(base), name.as_str()))
             .collect();
         let categories = Ranking::ALL.map(|ranking| (ranking as u8, ranking.name()));
-        let is_skill = !matches!(
-            Ranking::numbered(asked.category),
-            Some(Ranking::Experience | Ranking::BossPoints)
-        );
+        // The title of the column: skill level, points or score.
+        let points_kind = match Ranking::numbered(asked.category) {
+            Some(Ranking::Experience | Ranking::BossPoints) => 1,
+            Some(Ranking::PhosphorusRecord) => 2,
+            _ => 0,
+        };
         let shown = RankingView {
             world: name,
             vocations: &vocations,
@@ -204,7 +206,7 @@ impl Game {
             pages: u16::try_from(list.len().div_ceil(entries)).unwrap_or(u16::MAX),
             list: shown.collect(),
             own_row,
-            points_kind: u8::from(!is_skill),
+            points_kind,
             made_at: u32::try_from(at).unwrap_or(u32::MAX),
         };
         let asked = RankingRequest {

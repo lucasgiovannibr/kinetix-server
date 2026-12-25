@@ -4,12 +4,17 @@
 //! What strong bosses leave: instead of one corpse, something for everyone
 //! who fought, waiting in the reward chest of each one.
 
+use std::sync::Arc;
+
 use kinetix_core::{Attribute, Attributes, ItemPlace};
 
 use crate::{
     Creature, CreatureId, ItemHandle, MessageKind, MonsterKind, World,
-    bosstiary::BOOSTED_BOSS_BONUS, item::ContainerId, monster::Drop,
+    bosstiary::BOOSTED_BOSS_BONUS, item::ContainerId, item::Place, monster::Drop,
 };
+
+/// How much more likely some types of item are.
+pub type Odds = Vec<(u16, f64)>;
 
 /// The type of what holds the things of one boss.
 const BAG: u16 = 19202;
@@ -18,22 +23,32 @@ const KEPT_SECONDS: u64 = 7 * 24 * 60 * 60;
 
 /// Which of the things a boss may leave are drawn, and how likely.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Draw {
+pub(crate) struct Draw<'a> {
     pub factor: f64,
     /// What only the best fighter may get.
     pub unique: bool,
     pub only_gear: bool,
     /// More of what is part of a creature, in hundredths of a percent.
     pub gut: u32,
+    pub odds: &'a [(u16, f64)],
 }
 
-impl Draw {
-    pub(crate) const USUAL: Self = Self {
-        factor: 1.0,
-        unique: true,
-        only_gear: false,
-        gut: 0,
-    };
+impl Draw<'_> {
+    pub(crate) const fn usual() -> Self {
+        Self {
+            factor: 1.0,
+            unique: true,
+            only_gear: false,
+            gut: 0,
+            odds: &[],
+        }
+    }
+
+    /// How much more likely something is than what its monster says.
+    pub(crate) fn odds_of(self, type_id: u16) -> f64 {
+        let own = self.odds.iter().find(|(known, _)| *known == type_id);
+        self.factor * own.map_or(1.0, |(_, times)| *times)
+    }
 
     pub(crate) fn allows(self, drop: &Drop, is_gear: bool) -> bool {
         (self.unique || !drop.unique) && (!self.only_gear || (is_gear && !drop.unique))
@@ -41,13 +56,69 @@ impl Draw {
 }
 
 impl World {
-    /// Gives everyone who fought a boss a share of what it leaves.
-    ///
+    /// Makes a monster leave nothing, or what it usually does.
+    pub fn set_barren(&mut self, id: CreatureId, barren: bool) {
+        if let Some(monster) = self.creatures.get_mut(id).and_then(Creature::monster_mut) {
+            monster.is_barren = barren;
+        }
+    }
+
+    /// Makes defeating a monster count for the bosstiary, or not.
+    pub fn set_counted(&mut self, id: CreatureId, counted: bool) {
+        if let Some(monster) = self.creatures.get_mut(id).and_then(Creature::monster_mut) {
+            monster.is_uncounted = !counted;
+        }
+    }
+
+    /// The players who hurt a creature, by themselves or through others.
+    #[must_use]
+    pub fn fighters(&self, id: CreatureId) -> Vec<CreatureId> {
+        let mut found = Vec::new();
+        for (by, _, _) in self.wounds(id) {
+            let who = self.leader(by);
+            let is_player = self.creature(who).is_some_and(|it| it.player().is_some());
+            if is_player && !found.contains(&who) {
+                found.push(who);
+            }
+        }
+        found
+    }
+
+    /// Gives everyone who fought a boss that just died a share of what it
+    /// leaves, once. Everything is `times` more likely, and some things have
+    /// odds of their own for some players. Gives what each one got.
+    pub fn share_spoils(
+        &mut self,
+        boss: CreatureId,
+        times: f64,
+        odds: &[(CreatureId, Odds)],
+    ) -> Vec<(CreatureId, Vec<u16>)> {
+        let Some(creature) = self.creatures.get_mut(boss) else {
+            return Vec::new();
+        };
+        let has_fallen = creature.health() == 0 && creature.master.is_none();
+        let Some(monster) = creature.monster_mut() else {
+            return Vec::new();
+        };
+        let waits = has_fallen && monster.kind.reward_boss && !monster.is_barren;
+        if !waits || std::mem::replace(&mut monster.is_shared, true) {
+            return Vec::new();
+        }
+        let kind = Arc::clone(&monster.kind);
+        self.give_rewards(boss, &kind, times, odds)
+    }
+
     /// ASSUMED(15.40): the shares follow the rules of Canary, except that
     /// healing others does not count and that who left the game gets nothing.
-    pub(crate) fn give_rewards(&mut self, boss: CreatureId, kind: &MonsterKind) {
+    fn give_rewards(
+        &mut self,
+        boss: CreatureId,
+        kind: &MonsterKind,
+        times: f64,
+        odds: &[(CreatureId, Odds)],
+    ) -> Vec<(CreatureId, Vec<u16>)> {
         let Some(creature) = self.creature(boss) else {
-            return;
+            return Vec::new();
         };
         // What each one did to it and suffered from it.
         let mut fighters: Vec<(CreatureId, f64, f64)> = Vec::new();
@@ -76,43 +147,46 @@ impl World {
         scores.sort_by(|one, other| other.1.total_cmp(&one.1));
         let count = f64::from(u32::try_from(scores.len()).unwrap_or(u32::MAX));
         let share = count.cbrt().recip();
+        let mut given = Vec::new();
         for (order, (who, score)) in scores.into_iter().enumerate() {
             // More for whoever did more than what was to be expected.
-            let factor = share * (1.0 + share).powf(score * count);
-            self.reward_fighter(who, kind, factor, order == 0);
+            let factor = times * share * (1.0 + share).powf(score * count);
+            let own = odds.iter().find(|(it, _)| *it == who);
+            let draw = Draw {
+                factor,
+                unique: order == 0,
+                odds: own.map_or(&[], |(_, odds)| odds),
+                ..Draw::usual()
+            };
+            given.push((who, self.reward_fighter(who, kind, draw)));
         }
+        given
     }
 
-    fn reward_fighter(&mut self, id: CreatureId, kind: &MonsterKind, factor: f64, best: bool) {
+    /// Gives the types of what a player found.
+    fn reward_fighter(&mut self, id: CreatureId, kind: &MonsterKind, draw: Draw<'_>) -> Vec<u16> {
         let Some(bag) = self.reward_bag(id) else {
-            return;
+            return Vec::new();
         };
         let Some(inside) = self.item_of(bag).and_then(crate::Item::contents) else {
-            return;
+            return Vec::new();
         };
         let bonus = self.extra_reward(id, kind);
         let mut draws = bonus / 100;
         draws += u32::from(self.chance.percent(bonus % 100));
-        self.fill(
-            inside,
-            &kind.loot,
-            0,
-            Draw {
-                factor,
-                unique: best,
-                only_gear: false,
-                gut: 0,
-            },
-        );
+        self.fill(inside, &kind.loot, 0, draw);
+        let more = Draw {
+            unique: false,
+            only_gear: true,
+            ..draw
+        };
         for _ in 0..draws {
-            let draw = Draw {
-                factor,
-                unique: false,
-                only_gear: true,
-                gut: 0,
-            };
-            self.fill(inside, &kind.loot, 0, draw);
+            self.fill(inside, &kind.loot, 0, more);
         }
+        let units = self.units_inside(inside).into_iter();
+        let mut types: Vec<_> = units.map(|it| it.0).collect();
+        types.sort_unstable();
+        types.dedup();
         let found = self.list_contents(inside);
         if found.is_empty() {
             let _ = self.remove_item(bag, None);
@@ -127,6 +201,7 @@ impl World {
             kind.name
         );
         self.tell(id, MessageKind::Loot, &text);
+        types
     }
 
     /// What more a boss leaves for a player, in a hundred.
@@ -149,10 +224,10 @@ impl World {
         let bag = self.create_item(BAG, 1)?;
         let now = i64::try_from(self.unix_time()).unwrap_or(i64::MAX);
         let _ = self.set_attribute(bag, Attributes::WRITTEN_AT, Some(Attribute::Number(now)));
-        if self.put_inside(chest, bag).is_err() {
-            let _ = self.remove_item(bag, None);
-            return None;
-        }
+        // Nobody could put it there by hand: it is made not to be moved.
+        let to = Place::Inside(chest);
+        self.transfer_whole(Place::Nowhere, bag.number, to);
+        self.note_change(self.keeper(to));
         self.close_bags(chest);
         Some(bag)
     }
@@ -199,7 +274,7 @@ impl World {
         for bag in bags {
             let bag = ItemHandle {
                 number: bag,
-                place: crate::item::Place::Inside(chest),
+                place: Place::Inside(chest),
             };
             let _ = self.remove_item(bag, None);
         }

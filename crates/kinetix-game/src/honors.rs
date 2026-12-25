@@ -95,10 +95,12 @@ pub enum Ranking {
     Fishing = 7,
     Magic = 8,
     BossPoints = 14,
+    /// ASSUMED(15.40): the number, as in Canary and on the official website.
+    PhosphorusRecord = 18,
 }
 
 impl Ranking {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Experience,
         Self::Fist,
         Self::Club,
@@ -109,6 +111,7 @@ impl Ranking {
         Self::Fishing,
         Self::Magic,
         Self::BossPoints,
+        Self::PhosphorusRecord,
     ];
 
     #[must_use]
@@ -129,6 +132,7 @@ impl Ranking {
             Self::Fishing => "Fishing",
             Self::Magic => "Magic Level",
             Self::BossPoints => "Boss Points",
+            Self::PhosphorusRecord => "Phosphorus Record",
         }
     }
 }

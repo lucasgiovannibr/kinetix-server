@@ -381,16 +381,26 @@ function parts.on_kept(owner, name)
 	end
 end
 
--- The board adds to its totals in the characters of Canary. Here they are kept
--- with the player.
+-- The board adds to its totals in the characters of Canary, and a boss leaves
+-- there the best somebody did. Here they are kept with the player.
+local ADDS = "^UPDATE `players` SET `([%w_]+)` = `%1` %+ (%d+) WHERE `id` = (%d+)$"
+local RAISES = "^UPDATE `players` SET `([%w_]+)` = GREATEST%(`%1`, (%d+)%) WHERE `id` = (%d+)$"
+
 function db.asyncQuery(text)
-	local column, amount, guid = tostring(text):match("^UPDATE `players` SET `([%w_]+)` = `%1` %+ (%d+) WHERE `id` = (%d+)$")
+	text = tostring(text)
+	local column, amount, guid = text:match(ADDS)
+	local adds = column ~= nil
+	if not adds then
+		column, amount, guid = text:match(RAISES)
+	end
 	local player = column and Player(tonumber(guid))
 	if not player then
 		error("db.asyncQuery does not exist in Kinetix yet", 2)
 	end
 	local name = "totals." .. column
-	return native.set_data(player, name, (native.data(player, name) or 0) + tonumber(amount))
+	local before = native.data(player, name) or 0
+	amount = tonumber(amount)
+	return native.set_data(player, name, adds and before + amount or math.max(before, amount))
 end
 
 ------------------------------------------------------------------- the client
@@ -405,13 +415,6 @@ local function official_only()
 	end
 	classes.own(Player.sendExtendedOpcode)
 	classes.own(Player.isUsingOTCR)
-	-- Its window for the lever of a boss was not tried here yet.
-	if BossDifficulty then
-		function BossDifficulty.isWindowClient()
-			return false
-		end
-		classes.own(BossDifficulty.isWindowClient)
-	end
 end
 
 function boards.after_library()

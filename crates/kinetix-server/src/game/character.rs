@@ -3,6 +3,7 @@
 
 //! A character going from the database to the world and back.
 
+use kinetix_core::Data;
 use kinetix_db::{
     Character, CharacterSave, Progress, StoredChronicle, StoredFall, StoredForging, StoredFriend,
     StoredFriends, StoredGem, StoredPerk, StoredPrey, StoredVictim, StoredWeapon, StoredWeapons,
@@ -17,6 +18,9 @@ use kinetix_game::{
 use tracing::{error, warn};
 
 use super::{exiva, profile};
+
+/// Where scripts keep the hardest victory over Phosphorus.
+const PHOSPHORUS_RECORD: &str = "totals.phosphorus_record";
 
 /// Brings a stored character to life, still without a place in the world.
 pub fn creature_from(character: &Character, now: u64) -> Creature {
@@ -193,6 +197,10 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
     let containers = world.lasting_containers(id);
     let score = world.boss_score(id);
     let creature = world.creature_mut(id)?;
+    let record = match creature.player()?.data.get(PHOSPHORUS_RECORD) {
+        Some(&Data::Whole(level)) => u64::try_from(level).unwrap_or(0),
+        _ => 0,
+    };
     let data = creature.player_mut()?.data.take_changes();
     let player = creature.player()?;
     let skill = |skill: Skill| kinetix_db::Skill {
@@ -243,10 +251,14 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             wheel: stored_wheel(&player.wheel),
             weapons: stored_weapons(&player.masteries),
             is_staff: profile::is_staff(player.rank),
-            scores: [(Ranking::BossPoints as u8, score.into())]
-                .into_iter()
-                .filter(|&(_, points)| points > 0)
-                .collect(),
+            scores: [
+                (Ranking::BossPoints, score.into()),
+                (Ranking::PhosphorusRecord, record),
+            ]
+            .into_iter()
+            .filter(|&(_, points)| points > 0)
+            .map(|(ranking, points)| (ranking as u8, points))
+            .collect(),
             loot_to_backpack: player.gathering.uses_main,
             containers,
             charm_points: player.hunts.points,
