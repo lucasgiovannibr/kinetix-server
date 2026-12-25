@@ -16,7 +16,8 @@ use super::{At, Natives, Outcome, outcome, position, things};
 type Speech = (Who, String, String, Option<mlua::Table>, Option<Who>);
 
 pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
-    natives.ask("player", |world, number: u32| {
+    natives.ask("player", |world, number: i64| {
+        let number = u32::try_from(number).ok()?;
         // The number clients see is as good as that of the character.
         world
             .numbered(number)

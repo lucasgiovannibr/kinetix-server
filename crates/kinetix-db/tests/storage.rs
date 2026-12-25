@@ -252,6 +252,7 @@ async fn scenarios(fixture: Arc<Fixture>) {
     gifts_go_from_one_account_to_another(&fixture).await;
     coins_of_the_market_are_paid_once(&fixture).await;
     who_comes_back_is_welcomed_once(&fixture).await;
+    a_crowd_comes_in_at_once(&fixture).await;
     only_the_latest_server_of_the_right_world_writes(&fixture).await;
 }
 
@@ -1687,6 +1688,57 @@ async fn gifts_go_from_one_account_to_another(fixture: &Fixture) {
     assert_eq!(received.count(), 10);
     drop(storage);
     task.await.unwrap().unwrap();
+}
+
+async fn a_crowd_comes_in_at_once(fixture: &Fixture) {
+    const CROWD: std::ops::Range<u32> = 700..740;
+    for id in CROWD {
+        sqlx::query("INSERT INTO players (id, account_id, name) VALUES (?, ?, CONCAT('Crowd', ?))")
+            .bind(id)
+            .bind(id)
+            .bind(id)
+            .execute(&fixture.website)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO player_items VALUES (?, 3, 101, 2854, 1, ''), (?, 101, 102, 3264, 1, '')",
+        )
+        .bind(id)
+        .bind(id)
+        .execute(&fixture.website)
+        .await
+        .unwrap();
+    }
+    let pass = |id| Pass {
+        account: id,
+        ..pass(id)
+    };
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    let loads: Vec<_> = CROWD.map(|id| storage.load(pass(id))).collect();
+    let mut numbers = std::collections::HashSet::new();
+    let mut first = None;
+    for (load, id) in loads.into_iter().zip(CROWD) {
+        let character = load.await.unwrap();
+        assert_eq!((character.id, character.items.len()), (id, 2));
+        numbers.extend(character.items.iter().map(|item| item.id));
+        first.get_or_insert(character);
+    }
+    assert_eq!(numbers.len(), CROWD.len() * 2, "items share a number");
+    // A save asked between two reads is seen by the second.
+    let mut first = first.unwrap();
+    first.items.retain(|item| item.type_id == 2854);
+    let before = storage.load(pass(701));
+    storage.save(together(vec![save_of(&first, true)]));
+    let after = storage.load(pass(700));
+    assert_eq!(before.await.unwrap().items.len(), 2);
+    assert_eq!(after.await.unwrap().items.len(), 1);
+    drop(storage);
+    task.await.unwrap().unwrap();
+    let noted = "SELECT COUNT(*) FROM characters WHERE id >= 700 AND last_login_at IS NOT NULL";
+    assert_eq!(
+        fixture.count(noted).await,
+        i64::try_from(CROWD.len()).unwrap()
+    );
 }
 
 async fn only_the_latest_server_of_the_right_world_writes(fixture: &Fixture) {

@@ -388,3 +388,53 @@ fn what_only_some_classes_had_is_in_all_of_them() {
         assert(apple:getPluralName() == ItemType(3585):getPluralName())",
     );
 }
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn quests_are_found_by_what_they_keep() {
+    let (game, _) = start();
+    // Every storage of every quest, and as many that no quest has, against a
+    // look through all of them.
+    check(
+        &game,
+        "local function starts(key, value)
+            for _, quest in pairs(Quests) do
+                if quest.startStorageId == key and quest.startStorageValue == value then
+                    return true
+                end
+                for _, mission in ipairs(quest.missions or {}) do
+                    if mission.storageId == key and value >= mission.startValue and value <= mission.endValue then
+                        return true
+                    end
+                end
+            end
+            return false
+        end
+        local all, count = Quests, 0
+        for _, quest in pairs(Quests) do
+            local keys = { quest.startStorageId }
+            for _, mission in ipairs(quest.missions or {}) do
+                keys[#keys + 1] = mission.storageId
+            end
+            for _, key in ipairs(keys) do
+                -- One quest of Canary has a whole group of storages there.
+                if type(key) ~= 'number' then break end
+                count = count + 1
+                assert(Game.isQuestStorageKey(key), 'no quest for ' .. tostring(key) .. ' of ' .. quest.name)
+                assert(not Game.isQuestStorageKey(key + 0.5), 'half of ' .. key)
+                for value = 0, 3 do
+                    local found = Game.isQuestStorage(key, value, 0) and true or false
+                    assert(found == starts(key, value), key .. ' at ' .. value)
+                end
+            end
+        end
+        assert(count > 100 and Quests == all)
+        Game.addQuest({ name = 'New One', startStorageId = 987654, startStorageValue = 1, missions = {} })
+        assert(Game.isQuestStorage(987654, 1, -1) and Quests == all)
+        me:setStorageValue(987654, 1)
+        assert(Quests == all)",
+    );
+    let told = game.told();
+    let updated = "Your questlog has been updated.";
+    assert!(told.iter().any(|it| it.contains(updated)), "{told:?}");
+}

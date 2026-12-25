@@ -45,6 +45,7 @@ local function replace()
 	end
 	classes.own(Player.feed)
 	parts.storages.after_library()
+	parts.quests.after_library()
 	parts.boards.after_library()
 	parts.bosses.after_library()
 	parts.records.after_library()

@@ -272,7 +272,8 @@ impl World {
     ) -> Option<CreatureId> {
         let bed = creature.player().and_then(|it| self.bed_of(it.character));
         let house = |position| self.house_at(position).map(|house| house.plan.id);
-        creature.position = places.into_iter().find_map(|place| {
+        let places: Vec<_> = places.into_iter().collect();
+        let near = places.iter().copied().find_map(|place| {
             if bed == Some(place) && self.creatures_at(place).next().is_none() {
                 return Some(place);
             }
@@ -286,10 +287,47 @@ impl World {
                     .filter(|&position| house(position) == house(place))
                     .filter(|&position| self.is_resting_place(position))
             })
+        });
+        creature.position = near.or_else(|| {
+            places
+                .into_iter()
+                .find_map(|place| self.place_in_crowd(place))
         })?;
         let id = self.add_creature(creature);
         self.tell_friends(id, true);
         Some(id)
+    }
+
+    /// The nearest free place someone could have walked to from here, for when
+    /// everything around is taken, such as in a crowded temple.
+    fn place_in_crowd(&self, start: Position) -> Option<Position> {
+        /// Steps enough for the largest temples, without going around town.
+        const PLACES: usize = 600;
+        let house = |position| self.house_at(position).map(|house| house.plan.id);
+        let here = (house(start), self.is_safe_zone(start));
+        let mut reached = vec![start];
+        let mut next = 0;
+        while let Some(&from) = reached.get(next) {
+            next += 1;
+            for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
+                let Some(to) = from.offset(dx, dy, 0) else {
+                    continue;
+                };
+                if reached.contains(&to)
+                    || !self.is_stand(to)
+                    || (house(to), self.is_safe_zone(to)) != here
+                {
+                    continue;
+                }
+                if self.is_free(to) {
+                    return Some(to);
+                }
+                if reached.len() < PLACES {
+                    reached.push(to);
+                }
+            }
+        }
+        None
     }
 
     /// The player of a character, if it is in the world.

@@ -11,8 +11,9 @@ use crate::{context::Context, object::Who};
 use super::{Natives, combat::outfit};
 
 pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
-    natives.ask("numbered", |world, number: u32| {
-        world.numbered(number).map(Who)
+    // Scripts also ask with the numbers of items, which are larger.
+    natives.ask("numbered", |world, number: i64| {
+        world.numbered(u32::try_from(number).ok()?).map(Who)
     })?;
     natives.ask("head_start", |world, who: Who| world.head_start(who.0))?;
     natives.change("set_health", |world, (who, health): (Who, u32)| {

@@ -19,6 +19,7 @@ mod imbuing;
 mod inspect;
 mod mail;
 mod market;
+mod pace;
 mod podium;
 mod prey;
 mod proficiency;
@@ -64,6 +65,7 @@ use tracing::{debug, error, info, warn};
 
 use character::{creature_from, resume, save_of};
 use clients::Clients;
+use pace::{Pace, Part};
 use rankings::Rankings;
 use session::Session;
 
@@ -311,18 +313,25 @@ impl Game {
         self.scripts.startup(self.now());
         // What became of the houses, before anyone comes in.
         self.save_world();
+        let mut pace = Pace::new();
         loop {
             let step = self.world.borrow().next_due_at();
             let next = step.into_iter().chain(self.scripts.next_timer_at()).min();
             let wait = next.map_or(IDLE, |when| {
                 Duration::from_millis(when.saturating_sub(self.now())).min(IDLE)
             });
+            // Set where answering what came may take long by itself.
+            let mut woke = None;
             tokio::select! {
-                command = commands.recv() => match command {
-                    Some(Command::Shutdown) | None => break,
-                    Some(command) => self.handle(command),
-                },
+                command = commands.recv() => {
+                    woke = Some(Instant::now());
+                    match command {
+                        Some(Command::Shutdown) | None => break,
+                        Some(command) => self.handle(command),
+                    }
+                }
                 Some(loaded) = self.loads.join_next() => {
+                    woke = Some(Instant::now());
                     self.finish_load(loaded);
                     self.release_mail();
                 }
@@ -342,11 +351,18 @@ impl Game {
                 }
                 () = sleep(wait) => {}
             }
+            let woke = woke.unwrap_or_else(Instant::now);
+            pace.wake(woke);
+            pace.end(Part::Answers);
             let now = self.now();
             while self.take_due(now) {
+                pace.end(Part::World);
                 self.scripts.settle(now);
+                pace.end(Part::Telling);
             }
+            pace.end(Part::World);
             self.scripts.run_timers(now);
+            pace.end(Part::Timers);
             if now >= self.rankings_at {
                 self.rankings_at = now + rankings::EVERY;
                 self.renew_rankings();
@@ -357,8 +373,12 @@ impl Game {
             self.collect_names();
             self.let_go();
             let goes_on = self.meet_demands();
+            pace.end(Part::Telling);
             self.save_due(now);
+            pace.end(Part::Saving);
             self.flush();
+            pace.end(Part::Sending);
+            pace.note(woke, self.players.len(), || self.scripts.memory());
             if !goes_on {
                 break;
             }

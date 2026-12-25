@@ -9,6 +9,10 @@
 
 use std::{
     collections::{HashMap, HashSet},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
     time::{Duration, Instant},
 };
 
@@ -16,11 +20,11 @@ use kinetix_core::{
     CoinDetails, Coins, Data, GuildChange, GuildRecord, GuildWar, HouseState, ItemPlace,
     MarketChanges, OfferKey, Sibling, StoreEntry, StoredItem, Tenant,
 };
-use sqlx::{MySql, MySqlConnection, QueryBuilder, Row};
+use sqlx::{MySql, MySqlConnection, MySqlPool, QueryBuilder, Row};
 use thiserror::Error;
 use tokio::{
     sync::{mpsc, oneshot},
-    task::JoinHandle,
+    task::{JoinHandle, JoinSet},
 };
 use tracing::{error, info, warn};
 
@@ -44,6 +48,8 @@ use crate::{
 const GROUPS: usize = 200;
 /// How often what was refused is tried again by itself.
 const RETRY: Duration = Duration::from_secs(30);
+/// Characters read at the same time.
+pub(crate) const LOADS: u32 = 8;
 /// Rows written by one statement.
 const BATCH: usize = 500;
 
@@ -266,13 +272,17 @@ impl Storage {
         let data = world_data(&database).await?;
         let (guilds, wars) = guilds(&database).await?;
         let (credits, credited) = mpsc::unbounded_channel();
+        // The upper half is for items brought over from the old database.
+        let next_import = AtomicU64::new(first_item | 1 << (ITEMS_PER_RUN - 1));
         let mut worker = Worker {
+            importer: Importer {
+                database: database.clone(),
+                next_item: Arc::new(next_import),
+            },
             database,
             run,
             // Numbered like items, which no two servers do alike.
             next_purchase: first_item,
-            // The upper half is for items brought over from the old database.
-            next_import: first_item | 1 << (ITEMS_PER_RUN - 1),
             saved: HashMap::new(),
             saved_houses: HashMap::new(),
             held: Vec::new(),
@@ -521,11 +531,26 @@ struct Saved {
     items: SavedItems,
 }
 
+/// Reads characters and brings over those that are only in the old database.
+/// Different ones may be read at the same time.
+#[derive(Clone)]
+struct Importer {
+    database: Database,
+    /// Number of the next item that is brought over.
+    next_item: Arc<AtomicU64>,
+}
+
+/// Someone who waits to come in.
+struct Waiter {
+    pass: Pass,
+    reply: oneshot::Sender<Result<Character, LoadError>>,
+}
+
 struct Worker {
     database: Database,
     run: u64,
     next_purchase: u64,
-    next_import: u64,
+    importer: Importer,
     /// What the database has of each character in the world.
     saved: HashMap<u32, Saved>,
     /// The same of every house.
@@ -542,6 +567,88 @@ struct Worker {
     credits: mpsc::UnboundedSender<u32>,
 }
 
+impl Importer {
+    fn next_item(&self) -> u64 {
+        self.next_item.fetch_add(1, Relaxed)
+    }
+
+    async fn load(&self, pass: Pass) -> Result<(Character, Saved), LoadError> {
+        let mut connection = self.database.game.acquire().await?;
+        let mut found = read_character(&mut connection, pass.character).await?;
+        if let Some((character, _)) = &mut found {
+            follow_website(&mut connection, character, &pass).await?;
+        }
+        if found.is_none() {
+            self.bring_over(&mut connection, pass.character).await?;
+            found = read_character(&mut connection, pass.character).await?;
+        }
+        let (mut character, saved) = found.ok_or(sqlx::Error::RowNotFound)?;
+        if let Some(lost) = legacy::unreachable_item(&character.items) {
+            return Err(LoadError::LostItem(lost));
+        }
+        // These belong to the website, which may have changed them.
+        character.account = pass.account;
+        character.premium_until = pass.premium_until;
+        character.rank = pass.rank;
+        character.circle = social::circle(&mut connection, pass.account).await?;
+        // The others read at the same time may need it.
+        drop(connection);
+        character.facts = crate::account::facts(&self.database, pass.account).await?;
+        // Before the login is noted, which makes the account a present one.
+        if let Some(gift) = homecoming::welcome(&self.database, &pass).await? {
+            character.homecoming = Some(gift.number);
+            character.premium_until = gift.premium_until;
+        }
+        Ok((character, saved))
+    }
+
+    async fn bring_over(
+        &self,
+        connection: &mut MySqlConnection,
+        id: u32,
+    ) -> Result<(), ImportError> {
+        let mut character = legacy::read(&self.database.website, id, || self.next_item()).await?;
+        info!(
+            "bringing {:?} over from the old database, with {} items",
+            character.name,
+            character.items.len()
+        );
+        // Friends come with the first character of the account only: the list
+        // may have changed since.
+        let known: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM characters WHERE account_id = ?")
+            .bind(character.account)
+            .fetch_one(&mut *connection)
+            .await?;
+        if known == 0 {
+            let friends = legacy::friends(&self.database.website, character.account).await?;
+            character.progress.friends = friends;
+        }
+        free_name(connection, id, &character.name).await?;
+        let mut tries = 1;
+        while let Err(problem) = write_new_character(connection, &character).await {
+            // The database undid all of it, for the sake of another.
+            if tries == 3 || !is_deadlock(&problem) {
+                return Err(problem.into());
+            }
+            tries += 1;
+        }
+        Ok(())
+    }
+
+    /// Makes sure that a character is in the database of the game.
+    async fn settle_in(&self, id: u32) -> Result<(), ImportError> {
+        let known: Option<u32> = sqlx::query_scalar("SELECT id FROM characters WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&self.database.game)
+            .await?;
+        if known.is_none() {
+            let mut connection = self.database.game.acquire().await?;
+            self.bring_over(&mut connection, id).await?;
+        }
+        Ok(())
+    }
+}
+
 impl Worker {
     async fn run(
         mut self,
@@ -551,15 +658,24 @@ impl Worker {
         while let Some(request) = next.take() {
             match request {
                 Request::Load { pass, reply } => {
-                    let id = pass.character;
-                    self.retry(|save| save.concerns(id)).await?;
-                    let loaded = self.load(pass).await;
-                    let id = loaded.as_ref().ok().map(|character| character.id);
-                    // The client may have given up waiting, which is fine.
-                    let _ = reply.send(loaded);
-                    if let Some(id) = id {
-                        self.note_login(id).await;
+                    // Whoever waits right behind is read along. A save in
+                    // between still has to come first.
+                    let mut waiters = vec![Waiter { pass, reply }];
+                    while waiters.len() < LOADS as usize {
+                        match inbox.try_recv() {
+                            Ok(Request::Load { pass, reply })
+                                if waiters.iter().all(|it| it.pass.account != pass.account) =>
+                            {
+                                waiters.push(Waiter { pass, reply });
+                            }
+                            Ok(other) => {
+                                next = Some(other);
+                                break;
+                            }
+                            Err(_) => break,
+                        }
                     }
+                    self.load_all(waiters).await?;
                 }
                 Request::Find { name, reply } => {
                     let _ = reply.send(self.find(&name).await);
@@ -697,80 +813,49 @@ impl Worker {
         }
     }
 
-    async fn load(&mut self, pass: Pass) -> Result<Character, LoadError> {
-        if self.held.iter().any(|save| save.concerns(pass.character)) {
-            return Err(LoadError::Unsaved);
-        }
-        let mut connection = self.database.game.acquire().await?;
-        let mut found = read_character(&mut connection, pass.character).await?;
-        if let Some((character, _)) = &mut found {
-            follow_website(&mut connection, character, &pass).await?;
-        }
-        if found.is_none() {
-            self.bring_over(&mut connection, pass.character).await?;
-            found = read_character(&mut connection, pass.character).await?;
-        }
-        let (mut character, saved) = found.ok_or(sqlx::Error::RowNotFound)?;
-        if let Some(lost) = legacy::unreachable_item(&character.items) {
-            return Err(LoadError::LostItem(lost));
-        }
-        // These belong to the website, which may have changed them.
-        character.account = pass.account;
-        character.premium_until = pass.premium_until;
-        character.rank = pass.rank;
-        character.facts = crate::account::facts(&self.database, pass.account).await?;
-        let mut connection = self.database.game.acquire().await?;
-        character.circle = social::circle(&mut connection, pass.account).await?;
-        drop(connection);
-        // Before the login is noted, which makes the account a present one.
-        if let Some(gift) = homecoming::welcome(&self.database, &pass).await? {
-            character.homecoming = Some(gift.number);
-            character.premium_until = gift.premium_until;
-        }
-        self.saved.insert(character.id, saved);
-        Ok(character)
-    }
-
-    async fn bring_over(
-        &mut self,
-        connection: &mut MySqlConnection,
-        id: u32,
-    ) -> Result<(), ImportError> {
-        let next = &mut self.next_import;
-        let mut character = legacy::read(&self.database.website, id, || {
-            let id = *next;
-            *next += 1;
-            id
-        })
-        .await?;
-        info!(
-            "bringing {:?} over from the old database, with {} items",
-            character.name,
-            character.items.len()
-        );
-        // Friends come with the first character of the account only: the list
-        // may have changed since.
-        let known: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM characters WHERE account_id = ?")
-            .bind(character.account)
-            .fetch_one(&mut *connection)
+    async fn load_all(&mut self, waiters: Vec<Waiter>) -> Result<(), StorageError> {
+        let ids: Vec<u32> = waiters.iter().map(|it| it.pass.character).collect();
+        self.retry(|save| ids.iter().any(|&id| save.concerns(id)))
             .await?;
-        if known == 0 {
-            let friends = legacy::friends(&self.database.website, character.account).await?;
-            character.progress.friends = friends;
+        let mut loads = JoinSet::new();
+        for Waiter { pass, reply } in waiters {
+            if self.held.iter().any(|save| save.concerns(pass.character)) {
+                let _ = reply.send(Err(LoadError::Unsaved));
+                continue;
+            }
+            let importer = self.importer.clone();
+            loads.spawn(async move { (importer.load(pass).await, reply) });
         }
-        free_name(connection, id, &character.name).await?;
-        write_new_character(connection, &character).await?;
+        let mut entered = Vec::new();
+        while let Some(loaded) = loads.join_next().await {
+            let (loaded, reply) = match loaded {
+                Ok(loaded) => loaded,
+                // Its reply is gone too, which tells who waits.
+                Err(problem) => {
+                    error!("reading a character crashed: {problem}");
+                    continue;
+                }
+            };
+            let loaded = loaded.map(|(character, saved)| {
+                entered.push(character.id);
+                self.saved.insert(character.id, saved);
+                character
+            });
+            // The client may have given up waiting, which is fine.
+            let _ = reply.send(loaded);
+        }
+        self.note_logins(&entered).await;
         Ok(())
     }
 
-    async fn find(&mut self, name: &str) -> Result<Option<Known>, LoadError> {
+    async fn find(&self, name: &str) -> Result<Option<Known>, LoadError> {
         if let Some(known) = self.tenant_named(name).await? {
             return Ok(Some(known));
         }
         let Some(id) = legacy::find(&self.database.website, name).await? else {
             return Ok(None);
         };
-        self.settle_in(id).await?;
+        self.importer.settle_in(id).await?;
         Ok(self.tenant_named(name).await?)
     }
 
@@ -791,22 +876,18 @@ impl Worker {
         }))
     }
 
-    /// Done after the player is let in, who does not have to wait for it.
-    async fn note_login(&self, id: u32) {
-        let noted =
-            sqlx::query("UPDATE characters SET last_login_at = UTC_TIMESTAMP() WHERE id = ?")
-                .bind(id)
-                .execute(&self.database.game)
-                .await;
-        if let Err(error) = noted {
-            warn!("could not note the login of character {id}: {error}");
+    /// Done after the players are let in, who do not have to wait for it.
+    async fn note_logins(&self, characters: &[u32]) {
+        if characters.is_empty() {
+            return;
         }
-        let told = sqlx::query("UPDATE players SET lastlogin = UNIX_TIMESTAMP() WHERE id = ?")
-            .bind(id)
-            .execute(&self.database.website)
-            .await;
-        if let Err(error) = told {
-            warn!("the website does not know of the login of character {id}: {error}");
+        let noted = "UPDATE characters SET last_login_at = UTC_TIMESTAMP() WHERE id IN (";
+        if let Err(error) = update_these(&self.database.game, noted, characters).await {
+            warn!("could not note the login of {characters:?}: {error}");
+        }
+        let told = "UPDATE players SET lastlogin = UNIX_TIMESTAMP() WHERE id IN (";
+        if let Err(error) = update_these(&self.database.website, told, characters).await {
+            warn!("the website does not know of the login of {characters:?}: {error}");
         }
     }
 
@@ -814,14 +895,8 @@ impl Worker {
     /// left. They are saved already, whatever happens here.
     async fn tell_logouts(&self, characters: &[u32]) {
         for some in characters.chunks(BATCH) {
-            let mut query =
-                QueryBuilder::new("UPDATE players SET lastlogout = UNIX_TIMESTAMP() WHERE id IN (");
-            let mut ids = query.separated(", ");
-            for id in some {
-                ids.push_bind(id);
-            }
-            query.push(")");
-            if let Err(error) = query.build().execute(&self.database.website).await {
+            let told = "UPDATE players SET lastlogout = UNIX_TIMESTAMP() WHERE id IN (";
+            if let Err(error) = update_these(&self.database.website, told, some).await {
                 warn!("the website does not know that {some:?} left: {error}");
             }
         }
@@ -957,14 +1032,14 @@ impl Worker {
 
     /// Characters who get something may still be only in the old database, or
     /// not exist any more.
-    async fn check_receivers(&mut self, deliveries: &mut Vec<Delivery>) -> Result<(), ImportError> {
+    async fn check_receivers(&self, deliveries: &mut Vec<Delivery>) -> Result<(), ImportError> {
         let mut gone = HashSet::new();
         for delivery in &*deliveries {
             let id = delivery.character;
             if self.saved.contains_key(&id) || gone.contains(&id) {
                 continue;
             }
-            match self.settle_in(id).await {
+            match self.importer.settle_in(id).await {
                 Ok(()) => {}
                 Err(ImportError::Missing) => {
                     warn!("character {id} is gone and does not get {delivery:?}");
@@ -974,19 +1049,6 @@ impl Worker {
             }
         }
         deliveries.retain(|delivery| !gone.contains(&delivery.character));
-        Ok(())
-    }
-
-    /// Makes sure that a character is in the database of the game.
-    async fn settle_in(&mut self, id: u32) -> Result<(), ImportError> {
-        let known: Option<u32> = sqlx::query_scalar("SELECT id FROM characters WHERE id = ?")
-            .bind(id)
-            .fetch_optional(&self.database.game)
-            .await?;
-        if known.is_none() {
-            let mut connection = self.database.game.acquire().await?;
-            self.bring_over(&mut connection, id).await?;
-        }
         Ok(())
     }
 
@@ -1032,18 +1094,13 @@ impl Worker {
         legacy::tell_left_behind(&self.database.website)
             .await
             .map_err(ImportError::from)?;
-        let next = &mut self.next_import;
-        let houses = legacy::houses(&self.database.website, || {
-            let id = *next;
-            *next += 1;
-            id
-        })
-        .await?;
+        let next_item = || self.importer.next_item();
+        let houses = legacy::houses(&self.database.website, next_item).await?;
         for record in houses.iter().map(|house| &house.record) {
             let owner = record.owner.as_ref();
             let bidder = record.offer.as_ref().map(|offer| &offer.by);
             for tenant in owner.into_iter().chain(bidder) {
-                match self.settle_in(tenant.character).await {
+                match self.importer.settle_in(tenant.character).await {
                     // It is dealt with when the houses are settled.
                     Ok(()) | Err(ImportError::Missing) => {}
                     Err(problem) => {
@@ -1081,7 +1138,7 @@ impl Worker {
             let owners = old.offers.iter().filter_map(|(_, offer)| offer.as_ref());
             let owners: HashSet<u32> = owners.map(|offer| offer.by.character).collect();
             for character in owners {
-                match self.settle_in(character).await {
+                match self.importer.settle_in(character).await {
                     Ok(()) => {}
                     Err(ImportError::Missing) => {
                         gone.insert(character);
@@ -1251,6 +1308,17 @@ impl Worker {
         transaction.commit().await?;
         Ok(())
     }
+}
+
+/// Runs a statement that ends where the list of ids begins.
+async fn update_these(pool: &MySqlPool, start: &str, ids: &[u32]) -> Result<(), sqlx::Error> {
+    let mut query = QueryBuilder::<MySql>::new(start);
+    let mut list = query.separated(", ");
+    for &id in ids {
+        list.push_bind(id);
+    }
+    query.push(")").build().execute(pool).await?;
+    Ok(())
 }
 
 /// Charges, and if nobody can tell whether it worked, undoes it.
@@ -1571,11 +1639,19 @@ fn is_passing(problem: &sqlx::Error) -> bool {
         | sqlx::Error::Protocol(_)
         | sqlx::Error::PoolTimedOut
         | sqlx::Error::WorkerCrashed => true,
-        sqlx::Error::Database(error) => error
-            .try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>()
-            .is_some_and(|error| PASSING.contains(&error.number())),
-        _ => false,
+        _ => number_of(problem).is_some_and(|number| PASSING.contains(&number)),
     }
+}
+
+fn is_deadlock(problem: &sqlx::Error) -> bool {
+    number_of(problem) == Some(1213)
+}
+
+/// What the database calls a problem, if it comes from there.
+fn number_of(problem: &sqlx::Error) -> Option<u16> {
+    let error = problem.as_database_error()?;
+    let error = error.try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>()?;
+    Some(error.number())
 }
 
 /// Gives each item a position, keeping the ones it already had. Only their
@@ -1694,6 +1770,11 @@ async fn write_new_character(
     character: &Character,
 ) -> Result<(), sqlx::Error> {
     use sqlx::Connection;
+    // Otherwise what is looked for and not found locks the room others that
+    // are written at the same time go to. It holds for one transaction.
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        .execute(&mut *connection)
+        .await?;
     let mut transaction = connection.begin().await?;
     let id = character.id;
     let mut query = QueryBuilder::<MySql>::new("INSERT INTO characters (id, account_id, name, ");

@@ -272,6 +272,20 @@ fn entering_a_taken_place_lands_right_beside_it() {
 }
 
 #[test]
+fn a_crowd_makes_room_as_far_as_someone_could_walk() {
+    // A wall parts the last column from the others.
+    let wall = (0..5).map(|y| tile(at(3, y, 7), &[GRASS, WALL]));
+    let (mut world, _) = world(meadow(7).chain(wall), at(0, 0, 7));
+    let newcomer = || Creature::new("New", Position::default(), 100);
+    let mut inside = 1;
+    while let Some(id) = world.enter(newcomer(), [at(0, 0, 7)]) {
+        assert!(position(&world, id).x < 103, "through the wall");
+        inside += 1;
+    }
+    assert_eq!(inside, 3 * 5);
+}
+
+#[test]
 fn faster_creatures_and_better_grounds_take_less_time() {
     // By hand: pace 278, so 539 ms, up to the next beat.
     assert_eq!(step_duration(110, 150), 550);

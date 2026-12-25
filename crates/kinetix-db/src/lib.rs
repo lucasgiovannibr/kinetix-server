@@ -28,6 +28,7 @@ mod wheel;
 use std::time::Duration;
 
 use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions};
+use storage::LOADS;
 use thiserror::Error;
 
 pub use account::AccountFacts;
@@ -107,12 +108,12 @@ impl Database {
                 .max_connections(connections)
                 .acquire_timeout(Duration::from_secs(5))
         };
-        // Loads and saves go one after the other, and so do rankings: there
-        // is always a connection to spare.
-        let game = pool(3)
+        // One for each character read at the same time, for a ranking, and to
+        // spare.
+        let game = pool(LOADS + 4)
             .connect_with(options.clone().database(address.name))
             .await?;
-        let website = pool(8)
+        let website = pool(LOADS + 8)
             .connect_with(options.database(address.website))
             .await?;
         Self::from_pools(address.world, game, website).await
