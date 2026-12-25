@@ -28,6 +28,7 @@ mod describe;
 mod echo;
 mod event;
 mod exiva;
+mod faction;
 mod forge;
 mod friends;
 mod gathering;
@@ -121,6 +122,7 @@ pub use describe::{RuneNeeds, Sheet};
 pub use echo::{EchoMark, Formation};
 pub use event::{Change, Dealt, GameEvent, Mark, MessageKind, Named};
 pub use exiva::{ExivaRules, MOST_NAMED};
+pub use faction::Allegiance;
 pub use forge::{
     Forge, ForgeOrder, ForgeStock, Forging, Luck, TierCost, Work as ForgeWork, forge_costs,
 };

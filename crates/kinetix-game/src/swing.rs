@@ -3,7 +3,7 @@
 
 //! Players attacking with what they hold.
 
-use kinetix_core::Element;
+use kinetix_core::{Element, Position};
 use kinetix_data::{
     gear::{Ammunition, Arm, FightSkill, Gear},
     proficiency::Gain,
@@ -206,6 +206,11 @@ impl World {
         if let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) {
             player.hit_counts = false;
         }
+        // Those beside suffer a part of this same blow, so it is drawn first.
+        let cleave = self.cleave(id, from, to);
+        if cleave.is_some() {
+            self.settle(&mut attack.strike.blow);
+        }
         self.strike(Some(id), Aim::Creature(target), &attack.strike);
         let counts = self
             .creature(id)
@@ -220,7 +225,60 @@ impl World {
             };
             self.train(id, attack.skill as usize, tries);
         }
+        if let Some((beside, percent)) = cleave {
+            attack.strike.blow.lessen(percent);
+            for other in beside.into_iter().filter(|&other| other != target) {
+                if self.sweeps(id, other) {
+                    self.strike(Some(id), Aim::Creature(other), &attack.strike);
+                }
+            }
+        }
         true
+    }
+
+    /// Who stands beside the target, within reach, and the part of a blow
+    /// that what the player wears makes them suffer. `None` for no part.
+    ///
+    /// Two tiles count: those that touch both, on the arc of the weapon.
+    fn cleave(
+        &self,
+        id: CreatureId,
+        from: Position,
+        to: Position,
+    ) -> Option<(Vec<CreatureId>, u32)> {
+        let player = self.creature(id)?.player()?;
+        let worn = player.body.iter().flatten().filter(|item| {
+            let gear = self.types.gear(item.type_id);
+            gear.is_none_or(|gear| player.meets(gear))
+        });
+        let worn = worn.filter_map(|item| self.types.notes(item.type_id));
+        let percent: i32 = worn.map(|notes| i32::from(notes.cleave)).sum();
+        let percent = u32::try_from(percent).ok().filter(|&it| it > 0)?;
+        if crate::path::distance(from, to) != 1 {
+            return None;
+        }
+        let tiles = if from.x == to.x {
+            [to.offset(1, 0, 0), to.offset(-1, 0, 0)]
+        } else if from.y == to.y {
+            [to.offset(0, 1, 0), to.offset(0, -1, 0)]
+        } else {
+            let one = Position::new(from.x, to.y, to.z);
+            let other = Position::new(to.x, from.y, to.z);
+            [Some(one), Some(other)]
+        };
+        let there = tiles.into_iter().flatten();
+        let there = there.flat_map(|tile| self.creatures_at(tile)).collect();
+        Some((there, percent))
+    }
+
+    /// Draws how much a blow does.
+    fn settle(&mut self, blow: &mut Blow) {
+        let mut draw = |(least, most)| {
+            let drawn = self.chance.around_middle(least, most);
+            (drawn, drawn)
+        };
+        blow.amount = blow.amount.map(&mut draw);
+        blow.second = blow.second.map(|(element, amount)| (element, draw(amount)));
     }
 
     /// What the player would attack with now. `None` if it cannot.

@@ -8,9 +8,9 @@ use std::sync::Arc;
 use kinetix_core::{Element, Position, Resistances};
 use kinetix_data::{items::ItemTypes, raids::Happening};
 use kinetix_game::{
-    Act, Affliction, Ailment, Area, Attack, Beast, Blow, Boss, BossRank, Calling, Creature,
-    CreatureId, Dose, Drop, Ground, Heeds, MonsterKind, Odds, Preference, PreyBonus, Race,
-    RaidRefusal, Strike, Voices, Work, most_melee_damage,
+    Act, Affliction, Ailment, Allegiance, Area, Attack, Beast, Blow, Boss, BossRank, Calling,
+    Creature, CreatureId, Dose, Drop, Ground, Heeds, MonsterKind, Odds, Preference, PreyBonus,
+    Race, RaidRefusal, Strike, Voices, Work, most_melee_damage,
 };
 use mlua::{Table, Value};
 
@@ -482,6 +482,12 @@ fn read(
         let exclusive = flags.flag("isPreyExclusive")?.unwrap_or(false);
         kind.forgeable = flags.flag("isForgeCreature")?.unwrap_or(true);
         kind.preyable = !exclusive && flags.flag("isPreyable")?.unwrap_or(true);
+    }
+    let foes: Option<Vec<u8>> = mask.get("enemyFactions")?;
+    let foes = foes.unwrap_or_default();
+    match Allegiance::new(mask.small("faction", 0)?, &foes) {
+        Some(allegiance) => kind.allegiance = allegiance,
+        None => notes.push("it takes a side that does not exist".to_owned()),
     }
     if let Some(voices) = part("voices")? {
         kind.voices = self::voices(&voices)?;

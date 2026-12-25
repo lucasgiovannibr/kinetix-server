@@ -15,10 +15,10 @@ use kinetix_data::{
     spawns::Spawn,
 };
 use kinetix_game::{
-    Act, Affliction, Ailment, Aim, Area, Attack, Beast, Blow, Boss, BossRank, Charm, CharmOrder,
-    Creature, CreatureId, CreatureKind, Dose, Drop, GameEvent, MessageKind, MonsterKind, OwnCharm,
-    Player, PreyOrder, RaidRefusal, Refusal, Skill, Skull, SpellRules, Strike, Tactics, Tally,
-    Toll, Trigger, Work, World, slot,
+    Act, Affliction, Ailment, Aim, Allegiance, Area, Attack, Beast, Blow, Boss, BossRank, Charm,
+    CharmOrder, Creature, CreatureId, CreatureKind, Dose, Drop, GameEvent, MessageKind,
+    MonsterKind, OwnCharm, Player, PreyOrder, RaidRefusal, Refusal, Skill, Skull, SpellRules,
+    Strike, Tactics, Tally, Toll, Trigger, Work, World, slot,
 };
 
 const GRASS: u16 = 1;
@@ -34,6 +34,8 @@ const BACKPACK: u16 = 10;
 /// What the reward chest holds for each boss.
 const REWARDS: u16 = 19202;
 const CRATE: u16 = 11;
+/// Its blows reach who stands beside the target.
+const CLAYMORE: u16 = 12;
 const POOL: u16 = 2889;
 const MALE_CORPSE: u16 = 4240;
 
@@ -52,6 +54,7 @@ const ITEMS: &str = r#"<items>
 <item id="7" name="embers"/>
 <item id="8" name="bow"><attribute key="weaponType" value="distance"/><attribute key="ammoType" value="arrow"/><attribute key="range" value="6"/></item>
 <item id="9" name="arrow"><attribute key="weaponType" value="ammunition"/><attribute key="ammoType" value="arrow"/><attribute key="attack" value="25"/><attribute key="shootType" value="arrow"/><attribute key="maxhitchance" value="90"/></item>
+<item id="12" name="claymore"><attribute key="weaponType" value="sword"/><attribute key="attack" value="50"/><attribute key="cleavepercent" value="50"/></item>
 </items>"#;
 
 fn types() -> ItemTypes {
@@ -89,6 +92,7 @@ fn types() -> ItemTypes {
             },
         ),
         (SWORD, plain),
+        (CLAYMORE, plain),
         (CORPSE, holder),
         (
             MALE_CORPSE,
@@ -747,6 +751,88 @@ fn strong_monsters_push_what_is_in_their_way() {
     assert!(world.creature(bear).unwrap().position().x < at(12, 0).x);
     let hero = world.creature(hero).unwrap();
     assert!(hero.health() < hero.max_health());
+}
+
+#[test]
+fn monsters_that_take_sides_fight_each_other() {
+    const DEEP: u8 = 6;
+    const DEAD: u8 = 7;
+    const LION: u8 = 2;
+    let sided = |name: &str, side, foes: &[u8]| MonsterKind {
+        name: name.into(),
+        max_health: 5_000,
+        allegiance: Allegiance::new(side, foes).unwrap(),
+        ..rat()
+    };
+    let mut world = world(&[]);
+    world.define_monster(rat());
+    world.define_monster(sided("Deepling", DEEP, &[Allegiance::PLAYERS, DEAD]));
+    world.define_monster(sided("Deathling", DEAD, &[Allegiance::PLAYERS, DEEP]));
+    world.define_monster(sided("Lion", LION, &[3]));
+    // Someone watches from where they do not come.
+    let hero = world.add_creature(knight("Hero", 1, 200, at(10, 0)));
+    let mut born = |name: &str, x, y| world.create_monster(name, at(x, y), None, true).unwrap();
+    let deep = born("Deepling", 9, 9);
+    let dead = born("Deathling", 11, 9);
+    let (rat, lion) = (born("Rat", 10, 10), born("Lion", 10, 8));
+    let health = |world: &World, id| world.creature(id).unwrap().health();
+    assert!(world.may_harm(deep, dead).is_ok() && world.may_harm(dead, deep).is_ok());
+    for (by, target) in [
+        (deep, rat),
+        (rat, deep),
+        (lion, deep),
+        (lion, hero),
+        (deep, deep),
+    ] {
+        assert_eq!(world.may_harm(by, target).is_ok(), by == target);
+    }
+    // Players may hurt all of them, and most of them players.
+    assert!(world.may_harm(hero, lion).is_ok() && world.may_harm(deep, hero).is_ok());
+    // Without a player near them they fight each other.
+    world.set_target(deep, Some(dead));
+    world.set_target(dead, Some(deep));
+    live(&mut world, 3);
+    assert!(health(&world, deep) < 5_000 && health(&world, dead) < 5_000);
+    assert_eq!((health(&world, rat), health(&world, lion)), (60, 5_000));
+}
+
+#[test]
+fn a_cleaving_weapon_reaches_who_stands_beside_the_target() {
+    for (weapon, cleaves) in [(SWORD, false), (CLAYMORE, true)] {
+        let mut world = world(&[]);
+        world.define_monster(MonsterKind {
+            max_health: 100_000,
+            speed: 0,
+            attacks: Vec::new(),
+            ..rat()
+        });
+        let hero = world.add_creature(knight("Hero", 1, 200, at(10, 10)));
+        let mut rat = |x, y| world.create_monster("Rat", at(x, y), None, true).unwrap();
+        // Three in a row, one behind and one at the side of the hero.
+        let row = [rat(10, 9), rat(9, 9), rat(11, 9), rat(10, 8), rat(9, 10)];
+        let lost = |world: &World| row.map(|id| 100_000 - world.creature(id).unwrap().health());
+        world.equip(hero, vec![item(weapon, slot::LEFT_HAND, 1)]);
+        world.attack(hero, Some(row[0]));
+        live(&mut world, 60);
+        let first = lost(&world);
+        assert!(first[0] > 0);
+        if !cleaves {
+            assert_eq!(first[1..], [0; 4]);
+            continue;
+        }
+        // Half of each blow, but for what rounding changes.
+        for side in [first[1], first[2]] {
+            let half = first[0] / 2;
+            assert!(side.abs_diff(half) < 60, "{side} of {half}");
+        }
+        assert_eq!(first[3..], [0; 2]);
+        // From a corner, those between both.
+        world.attack(hero, Some(row[1]));
+        live(&mut world, 20);
+        let after = lost(&world);
+        assert!(after[0] > first[0] && after[4] > 0);
+        assert_eq!((after[2], after[3]), (first[2], 0));
+    }
 }
 
 #[test]

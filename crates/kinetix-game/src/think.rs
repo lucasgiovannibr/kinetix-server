@@ -288,9 +288,19 @@ impl World {
             .creatures_around(position, SIGHT, position.z..=position.z)
             .filter(|&other| other != id && self.is_prey(id, other))
             .collect();
+        // ASSUMED(15.40): those who take sides turn on players before other
+        // monsters, as in Canary.
+        let kinds: Vec<_> = prey
+            .iter()
+            .filter(|&&one| self.creature(one).is_none_or(|it| it.monster().is_some()))
+            .copied()
+            .collect();
+        let beast = |one| kinds.contains(&one);
         let near = |&one: &CreatureId| {
-            self.creature(one)
-                .map_or(u16::MAX, |it| distance(it.position, position))
+            let far = self
+                .creature(one)
+                .map_or(u16::MAX, |it| distance(it.position, position));
+            (beast(one), far)
         };
         let nearest = prey.iter().min_by_key(|one| near(one)).copied();
         let preference = kind.preference;
@@ -322,9 +332,12 @@ impl World {
                 0 => nearest,
                 1 => prey
                     .iter()
-                    .min_by_key(|&&one| self.creature(one).map(Creature::health))
+                    .min_by_key(|&&one| (beast(one), self.creature(one).map(Creature::health)))
                     .copied(),
-                2 => prey.iter().max_by_key(|one| harm(one)).copied(),
+                2 => prey
+                    .iter()
+                    .max_by_key(|one| (!beast(**one), harm(one)))
+                    .copied(),
                 _ => self.chance.pick(&prey).copied(),
             }
         };

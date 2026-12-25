@@ -154,6 +154,8 @@ pub struct MonsterKind {
     pub steady: u8,
     pub attackable: bool,
     pub hostile: bool,
+    /// Its side in the fights between monsters.
+    pub allegiance: crate::Allegiance,
     pub summonable: bool,
     pub convinceable: bool,
     pub illusionable: bool,
@@ -217,6 +219,7 @@ impl Default for MonsterKind {
             steady: 95,
             attackable: true,
             hostile: true,
+            allegiance: crate::Allegiance::default(),
             summonable: false,
             convinceable: false,
             illusionable: false,

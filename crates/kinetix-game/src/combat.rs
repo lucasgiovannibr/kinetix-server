@@ -51,6 +51,15 @@ pub struct Blow {
     pub origin: Origin,
 }
 
+impl Blow {
+    /// Leaves only a part of what it does, in a hundred.
+    pub(crate) fn lessen(&mut self, percent: u32) {
+        let part = |(least, most)| (share(least, percent), share(most, percent));
+        self.amount = self.amount.map(part);
+        self.second = self.second.map(|(element, amount)| (element, part(amount)));
+    }
+}
+
 impl Default for Blow {
     fn default() -> Self {
         Self {
@@ -220,8 +229,8 @@ impl World {
         if victim.monster().is_none() && victim.player().is_none() {
             return Err(Refusal::CannotAttackCreature);
         }
-        if player(one).is_none() && player(other).is_none() {
-            // Monsters leave each other alone.
+        // Monsters leave each other alone, unless they take sides.
+        if player(one).is_none() && !self.has_quarrel(one, other) {
             return Err(Refusal::CannotAttackCreature);
         }
         if one == other {
@@ -343,9 +352,7 @@ impl World {
             return;
         };
         let mut blow = strike.blow.clone();
-        blow.amount = blow
-            .amount
-            .map(|(least, most)| (share(least, percent), share(most, percent)));
+        blow.lessen(percent);
         let there = tiles.iter().flat_map(|&tile| self.creatures_at(tile));
         let there: Vec<_> = there
             .filter(|&target| {

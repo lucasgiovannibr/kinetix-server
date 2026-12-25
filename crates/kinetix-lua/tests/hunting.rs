@@ -12,7 +12,7 @@ use std::{env, fs, fs::File, path::PathBuf};
 use common::Game;
 use kinetix_core::{Element, Position, Spot};
 use kinetix_data::{items::ItemTypes, map::BaseMap};
-use kinetix_game::{Creature, CreatureId, GameEvent, MoveOrder, Player, UseOn, World};
+use kinetix_game::{Creature, CreatureId, GameEvent, MoveOrder, Player, STAFF, UseOn, World};
 use kinetix_lua::Folders;
 
 /// Grass outside of any protection zone.
@@ -311,6 +311,30 @@ fn monsters_fight_back(game: &mut Game) {
             .any(|event| matches!(event, GameEvent::Missile { .. } | GameEvent::Effect { .. })),
     );
     assert_eq!(game.position(), at);
+}
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn monsters_of_two_sides_fight_each_other() {
+    let mut game = start();
+    game.become_hunter(KNIGHT, 1_000);
+    // Monsters leave the staff alone, but wake when it comes.
+    game.change(|player| player.rank = STAFF);
+    for (one, other) in [
+        ("Deepling Guard", "Deathling Scout"),
+        ("Usurper Knight", "Lion Knight"),
+        ("Efreet", "Marid"),
+    ] {
+        let pair = [game.monster(one, 2, 0), game.monster(other, 2, 1)];
+        let whole = pair.map(|id| game.health(id));
+        game.live(15_000);
+        let left = pair.map(|id| game.health(id));
+        assert!(left[0] < whole[0] && left[1] < whole[1], "{one}: {left:?}");
+        for id in pair {
+            game.world.borrow_mut().remove_creature(id);
+        }
+        game.events();
+    }
 }
 
 /// Everything that follows `mark` between quotes, in the files of a folder.

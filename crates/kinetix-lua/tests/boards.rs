@@ -51,9 +51,11 @@ fn start() -> Game {
         canary: Some(canary),
     };
     game.engine.load(&folders).unwrap();
-    // The calendar runs once a year: here today is its second day.
+    // The calendar runs once a year: here today is its second day. Its days
+    // change at the hour of the server save.
     game.old(
-        "local config, day = AnniversaryCalendar.config, os.date('*t', os.time() - 36 * 3600)
+        "local hour = tonumber(configManager.getString(configKeys.GLOBAL_SERVER_SAVE_TIME):match('^%d+'))
+        local config, day = AnniversaryCalendar.config, os.date('*t', os.time() - (24 + hour) * 3600)
         config.startYear, config.startMonth, config.startDay = day.year, day.month, day.day
         local last = os.date('*t', os.time() + 60 * 86400)
         config.xpEnd = { year = last.year, month = last.month, day = last.day }",
