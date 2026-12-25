@@ -62,7 +62,10 @@ fn show(session: &mut Session, world: &World, id: CreatureId, action: BestiaryAc
                 .map(|(beast, _)| race_view(world, id, beast))
                 .collect();
             if !races.is_empty() {
-                session.write(|writer| protocol::bestiary_races(writer, &class, &races));
+                let masteries = world.animus_count(id);
+                session.write(|writer| {
+                    protocol::bestiary_races(writer, &class, &races, masteries);
+                });
             }
         }
         BestiaryAction::ListRaces(mut wanted) => {
@@ -73,7 +76,8 @@ fn show(session: &mut Session, world: &World, id: CreatureId, action: BestiaryAc
                 .filter_map(|&race| world.beast(race)?.beast.as_deref());
             let views = beasts.map(|beast| race_view(world, id, beast));
             let known: Vec<_> = views.filter(|view| view.stage > 0).collect();
-            session.write(|writer| protocol::bestiary_races(writer, "", &known));
+            let masteries = world.animus_count(id);
+            session.write(|writer| protocol::bestiary_races(writer, "", &known, masteries));
         }
         BestiaryAction::Show(race) => {
             let kind = world.beast(race);
@@ -93,6 +97,7 @@ fn race_view(world: &World, id: CreatureId, beast: &Beast) -> RaceView {
         stage: world.beast_stage(id, beast.race),
         stars: beast.stars,
         occurrence: beast.occurrence,
+        mastery: world.animus_bonus(id, beast.race),
     }
 }
 
@@ -143,6 +148,8 @@ fn beast_view(world: &World, id: CreatureId, kind: &MonsterKind, beast: &Beast) 
         race: beast.race,
         class: beast.class.to_string(),
         stage,
+        mastery: world.animus_bonus(id, beast.race),
+        masteries: world.animus_count(id),
         kills,
         steps: steps(beast),
         stars: beast.stars,

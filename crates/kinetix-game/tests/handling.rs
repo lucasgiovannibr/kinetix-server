@@ -220,6 +220,29 @@ fn a_key_puts_on_and_takes_off() {
     assert_eq!(world.count_carried(id, SHIELD, None), 1);
 }
 
+/// Neither the key nor the action bar says where the thing is.
+#[test]
+fn a_key_uses_what_is_in_a_backpack() {
+    let mut world = world();
+    let id = player(&mut world);
+    world.give(id, GOLD, 7).unwrap();
+    let mut order = kinetix_game::UseOrder {
+        spot: Spot::Body(0),
+        stack: 0,
+        type_id: GOLD,
+        on: kinetix_game::UseOn::Itself { window: 0 },
+    };
+    world.use_item(id, order, 20_000);
+    let told = told(&mut world).join(" ");
+    assert!(told.starts_with("Using one of 7 "), "{told}");
+    assert!(world.take_trigger().is_some());
+    let found = world.used(id, &order).unwrap();
+    assert_eq!(found.marks.type_id, GOLD);
+    // What the player does not have is not found.
+    order.type_id = ROPE;
+    assert!(world.used(id, &order).is_none());
+}
+
 #[test]
 fn a_chair_turns() {
     let mut world = world();

@@ -962,7 +962,7 @@ fn charms_work_as_often_as_they_say() {
             21,
             Tally {
                 kills: 9,
-                tracked: false,
+                ..Tally::default()
             },
         );
         for charm in [Charm::Wound, Charm::Numb] {

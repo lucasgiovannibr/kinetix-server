@@ -56,6 +56,13 @@ impl Draw<'_> {
 }
 
 impl World {
+    /// Whether a monster leaves nothing in its corpse.
+    #[must_use]
+    pub fn is_barren(&self, id: CreatureId) -> bool {
+        let monster = self.creature(id).and_then(Creature::monster);
+        monster.is_some_and(|monster| monster.is_barren)
+    }
+
     /// Makes a monster leave nothing, or what it usually does.
     pub fn set_barren(&mut self, id: CreatureId, barren: bool) {
         if let Some(monster) = self.creatures.get_mut(id).and_then(Creature::monster_mut) {

@@ -6,8 +6,8 @@
 use kinetix_core::Data;
 use kinetix_db::{
     Character, CharacterSave, Progress, StoredChronicle, StoredFall, StoredForging, StoredFriend,
-    StoredFriends, StoredGem, StoredPerk, StoredPrey, StoredVictim, StoredWeapon, StoredWeapons,
-    StoredWheel,
+    StoredFriends, StoredGem, StoredHunt, StoredPerk, StoredPrey, StoredVictim, StoredWeapon,
+    StoredWeapons, StoredWheel,
 };
 use kinetix_game::{
     Affliction, BossPlaces, Charm, Chronicle, Closet, Creature, CreatureId, CreatureKind, Fall,
@@ -117,7 +117,14 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     let hunts = &mut player.hunts;
     let tallies = stored.hunts.iter();
     hunts.tallies = tallies
-        .map(|&(race, kills, tracked)| (race, Tally { kills, tracked }))
+        .map(|hunt| {
+            let tally = Tally {
+                kills: hunt.kills,
+                tracked: hunt.tracked,
+                mastered: hunt.mastered,
+            };
+            (hunt.race, tally)
+        })
         .collect();
     for &(charm, tier, race) in &stored.charms {
         if let Some(own) = hunts.charms.get_mut(usize::from(charm)) {
@@ -265,7 +272,12 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             charm_echoes: player.hunts.echoes,
             charm_expansion: player.hunts.expansion,
             hunts: tallies
-                .map(|(&race, tally)| (race, tally.kills, tally.tracked))
+                .map(|(&race, tally)| StoredHunt {
+                    race,
+                    kills: tally.kills,
+                    tracked: tally.tracked,
+                    mastered: tally.mastered,
+                })
                 .collect(),
             charms: (0..)
                 .zip(player.hunts.charms)

@@ -110,6 +110,7 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             .is_none_or(|creature| creature.player().is_some());
         !is_player && world.remove_creature(who.0).is_some()
     })?;
+    natives.ask("is_barren", |world, who: Who| world.is_barren(who.0))?;
     natives.change("set_barren", |world, (who, barren): (Who, bool)| {
         world.set_barren(who.0, barren);
     })?;

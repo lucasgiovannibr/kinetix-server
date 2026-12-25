@@ -36,6 +36,8 @@ pub(crate) struct Quirks {
     pub reflects: Resistances,
     /// Hazards do not make it stronger.
     pub spared: bool,
+    /// One of the soulpit.
+    pub soul: Option<crate::soul::Soul>,
     /// The lowest hazard it was fought at.
     pub faced: Option<u16>,
 }

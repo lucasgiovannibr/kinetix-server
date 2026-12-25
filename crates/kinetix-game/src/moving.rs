@@ -167,6 +167,11 @@ impl World {
         spot: Spot,
         type_id: u16,
     ) -> Option<(Place, u64)> {
+        // A key or the action bar says only what, and it is taken from anywhere.
+        if spot == Spot::Body(0) {
+            let mut there = self.carried_of(id, type_id, None);
+            return there.next().map(|(place, number, _)| (place, number));
+        }
         let (place, item) = self.at_spot(id, spot)?;
         (item.type_id == type_id).then_some((place, item.id))
     }

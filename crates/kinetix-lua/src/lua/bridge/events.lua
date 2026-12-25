@@ -449,8 +449,8 @@ end
 function kinetix.hooks.death(who, corpse, killer, worst)
 	local lead = leader(killer)
 	local body = corpse and parts.monsters.kind_of(who) and old(corpse)
-	-- Some leave nothing that could be opened.
-	if body and body:isContainer() then
+	-- Some leave nothing, or nothing that could be opened.
+	if body and body:isContainer() and not native.is_barren(who) then
 		parts.callbacks("monsterOnDropLoot", old(who), body)
 		parts.callbacks("monsterPostDropLoot", old(who), body)
 	end
@@ -464,7 +464,10 @@ function kinetix.hooks.death(who, corpse, killer, worst)
 			each_event(one, "kill", function(run)
 				run(old(one), old(who), one == lead)
 			end)
-			parts.callbacks("playerOnKill", old(one), old(who), one == lead)
+			-- What is defeated in the soulpit counts for no task.
+			if not native.is_soul(who) then
+				parts.callbacks("playerOnKill", old(one), old(who), one == lead)
+			end
 		end
 	end
 	if native.monster_key(who) then

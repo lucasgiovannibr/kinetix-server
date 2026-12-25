@@ -15,13 +15,22 @@ use kinetix_core::{
 use kinetix_db::{
     Answer, Character, CharacterSave, Database, Delivery, LoadError, LoginError, Measure,
     OpenError, Opened, Pass, Report, Save, Skill, Storage, StorageError, StoredExiva, StoredFall,
-    StoredGem, StoredPerk, StoredPrey, StoredWeapon, StoredWheel,
+    StoredGem, StoredHunt, StoredPerk, StoredPrey, StoredWeapon, StoredWheel,
 };
 use sqlx::{AssertSqlSafe, MySqlPool, mysql::MySqlConnectOptions};
 
 const NOW: i64 = 1_800_000_000;
 const TOKEN: &str = "kinetix-automatic-test";
 const WORLD: u32 = 1;
+
+fn hunt(race: u16, kills: u32, tracked: bool, mastered: bool) -> StoredHunt {
+    StoredHunt {
+        race,
+        kills,
+        tracked,
+        mastered,
+    }
+}
 
 /// The tables of the website this crate reads, with the columns it uses.
 const WEBSITE: &str = "
@@ -74,7 +83,8 @@ CREATE TABLE player_charms (player_id INT, max_charm_points SMALLINT, max_minor_
   charm_expansion BOOLEAN, charms BLOB, `tracker list` BLOB);
 ALTER TABLE players ADD COLUMN prey_wildcard BIGINT NOT NULL DEFAULT 7,
   ADD COLUMN task_points BIGINT NOT NULL DEFAULT 0,
-  ADD COLUMN forge_dusts BIGINT NOT NULL DEFAULT 90, ADD COLUMN forge_dust_level BIGINT NOT NULL DEFAULT 121;
+  ADD COLUMN forge_dusts BIGINT NOT NULL DEFAULT 90, ADD COLUMN forge_dust_level BIGINT NOT NULL DEFAULT 121,
+  ADD COLUMN animus_mastery MEDIUMBLOB DEFAULT NULL;
 CREATE TABLE player_prey (player_id INT, slot TINYINT(1), state TINYINT(1), raceid VARCHAR(250), `option` TINYINT(1),
   bonus_type TINYINT(1), bonus_rarity TINYINT(1), bonus_percentage VARCHAR(250), bonus_time VARCHAR(250), free_reroll BIGINT, monster_list BLOB);
 INSERT INTO player_prey VALUES (1, 0, 2, '21', 1, 2, 9, '37', '3600', 1795943100000, NULL), (1, 2, 3, '0', 0, 4, 1, '5', '0', 0, X'15001600');
@@ -133,6 +143,7 @@ INSERT INTO player_spells VALUES (1, 'Light Healing'), (1, 'light healing');
 INSERT INTO accounts (id, lastday) VALUES (1, 1800086400), (2, 0);
 INSERT INTO players (id, account_id, name) VALUES (1, 1, 'Ana'), (2, 2, 'Beto'), (3, 1, 'Orphan'), (4, 1, 'Broken'),
   (5, 1, 'Eva'), (6, 1, 'Davi');
+UPDATE players SET animus_mastery = X'03007261740B00647261676F6E206C6F7264' WHERE id = 1;
 INSERT INTO player_items VALUES
   (1, 3, 101, 2854, 1, X'240126000000802C00000080'), (1, 6, 102, 3264, 1, ''),
   (1, 101, 103, 3031, 100, X'0F64'), (1, 101, 104, 2853, 1, ''), (1, 104, 105, 35283, 1755, X'16DB06'),
@@ -270,7 +281,14 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     assert_eq!(ana.progress.position, Position::new(32369, 32241, 7));
     assert_eq!(ana.items.len(), 9);
     assert_eq!(ana.progress.stash, [(236, 3), (3031, 70000)]);
-    assert_eq!(ana.progress.hunts, [(21, 40, true), (300, 7, true)]);
+    assert_eq!(
+        ana.progress.hunts,
+        [hunt(21, 40, true, false), hunt(300, 7, true, false)]
+    );
+    // Only the scripts know which races these are.
+    let brought = ana.data.iter().find(|(name, _)| name == "soulpit.brought");
+    let names = ["rat", "dragon lord"].map(|name| Data::Text(name.to_owned()));
+    assert_eq!(brought.unwrap().1, Data::List(names.to_vec()));
     let prey = &ana.progress.preys[0];
     assert_eq!((prey.race, prey.bonus, prey.seconds), (21, (2, 9), 3600));
     assert_eq!(
@@ -384,7 +402,11 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     };
     let progress = &mut ana.progress;
     progress.stash = vec![(236, 2), (3035, 9)];
-    progress.hunts = vec![(21, 41, true), (22, 1, false), (300, 7, false)];
+    progress.hunts = vec![
+        hunt(21, 41, true, true),
+        hunt(22, 0, false, true),
+        hunt(300, 7, false, false),
+    ];
     progress.charms = vec![(4, 1, 22)];
     progress.preys[1].choices = vec![9, 10];
     progress.preys[2] = StoredPrey::default();
@@ -1000,6 +1022,14 @@ async fn what_scripts_keep_goes_with_the_items(fixture: &Fixture) {
     let mut ana = storage.load(pass(1)).await.unwrap();
     let kept = [
         ("boss.cooldown".to_owned(), Data::Whole(150)),
+        (
+            "soulpit.brought".to_owned(),
+            Data::List(
+                ["rat", "dragon lord"]
+                    .map(|it| Data::Text(it.into()))
+                    .to_vec(),
+            ),
+        ),
         ("spell.light healing".to_owned(), Data::Whole(1)),
         ("storage.30001".to_owned(), Data::Whole(2)),
     ];
@@ -1033,7 +1063,10 @@ async fn what_scripts_keep_goes_with_the_items(fixture: &Fixture) {
     ]);
     for (value, leaving) in [(Data::Whole(5), false), (list.clone(), true)] {
         let mut good = save_of(&ana, leaving);
-        good.data = vec![("chest".into(), Some(value))];
+        good.data = vec![
+            ("chest".into(), Some(value)),
+            ("soulpit.brought".into(), None),
+        ];
         storage.save(together(vec![good]));
     }
     ana.data = vec![

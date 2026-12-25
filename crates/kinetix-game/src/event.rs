@@ -487,6 +487,8 @@ pub enum GameEvent {
         who: Named,
         position: Position,
         experience: u64,
+        /// What animus mastery added, in thousandths.
+        mastery: u16,
         color: u8,
     },
     HealthChanged {

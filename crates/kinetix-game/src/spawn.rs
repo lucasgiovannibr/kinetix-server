@@ -240,6 +240,10 @@ impl World {
 
     /// Makes a monster serve someone, or no one.
     pub fn set_master(&mut self, id: CreatureId, master: Option<CreatureId>) {
+        // No one tames what the soulpit called.
+        if self.is_soul(id) {
+            return;
+        }
         let master = master.map(|master| self.leader(master));
         let Some(creature) = self.creatures.get_mut(id) else {
             return;

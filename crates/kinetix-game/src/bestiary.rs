@@ -48,6 +48,8 @@ pub struct Tally {
     pub kills: u32,
     /// Shown in the tracker of the client.
     pub tracked: bool,
+    /// Whether its soul was defeated in the soulpit.
+    pub mastered: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -234,7 +236,7 @@ impl World {
         let tracked = hunts.tallies.values().filter(|tally| tally.tracked);
         let has_room = tracked.count() < MOST;
         // Only what was killed once is there to be tracked.
-        if let Some(tally) = hunts.tallies.get_mut(&race)
+        if let Some(tally) = hunts.tallies.get_mut(&race).filter(|it| it.kills > 0)
             && (has_room || !on)
         {
             tally.tracked = on;

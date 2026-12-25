@@ -62,8 +62,7 @@ pub struct Progress {
     pub charm_points: u32,
     pub charm_echoes: u32,
     pub charm_expansion: bool,
-    /// Races with how many were killed and whether they are tracked.
-    pub hunts: Vec<(u16, u32, bool)>,
+    pub hunts: Vec<StoredHunt>,
     /// Charms with their tier and the race each works against.
     pub charms: Vec<(u8, u8, u16)>,
     pub prey_cards: u32,
@@ -97,6 +96,16 @@ pub struct Progress {
     pub conditions: Option<Value>,
     /// Spells, with the unix time when each can be cast again.
     pub spell_waits: Vec<(u16, u64)>,
+}
+
+/// What a character did with one race of monsters.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, sqlx::FromRow)]
+pub struct StoredHunt {
+    pub race: u16,
+    pub kills: u32,
+    pub tracked: bool,
+    /// Its soul was defeated in the soulpit.
+    pub mastered: bool,
 }
 
 /// A monster hunted with a bonus.
@@ -324,8 +333,8 @@ impl Progress {
             }
         }
         self.hunts = sqlx::query_as(
-            "SELECT race, kills, tracked <> 0 FROM character_hunts WHERE character_id = ? \
-             ORDER BY race",
+            "SELECT race, kills, tracked <> 0 AS tracked, mastered <> 0 AS mastered \
+             FROM character_hunts WHERE character_id = ? ORDER BY race",
         )
         .bind(id)
         .fetch_all(&mut *connection)
@@ -514,14 +523,17 @@ impl Progress {
             }
         }
         let known = before.map_or(&[][..], |old| &old.hunts);
-        let hunts = altered(&self.hunts, known, |hunt| hunt.0);
+        let hunts = altered(&self.hunts, known, |hunt| hunt.race);
         let hunts = hunts
-            .map(|&(race, kills, tracked)| [race.into(), kills, tracked.into()])
+            .map(|hunt| {
+                let (tracked, mastered) = (hunt.tracked.into(), hunt.mastered.into());
+                [hunt.race.into(), hunt.kills, tracked, mastered]
+            })
             .collect();
         write_changed(
             connection,
             "character_hunts",
-            ["race", "kills", "tracked"],
+            ["race", "kills", "tracked", "mastered"],
             id,
             hunts,
         )
@@ -644,19 +656,19 @@ fn altered<'a, T: PartialEq, K: Ord>(
 }
 
 /// Writes rows of three values, the first one being their key.
-async fn write_changed(
+async fn write_changed<const N: usize>(
     connection: &mut MySqlConnection,
     table: &str,
-    columns: [&str; 3],
+    columns: [&str; N],
     id: u32,
-    rows: Vec<[u32; 3]>,
+    rows: Vec<[u32; N]>,
 ) -> Result<(), sqlx::Error> {
     if rows.is_empty() {
         return Ok(());
     }
-    let [key, second, third] = columns;
     let mut query = QueryBuilder::<MySql>::new(format!(
-        "INSERT INTO {table} (character_id, {key}, {second}, {third}) "
+        "INSERT INTO {table} (character_id, {}) ",
+        columns.join(", ")
     ));
     query.push_values(rows, |mut row, values| {
         row.push_bind(id);
@@ -664,8 +676,12 @@ async fn write_changed(
             row.push_bind(value);
         }
     });
+    // The first one is what tells the rows apart.
+    let values = columns.iter().skip(1);
+    let values: Vec<_> = values.map(|it| format!("{it} = new.{it}")).collect();
     query.push(format!(
-        " AS new ON DUPLICATE KEY UPDATE {second} = new.{second}, {third} = new.{third}"
+        " AS new ON DUPLICATE KEY UPDATE {}",
+        values.join(", ")
     ));
     query.build().execute(&mut *connection).await?;
     Ok(())

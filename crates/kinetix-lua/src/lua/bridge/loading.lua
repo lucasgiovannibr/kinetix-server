@@ -54,6 +54,7 @@ local function replace()
 	parts.bosses.after_library()
 	parts.records.after_library()
 	parts.hazard.after_library()
+	parts.soulpit.after_library()
 end
 
 return function(folder)
@@ -161,6 +162,14 @@ return function(folder)
 		["quests/the_primal_ordeal/creaturescripts_the_primal_menace_killed.lua"] = true,
 		["eventcallbacks/monster/ondroploot_hazard.lua"] = true,
 		["eventcallbacks/party/on_disband.lua"] = true,
+		-- In `soulpit.lua`.
+		["quests/soulpit/exalted_core.lua"] = true,
+		["quests/soulpit/ondroploot_soul_core.lua"] = true,
+		["quests/soulpit/soul_prism.lua"] = true,
+		["quests/soulpit/soulpit_creatureevents.lua"] = true,
+		["quests/soulpit/soulpit_fight.lua"] = true,
+		["quests/soulpit/soulpit_intensehex.lua"] = true,
+		["quests/soulpit/soulpit_opressor.lua"] = true,
 		-- In `records.lua`.
 		["actions/other/outfit_memorial.lua"] = true,
 	}
@@ -194,6 +203,7 @@ return function(folder)
 	parts.npcs.take_over()
 	run_folder(pack .. "/npc")
 	parts.records.after_scripts()
+	parts.soulpit.after_scripts()
 	parts.follow_arrivals()
 	table.insert(kinetix.after_loading, parts.monsters.finish)
 	table.insert(kinetix.after_loading, parts.npcs.finish)

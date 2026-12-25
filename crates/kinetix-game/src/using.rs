@@ -10,7 +10,7 @@ use kinetix_core::{Attributes, Position, Spot};
 use kinetix_data::items::Layer;
 
 use crate::{
-    CreatureId, Deal, GameEvent, ItemHandle, Mark, PartyId, Refusal, World,
+    CreatureId, Deal, GameEvent, ItemHandle, Mark, MessageKind, PartyId, Refusal, World,
     depot::locker,
     heed::{Hurt, Origin},
     item::{ItemRef, Place},
@@ -257,6 +257,9 @@ impl World {
         {
             return Err(Refusal::NotInvited);
         }
+        if order.spot == Spot::Body(0) {
+            self.tell_what_is_left(id, order.type_id);
+        }
         self.triggers.push_back(Trigger::Use {
             id,
             order,
@@ -264,6 +267,16 @@ impl World {
             now,
         });
         Ok(())
+    }
+
+    /// For who uses something without seeing it.
+    fn tell_what_is_left(&mut self, id: CreatureId, type_id: u16) {
+        let text = match self.count_carried(id, type_id, None) {
+            0 => return,
+            1 => format!("Using the last {}...", self.types.name(type_id)),
+            count => format!("Using one of {count} {}...", self.types.plural(type_id)),
+        };
+        self.tell(id, MessageKind::Hotkey, &text);
     }
 
     /// Next thing scripts may answer to. Take them all after every change.

@@ -200,7 +200,7 @@ fn a_concoction_works_and_wears_off() {
     };
     assert_eq!(active(&game), [36_728, 36_729, 36_736]);
     // What each one loses to fifty of fire, from nobody and from the other.
-    let strike = |game: &Game| {
+    let strike_once = |game: &Game| {
         check(
             game,
             "me:addHealth(me:getMaxHealth())
@@ -213,6 +213,11 @@ fn a_concoction_works_and_wears_off() {
             let creature = world.creature(id).unwrap();
             creature.max_health() - creature.health()
         })
+    };
+    // The least of some, as any of them may be a critical hit.
+    let strike = |game: &Game| {
+        let hits = [(); 4].map(|()| strike_once(game));
+        [0, 1].map(|who| hits.iter().map(|hit| hit[who]).min().unwrap())
     };
     // Half between players, and eight in a hundred less or more.
     assert_eq!(strike(&game), [46, 27]);

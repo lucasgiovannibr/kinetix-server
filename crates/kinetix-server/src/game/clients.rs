@@ -720,6 +720,7 @@ impl Sessions {
                 who,
                 position,
                 experience,
+                mastery,
                 color,
             } => {
                 let points = if experience == 1 { "point" } else { "points" };
@@ -729,7 +730,12 @@ impl Sessions {
                     } else {
                         (Counted::ExperienceOfOthers, &*who.name)
                     };
-                    let text = format!("{name} gained {experience} experience {points}.");
+                    let mut text = format!("{name} gained {experience} experience {points}.");
+                    // ASSUMED(15.40): the words of Canary, only for who has it.
+                    if mastery > 0 && viewer == who.id {
+                        let (whole, part) = (mastery / 10, mastery % 10);
+                        text += &format!(" (animus mastery bonus {whole}.{part}%)");
+                    }
                     session.write(|writer| {
                         let amounts = [(experience, color), (0, 0)];
                         protocol::counted(writer, kind, position, amounts, &text);

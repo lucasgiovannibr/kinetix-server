@@ -92,9 +92,12 @@ pub struct RaceView {
     pub stage: u8,
     pub stars: u8,
     pub occurrence: u8,
+    /// What animus mastery adds to its experience, in thousandths.
+    pub mastery: u16,
 }
 
-pub fn bestiary_races(writer: &mut Writer, class: &str, races: &[RaceView]) {
+/// The last number is how many masteries the player has.
+pub fn bestiary_races(writer: &mut Writer, class: &str, races: &[RaceView], masteries: u16) {
     writer.u8(0xD6).text(class);
     list(writer, races, word, |writer, view| {
         // Whether its echo warden was defeated.
@@ -102,10 +105,9 @@ pub fn bestiary_races(writer: &mut Writer, class: &str, races: &[RaceView]) {
         if view.stage != 0 {
             writer.u8(view.stars).u8(view.occurrence);
         }
-        // What animus mastery gives.
-        writer.u16(0);
+        writer.u16(view.mastery);
     });
-    writer.u16(0);
+    writer.u16(masteries);
 }
 
 /// Something a monster may leave. Without a name it is only known that there
@@ -123,6 +125,10 @@ pub struct BeastView {
     pub race: u16,
     pub class: String,
     pub stage: u8,
+    /// What animus mastery adds to its experience, in thousandths.
+    pub mastery: u16,
+    /// Of all races.
+    pub masteries: u16,
     pub kills: u32,
     pub steps: [u16; 3],
     pub stars: u8,
@@ -146,8 +152,9 @@ pub struct BeastView {
 /// A page tells more the more is known.
 pub fn bestiary_page(writer: &mut Writer, view: &BeastView) {
     writer.u8(0xD7).u16(view.race).text(&view.class);
-    // Two values of animus mastery.
-    writer.u8(view.stage).u16(0).u16(0).u32(view.kills);
+    writer.u8(view.stage);
+    writer.u16(view.mastery).u16(view.masteries);
+    writer.u32(view.kills);
     for step in view.steps {
         writer.u16(step);
     }
@@ -283,14 +290,15 @@ mod tests {
             stage: 1,
             stars: 2,
             occurrence: 3,
+            mastery: 21,
         };
         let unknown = RaceView {
             race: 22,
             ..RaceView::default()
         };
-        let races = bytes(|w| bestiary_races(w, "", &[known, unknown]));
+        let races = bytes(|w| bestiary_races(w, "", &[known, unknown], 10));
         let expected = [
-            0xD6, 0, 0, 2, 0, 21, 0, 0, 1, 2, 3, 0, 0, 22, 0, 0, 0, 0, 0, 0, 0,
+            0xD6, 0, 0, 2, 0, 21, 0, 0, 1, 2, 3, 21, 0, 22, 0, 0, 0, 0, 0, 10, 0,
         ];
         assert_eq!(races, expected);
         let one = CharmView {

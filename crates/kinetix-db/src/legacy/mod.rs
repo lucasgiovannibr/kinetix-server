@@ -156,6 +156,7 @@ pub async fn read(
     wardrobe::take(&mut character);
     hunts::take_kills(&mut character);
     hunts::take_charms(&mut character, old, id).await?;
+    hunts::take_masteries(&mut character, old, id).await?;
     hunts::take_preys(&mut character, old, id).await?;
     let (dust, limit) = hunts::read_dust(old, id).await?;
     character.progress.dust = dust;

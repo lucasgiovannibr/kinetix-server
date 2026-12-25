@@ -26,7 +26,7 @@ const SLIVERS: (u32, u32) = (3, 7);
 
 const ICON_KEY: &str = "forge";
 /// List of the client with what changes a monster, and the two in it.
-const ICONS: u8 = 1;
+pub(crate) const ICONS: u8 = 1;
 const INFLUENCED: u8 = 4;
 const FIENDISH: u8 = 5;
 
@@ -36,6 +36,11 @@ pub(crate) struct Touched {
     influenced: Vec<CreatureId>,
     /// And until when.
     fiendish: Vec<(CreatureId, u64)>,
+}
+
+/// The health of a monster made stronger this many times.
+pub(crate) fn raised_health(health: u32, stacks: u8) -> u32 {
+    share(health, 135 + 15 * u32::from(stacks))
 }
 
 impl World {
@@ -77,7 +82,12 @@ impl World {
 
     /// Times the experience of a monster is given.
     pub(crate) fn forge_experience(&self, id: CreatureId) -> u64 {
-        1 + u64::from(self.forge_stacks(id) >= 10)
+        match self.forge_stacks(id) {
+            // The last one of the soulpit gives 2800% more, as players tell.
+            crate::soul::LAST_STACKS.. => 29,
+            10.. => 2,
+            _ => 1,
+        }
     }
 
     /// Whether the forge can touch a monster.
@@ -125,7 +135,7 @@ impl World {
         let Some(creature) = self.creatures.get_mut(id) else {
             return;
         };
-        let health = share(creature.max_health(), 135 + 15 * u32::from(stacks));
+        let health = raised_health(creature.max_health(), stacks);
         creature.set_max_health(health);
         creature.gain_health(u32::MAX);
         if let Some(monster) = creature.monster_mut() {
@@ -211,7 +221,8 @@ impl World {
     /// Dust for who killed a monster and for the party that shares with it.
     pub(crate) fn share_dust(&mut self, monster: CreatureId, killer: CreatureId) {
         let stacks = u32::from(self.forge_stacks(monster));
-        if stacks == 0 {
+        // The soulpit has its own prize.
+        if stacks == 0 || self.is_soul(monster) {
             return;
         }
         let killer = self.leader(killer);

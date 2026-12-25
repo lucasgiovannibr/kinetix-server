@@ -10,7 +10,7 @@ use sqlx::{MySqlPool, Row, mysql::MySqlRow};
 use crate::{
     Character,
     character::number,
-    progress::{StoredPrey, races},
+    progress::{StoredHunt, StoredPrey, races},
 };
 
 /// The value for each race comes after this one.
@@ -36,11 +36,15 @@ pub fn take_kills(character: &mut Character) {
             && race > 0
             && kills > 0
         {
-            hunts.push((race, kills, false));
+            hunts.push(StoredHunt {
+                race,
+                kills,
+                ..StoredHunt::default()
+            });
         }
         false
     });
-    hunts.sort_unstable();
+    hunts.sort_unstable_by_key(|hunt| hunt.race);
 }
 
 pub async fn take_charms(
@@ -73,8 +77,8 @@ pub async fn take_charms(
     progress.charm_echoes = echoes.saturating_sub(given);
     let tracked = bytes("tracked")?.unwrap_or_default();
     for race in races(&tracked) {
-        if let Some(hunt) = progress.hunts.iter_mut().find(|hunt| hunt.0 == race) {
-            hunt.2 = true;
+        if let Some(hunt) = progress.hunts.iter_mut().find(|hunt| hunt.race == race) {
+            hunt.tracked = true;
         }
     }
     Ok(())
@@ -166,12 +170,46 @@ pub async fn take_preys(
         // It counted from one.
         progress.boss_removals = number::<u8>(&row, "removeTimes")?.saturating_sub(1);
         for race in races(&row.try_get::<Vec<u8>, _>("tracker")?) {
-            if let Some(hunt) = progress.hunts.iter_mut().find(|hunt| hunt.0 == race) {
-                hunt.2 = true;
+            if let Some(hunt) = progress.hunts.iter_mut().find(|hunt| hunt.race == race) {
+                hunt.tracked = true;
             }
         }
     }
     Ok(())
+}
+
+/// The names of the monsters whose soul was defeated. Only the scripts know
+/// which race each one is, so they stay with the data until the first arrival.
+pub async fn take_masteries(
+    character: &mut Character,
+    old: &MySqlPool,
+    id: u32,
+) -> Result<(), sqlx::Error> {
+    let bytes: Option<Vec<u8>> =
+        sqlx::query_scalar("SELECT animus_mastery FROM players WHERE id = ?")
+            .bind(id)
+            .fetch_one(old)
+            .await?;
+    let names = texts(&bytes.unwrap_or_default());
+    if !names.is_empty() {
+        let names = names.into_iter().map(Data::Text).collect();
+        let place = "soulpit.brought".to_owned();
+        character.data.push((place, Data::List(names)));
+    }
+    Ok(())
+}
+
+/// Texts one after the other, each with its length before it.
+fn texts(mut bytes: &[u8]) -> Vec<String> {
+    let mut found = Vec::new();
+    while let Some((length, rest)) = bytes.split_first_chunk() {
+        let Some((text, rest)) = rest.split_at_checked(u16::from_le_bytes(*length).into()) else {
+            break;
+        };
+        found.push(String::from_utf8_lossy(text).into_owned());
+        bytes = rest;
+    }
+    found
 }
 
 /// Two bytes of the race and one of the tier for each charm.

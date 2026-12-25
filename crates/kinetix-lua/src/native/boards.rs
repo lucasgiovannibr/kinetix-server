@@ -3,7 +3,7 @@
 
 //! What the store, the calendar and the task board change in the game.
 
-use kinetix_game::{Creature, Elite, Player, Quarry, Talisman};
+use kinetix_game::{Act, Attack, Creature, Elite, Might, Player, Quarry, Talisman};
 use mlua::Table;
 
 use crate::{context::Context, object::Who};
@@ -44,10 +44,54 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("spare_hazard", |world, (who, spared): (Who, bool)| {
         world.spare_hazard(who.0, spared);
     })?;
+    souls(natives)?;
     natives.add("set_quarries", |lua, (who, list): (Who, Vec<Table>)| {
         let quarries = list.iter().map(quarry).collect::<mlua::Result<_>>()?;
         Context::of(lua)?.world().set_quarries(who.0, quarries);
         Ok(())
+    })
+}
+
+/// The soulpit and animus mastery.
+fn souls(natives: &Natives<'_>) -> mlua::Result<()> {
+    natives.change(
+        "embrace",
+        |world, (who, stacks, might): (Who, u8, Option<String>)| {
+            let might = might.and_then(|might| match &*might {
+                "overpower" => Some(Might::Overpower),
+                "enrage" => Some(Might::Enrage),
+                _ => None,
+            });
+            world.embrace(who.0, stacks, might)
+        },
+    )?;
+    natives.ask("is_soul", |world, who: Who| world.is_soul(who.0))?;
+    // A spell of a script, how often it may come, in milliseconds, and its
+    // chance each time, in a hundred.
+    natives.change(
+        "teach_spell",
+        |world, (who, name, every_ms, chance): (Who, String, u32, u8)| {
+            let attack = Attack {
+                every_ms,
+                chance,
+                range: 0,
+                act: Act::Script {
+                    name: name.into(),
+                    amount: (0, 0),
+                },
+            };
+            world.teach_attack(who.0, attack)
+        },
+    )?;
+    natives.ask("has_animus", |world, (who, race): (Who, u16)| {
+        world.has_animus(who.0, race)
+    })?;
+    natives.ask("animus_count", |world, who: Who| world.animus_count(who.0))?;
+    natives.change("set_animus", |world, (who, race, on): (Who, u16, bool)| {
+        world.set_animus(who.0, race, on)
+    })?;
+    natives.change("master_soul", |world, (who, race): (Who, u16)| {
+        world.master_soul(who.0, race);
     })
 }
 

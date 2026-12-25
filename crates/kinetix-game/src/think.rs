@@ -493,6 +493,10 @@ impl World {
                 && self.chance.percent(calling.chance.into())
                 && let Some(helper) = self.create_monster(&calling.name, position, Some(id), false)
             {
+                // Whoever a soul calls is as strong as it is.
+                if self.is_soul(id) {
+                    self.embrace(helper, self.forge_stacks(id), None);
+                }
                 helpers.push(helper);
                 self.show_effect(position, effect::MAGIC_BLUE);
                 if let Some(place) = self.creature(helper).map(Creature::position) {

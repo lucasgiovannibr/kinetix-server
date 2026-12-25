@@ -36,7 +36,7 @@ pub use legacy::ImportError;
 pub use login::{LoginError, Pass};
 pub use market::MarketState;
 pub use proficiency::{StoredPerk, StoredWeapon, StoredWeapons};
-pub use progress::{Progress, Skill, StoredForging, StoredPrey};
+pub use progress::{Progress, Skill, StoredForging, StoredHunt, StoredPrey};
 pub use report::{Answer, Report, Waiting};
 pub use storage::{
     CharacterSave, Delivery, LoadError, Opened, Request, Save, Storage, StorageError,

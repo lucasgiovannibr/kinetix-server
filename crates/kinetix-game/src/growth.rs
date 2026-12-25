@@ -318,8 +318,13 @@ impl World {
             return Edge::default();
         };
         if let Some(monster) = creature.monster() {
+            let more = match self.might(id) {
+                Some(crate::Might::Overpower) => crate::soul::OVERPOWER,
+                _ => (0, 0),
+            };
             return Edge {
-                critical_chance: monster.kind.critical_chance,
+                critical_chance: monster.kind.critical_chance.saturating_add(more.0),
+                critical_damage: more.1,
                 ..Edge::default()
             };
         }
@@ -335,10 +340,10 @@ impl World {
 
     /// Hundredths of its damage a creature deals.
     pub(crate) fn strength_dealt(&self, id: CreatureId) -> u32 {
-        self.strengths(id)
-            .fold(self.forge_attack(id), |percent, strength| {
-                percent * u32::from(strength.dealt_percent) / 100
-            })
+        let own = self.enraged(id, self.forge_attack(id), true);
+        self.strengths(id).fold(own, |percent, strength| {
+            percent * u32::from(strength.dealt_percent) / 100
+        })
     }
 
     /// Hundredths of its damage of an element, for what makes it stronger.
@@ -355,7 +360,8 @@ impl World {
     }
 
     pub(crate) fn strength_received(&self, id: CreatureId) -> u32 {
-        self.strengths(id).fold(100, |percent, strength| {
+        let own = self.enraged(id, 100, false);
+        self.strengths(id).fold(own, |percent, strength| {
             percent * u32::from(strength.received_percent) / 100
         })
     }
@@ -567,6 +573,11 @@ impl World {
 
     /// Gives experience as it is, without any rate.
     pub fn add_experience(&mut self, id: CreatureId, amount: u64) {
+        self.gain_experience(id, amount, 0);
+    }
+
+    /// Experience with what a mastery added to it, in thousandths.
+    fn gain_experience(&mut self, id: CreatureId, amount: u64, mastery: u16) {
         self.set_experience(id, |experience| experience.saturating_add(amount));
         if amount == 0 {
             return;
@@ -579,6 +590,7 @@ impl World {
                 who: victim,
                 position,
                 experience: amount,
+                mastery,
                 color: COLOR,
             });
         }
@@ -603,6 +615,8 @@ impl World {
             false => 1_000,
         };
         let rate = rate * f64::from(hazard) / 1_000.0;
+        let mastery = self.animus_bonus(id, race);
+        let rate = rate * f64::from(1_000 + u32::from(mastery)) / 1_000.0;
         let gained = times(amount, if boosted { rate * 2.0 } else { rate });
         // Earning as much as the level brings the soul back for a while.
         const SOUL_MS: u64 = 4 * 60_000;
@@ -615,7 +629,7 @@ impl World {
             }
             player.soul_until = now + SOUL_MS;
         }
-        self.add_experience(id, gained);
+        self.gain_experience(id, gained, mastery);
         self.tire(id);
     }
 
