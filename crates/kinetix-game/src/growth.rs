@@ -91,6 +91,15 @@ const RESTED: u16 = 39 * 60;
 /// Below these, everyone learns less.
 pub(crate) const TIRED: u16 = 14 * 60;
 
+/// What makes the experience of a kill worth more.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Prized {
+    /// Number of the kind in the bestiary, or zero.
+    pub race: u16,
+    /// Whether it was a danger as a hazard says.
+    pub is_hazardous: bool,
+}
+
 fn times(amount: u64, rate: f64) -> u64 {
     // Large amounts lose nothing that matters, and the result stops at the
     // limits of the type.
@@ -576,7 +585,8 @@ impl World {
     }
 
     /// Experience of a monster, with the rates of the world and of the player.
-    pub(crate) fn learn(&mut self, id: CreatureId, amount: u64, race: u16) {
+    pub(crate) fn learn(&mut self, id: CreatureId, amount: u64, from: Prized) {
+        let race = from.race;
         let unix = self.unix_time();
         let prey = self.prey_bonus(id, race, crate::PreyBonus::Experience);
         let boosted = race != 0 && race == self.boosted.beast;
@@ -588,6 +598,11 @@ impl World {
         let rate = rate * f64::from(100 + prey) / 100.0;
         let more = player.boosts().percent() + u32::from(self.rates.head_start(player.level));
         let rate = rate * f64::from(100 + more) / 100.0;
+        let hazard = match from.is_hazardous {
+            true => self.hazard_experience(id),
+            false => 1_000,
+        };
+        let rate = rate * f64::from(hazard) / 1_000.0;
         let gained = times(amount, if boosted { rate * 2.0 } else { rate });
         // Earning as much as the level brings the soul back for a while.
         const SOUL_MS: u64 = 4 * 60_000;

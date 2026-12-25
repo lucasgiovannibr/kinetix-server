@@ -7,7 +7,7 @@ use kinetix_core::Position;
 
 use crate::{
     Creature, CreatureId, GameEvent, MessageKind, Refusal, Trigger, World, condition::Ailment,
-    pvp::Skull, vocation::Vocation,
+    growth::Prized, pvp::Skull, vocation::Vocation,
 };
 
 /// Never used again once the party ends.
@@ -496,7 +496,11 @@ impl World {
             it.people.retain(|&one| one != id);
             it.hunt.leave(number);
         }
+        let others: Vec<_> = self.companions(id).collect();
         self.set_party(id, None);
+        for other in others {
+            self.show_hazard(other);
+        }
         self.triggers.push_back(Trigger::Party {
             id,
             party,
@@ -536,6 +540,7 @@ impl World {
         if let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) {
             player.party = party;
         }
+        self.show_hazard(id);
     }
 
     fn people_of(&self, party: PartyId) -> Vec<CreatureId> {
@@ -665,7 +670,7 @@ impl World {
     }
 
     /// Splits what a monster gave. `whole` is all it gives, whoever earns it.
-    pub fn split_experience(&mut self, party: PartyId, amount: u64, whole: u64, race: u16) {
+    pub fn split_experience(&mut self, party: PartyId, amount: u64, whole: u64, prey: Prized) {
         let people = self.people_of(party);
         let mut callings: Vec<_> = people
             .iter()
@@ -677,7 +682,7 @@ impl World {
         let count = u64::try_from(people.len().max(1)).unwrap_or(1);
         let each = share_of(amount, whole, callings.len(), count);
         for person in people {
-            self.learn(person, each, race);
+            self.learn(person, each, prey);
         }
     }
 

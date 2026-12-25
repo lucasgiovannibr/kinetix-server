@@ -3,7 +3,7 @@
 
 //! What scripts know about parties and change in them.
 
-use kinetix_game::{Party, PartyId, World};
+use kinetix_game::{Party, PartyId, Prized, World};
 
 use super::{Natives, all};
 use crate::object::Who;
@@ -58,6 +58,6 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
         },
     )?;
     natives.change("party_teach", |world, (party, amount): (u32, u64)| {
-        world.split_experience(PartyId(party), amount, amount, 0);
+        world.split_experience(PartyId(party), amount, amount, Prized::default());
     })
 }

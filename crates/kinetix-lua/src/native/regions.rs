@@ -27,6 +27,7 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
                 return false;
             };
             match name.as_str() {
+                "is_hazardous" => region.is_hazardous = value,
                 "bars_servants" => region.bars_servants = value,
                 "keeps_monsters" => region.keeps_monsters = value,
                 _ => return false,

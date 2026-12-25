@@ -34,6 +34,10 @@ pub(crate) struct Quirks {
     /// Added to the defense of its kind.
     pub defense: i32,
     pub reflects: Resistances,
+    /// Hazards do not make it stronger.
+    pub spared: bool,
+    /// The lowest hazard it was fought at.
+    pub faced: Option<u16>,
 }
 
 /// The client shows no more than this.
@@ -104,7 +108,7 @@ impl Creature {
 }
 
 impl World {
-    fn quirks(&mut self, id: CreatureId) -> Option<&mut Quirks> {
+    pub(crate) fn quirks(&mut self, id: CreatureId) -> Option<&mut Quirks> {
         let creature = self.creatures.get_mut(id)?;
         Some(creature.quirks.get_or_insert_default())
     }

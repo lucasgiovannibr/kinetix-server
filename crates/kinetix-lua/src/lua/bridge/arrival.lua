@@ -36,6 +36,7 @@ local function arrive(player)
 	end
 	parts.boards.arrive(player)
 	parts.records.arrive(player)
+	parts.hazard.arrive(player)
 	local tracker = QuestTrackerServerConfig
 	if tracker then
 		-- The client tells what it tracks as it enters, before the server did.

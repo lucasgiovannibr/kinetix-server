@@ -455,6 +455,7 @@ function kinetix.hooks.death(who, corpse, killer, worst)
 		parts.callbacks("monsterPostDropLoot", old(who), body)
 	end
 	parts.bosses.fell(who)
+	parts.hazard.fell(who)
 	each_event(who, "death", function(run)
 		run(old(who), old(corpse), old(killer), old(worst), false, false)
 	end)

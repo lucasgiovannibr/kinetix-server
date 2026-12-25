@@ -324,11 +324,6 @@ function Player:getGrindingXpBoost()
 	return native.head_start(self)
 end
 
--- Nobody has points until the hazard system exists.
-function Player:getHazardSystemPoints()
-	return 0
-end
-
 function Player:removeIconBakragore()
 	self:removeCondition(CONDITION_BAKRAGORE)
 	return true

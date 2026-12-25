@@ -38,7 +38,7 @@ const TRANSCENDS_MS: u32 = 7_000;
 /// The stage of the avatar that transcendence gives.
 const LAST_STAGE: u8 = 3;
 
-mod shown {
+pub(crate) mod shown {
     pub const DODGE: u16 = 231;
     pub const HOURGLASS: u16 = 232;
     pub const AVATAR: u16 = 244;

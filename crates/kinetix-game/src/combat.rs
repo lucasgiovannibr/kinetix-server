@@ -517,7 +517,9 @@ impl World {
         second: Option<(Element, u32)>,
         mut force: Force,
     ) {
-        if by.is_some_and(|by| by != target) && self.dodges(target) {
+        if let Some(by) = by.filter(|&by| by != target)
+            && (self.dodges(target) || self.dodges_by_hazard(target, by))
+        {
             return;
         }
         let charms = by.map_or_else(Charms::default, |by| self.charms_between(by, target));
@@ -591,6 +593,9 @@ impl World {
             self.perk_damage(by, target, blow, &mut parts);
         }
         self.temper(by, target, blow, force.fervor, &mut parts);
+        if let Some(by) = by {
+            force.critical += self.worsen(by, target, force.critical > 0, &mut parts);
+        }
         let total = parts.iter().map(|&(_, amount)| amount).sum::<u32>();
         self.learn_from_hit(by, target, block);
         if total == 0 {

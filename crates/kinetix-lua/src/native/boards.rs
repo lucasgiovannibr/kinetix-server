@@ -35,6 +35,15 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("set_calendar_boost", |world, (who, percent): (Who, u16)| {
         world.set_calendar_boost(who.0, percent);
     })?;
+    natives.change("set_hazard", |world, (who, level): (Who, u16)| {
+        world.set_hazard(who.0, level);
+    })?;
+    natives.ask("hazard", |world, who: Who| world.hazard_of(who.0))?;
+    natives.ask("is_hazardous", |world, who: Who| world.is_hazardous(who.0))?;
+    natives.ask("hazard_faced", |world, who: Who| world.hazard_faced(who.0))?;
+    natives.change("spare_hazard", |world, (who, spared): (Who, bool)| {
+        world.spare_hazard(who.0, spared);
+    })?;
     natives.add("set_quarries", |lua, (who, list): (Who, Vec<Table>)| {
         let quarries = list.iter().map(quarry).collect::<mlua::Result<_>>()?;
         Context::of(lua)?.world().set_quarries(who.0, quarries);

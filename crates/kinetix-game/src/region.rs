@@ -55,6 +55,8 @@ pub struct Region {
     pub bars_servants: bool,
     /// Monsters do not get out.
     pub keeps_monsters: bool,
+    /// Its monsters are as dangerous as each player chooses.
+    pub is_hazardous: bool,
 }
 
 impl Region {
@@ -158,10 +160,12 @@ impl World {
     /// Tells the regions a creature left and got into. Someone who appears
     /// comes from nowhere.
     pub(crate) fn cross_regions(&mut self, id: CreatureId, from: Option<Position>, to: Position) {
+        let mut nears_hazard = false;
         for (region, area) in self.regions.iter().enumerate() {
             let was = from.is_some_and(|from| area.contains(from));
             let is = area.contains(to);
             if was != is {
+                nears_hazard |= area.is_hazardous;
                 let entered = is;
                 self.triggers.push_back(Trigger::Region {
                     id,
@@ -169,6 +173,9 @@ impl World {
                     entered,
                 });
             }
+        }
+        if nears_hazard && self.creature(id).is_some_and(|it| it.player().is_some()) {
+            self.show_hazard(id);
         }
     }
 }

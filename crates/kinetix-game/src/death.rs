@@ -8,9 +8,16 @@ use std::sync::Arc;
 use kinetix_core::{Attribute, Attributes, Position};
 
 use crate::{
-    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Trigger, World, combat::effect,
-    growth::TIRED, inventory::slot, item::Place, monster::Drop, party::PartyId, pvp::Skull,
-    reward::Draw, vocation::Vocation,
+    Creature, CreatureId, GameEvent, ItemHandle, MessageKind, Trigger, World,
+    combat::effect,
+    growth::{Prized, TIRED},
+    inventory::slot,
+    item::Place,
+    monster::Drop,
+    party::PartyId,
+    pvp::Skull,
+    reward::Draw,
+    vocation::Vocation,
 };
 
 const BACKPACK: u8 = 3;
@@ -155,6 +162,10 @@ impl World {
             self.study_kill(hunter, id, &kind);
         }
         let race = kind.beast.as_deref().map_or(0, |beast| beast.race);
+        let prey = Prized {
+            race,
+            is_hazardous: self.is_hazardous(id),
+        };
         let experience = kind.experience * self.forge_experience(id);
         if let Some(worst) = worst {
             self.share_dust(id, worst);
@@ -172,11 +183,11 @@ impl World {
                     Some((_, amount)) => *amount += part,
                     None => parties.push((party, part)),
                 },
-                None => self.learn(who, part, race),
+                None => self.learn(who, part, prey),
             }
         }
         for (party, amount) in parties {
-            self.split_experience(party, amount, experience, race);
+            self.split_experience(party, amount, experience, prey);
         }
         let corpse = self.create_item(kind.corpse, 1)?;
         let owner = worst.and_then(|worst| {

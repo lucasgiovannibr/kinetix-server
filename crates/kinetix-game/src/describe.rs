@@ -683,6 +683,14 @@ fn ounces(weight: u64) -> String {
     format!("{}.{:02}", weight / 100, weight % 100)
 }
 
+/// A text as it begins a sentence.
+pub(crate) fn sentence(text: &str) -> String {
+    match text.split_at_checked(1) {
+        Some((first, rest)) => first.to_ascii_uppercase() + rest,
+        None => text.to_owned(),
+    }
+}
+
 fn capitalized(text: &str) -> String {
     let words = text.split(' ').map(|word| match word.split_at_checked(1) {
         Some((first, rest)) if word != "of" => first.to_ascii_uppercase() + rest,

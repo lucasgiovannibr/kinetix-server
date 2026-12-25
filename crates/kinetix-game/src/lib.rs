@@ -33,6 +33,7 @@ mod ground;
 mod growth;
 mod guild;
 mod handling;
+mod hazard;
 mod heed;
 mod honors;
 mod house;
@@ -111,7 +112,7 @@ pub use forge::{
 };
 pub use friends::{COMMON_GROUPS, Friend, Friends};
 pub use gathering::{Gathering, MOST_LISTED, Purpose};
-pub use growth::Rates;
+pub use growth::{Prized, Rates};
 pub use guild::Emblem;
 pub use handling::{SortKey, Sorting};
 pub use heed::{Heeds, Hurt, Origin};

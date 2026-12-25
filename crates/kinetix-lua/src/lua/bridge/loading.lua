@@ -53,6 +53,7 @@ local function replace()
 	parts.boards.after_library()
 	parts.bosses.after_library()
 	parts.records.after_library()
+	parts.hazard.after_library()
 end
 
 return function(folder)
@@ -155,6 +156,11 @@ return function(folder)
 		-- These put the database of Canary in order.
 		["globalevents/server_initialization.lua"] = true,
 		["globalevents/update.lua"] = true,
+		-- In `hazard.lua`. The bonus of loot is no longer in the game.
+		["systems/hazard_primal.lua"] = true,
+		["quests/the_primal_ordeal/creaturescripts_the_primal_menace_killed.lua"] = true,
+		["eventcallbacks/monster/ondroploot_hazard.lua"] = true,
+		["eventcallbacks/party/on_disband.lua"] = true,
 		-- In `records.lua`.
 		["actions/other/outfit_memorial.lua"] = true,
 	}
