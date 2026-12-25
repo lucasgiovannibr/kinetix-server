@@ -550,9 +550,11 @@ pub enum GameEvent {
     ShieldChanged {
         id: CreatureId,
     },
-    /// Whether `of` now follows how `id` is doing, as one of its party.
+    /// Whether `of` now follows how `id` is doing, as one of its party or as
+    /// what serves one of them. It may be gone from the world already.
     Companion {
         id: CreatureId,
+        number: u32,
         of: CreatureId,
         is: bool,
     },

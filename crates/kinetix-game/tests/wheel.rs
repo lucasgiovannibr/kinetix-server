@@ -12,6 +12,7 @@ use kinetix_core::{Data, Element, Position};
 use kinetix_data::{
     items::{Extra, ItemType, ItemTypes, Layer, Wear},
     map::BaseMap,
+    notes::Notes,
     otbm::{RawItem, RawTile},
 };
 use kinetix_game::{
@@ -59,6 +60,11 @@ fn world() -> World {
             ..plain
         },
     );
+    let calm = Notes {
+        mantra: 12,
+        ..Notes::default()
+    };
+    types.set_notes(BACKPACK, calm);
     for id in RAW.into_iter().chain([LESSER, GREATER, 3031, 3035, 3043]) {
         types.insert(id, pile);
     }
@@ -585,4 +591,33 @@ fn gems_protect_from_their_element() {
     let cold = hit(&mut world, monster, id, burn(Element::Ice));
     let hot = hit(&mut world, monster, id, burn(Element::Fire));
     assert_eq!(hot, cold * 98 / 100);
+}
+
+#[test]
+fn a_monk_who_guides_shares_its_mantra() {
+    let mut world = world();
+    let monk = someone(&mut world, 10, 1000, at(2));
+    let knight = someone(&mut world, 8, 1000, at(4));
+    load(&mut world, monk, |wheel| {
+        wheel.points = with(&[(15, 50), (14, 75), (13, 100), (7, 150), (1, 200)])
+    });
+    let monster = target(&mut world, 1000, at(3));
+    let burn = |origin| Blow {
+        element: Element::Fire,
+        amount: Some((100, 100)),
+        origin,
+        ..Blow::default()
+    };
+    let alone = hit(&mut world, monster, knight, burn(Origin::Condition));
+    let own = hit(&mut world, monster, knight, burn(Origin::Spell));
+    assert_eq!((world.shared_mantra(knight), alone - own), (12, 12));
+    world.invite(monk, knight);
+    world.join_party(knight, monk);
+    // Only one who fights guides the others, and not itself.
+    assert_eq!(world.shared_mantra(knight), 12);
+    hit(&mut world, monk, monster, blow(0, 1));
+    assert_eq!(world.shared_mantra(knight), 24);
+    assert_eq!(world.shared_mantra(monk), 12);
+    let guided = hit(&mut world, monster, knight, burn(Origin::Spell));
+    assert_eq!(alone - guided, 24);
 }

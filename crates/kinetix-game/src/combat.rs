@@ -134,6 +134,22 @@ struct Force {
     fervor: Fervor,
 }
 
+/// Whether mantra helps against it: all direct damage that is magic, as the
+/// official manual says (5.3.3).
+fn stops_with_mantra(element: Element) -> bool {
+    matches!(
+        element,
+        Element::Fire
+            | Element::Earth
+            | Element::Energy
+            | Element::Ice
+            | Element::Holy
+            | Element::Death
+            | Element::LifeDrain
+            | Element::ManaDrain
+    )
+}
+
 /// Defenses of a target that do not help it.
 #[derive(Clone, Copy, Debug, Default)]
 struct Pierce {
@@ -614,7 +630,14 @@ impl World {
             }
         }
         let (mut block, mut wards) = (None, 0);
+        let mantra = match blow.origin {
+            Origin::Condition => 0,
+            _ => self.shared_mantra(target),
+        };
         for (order, (element, amount)) in parts.iter_mut().enumerate() {
+            if stops_with_mantra(*element) {
+                *amount = amount.saturating_sub(mantra);
+            }
             if *amount == 0 {
                 continue;
             }

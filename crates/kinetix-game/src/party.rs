@@ -7,7 +7,7 @@ use kinetix_core::Position;
 
 use crate::{
     Creature, CreatureId, GameEvent, MessageKind, Refusal, Trigger, World, condition::Ailment,
-    growth::Prized, pvp::Skull, vocation::Vocation,
+    growth::Prized, path::distance, pvp::Skull, vocation::Vocation,
 };
 
 /// Never used again once the party ends.
@@ -23,6 +23,11 @@ const IDLE_MS: u64 = 2 * 60_000;
 const WORTHY: u64 = 20;
 /// Tiles to each side in which a companion is on the screen.
 const SCREEN: (u16, u16) = (8, 6);
+/// Harps the party hears when someone joins and when someone leaves.
+///
+/// ASSUMED(15.40): which ones, from Canary; the client only names the event.
+const JOINED: u16 = 2_779;
+const LEFT: u16 = 2_778;
 /// Creatures around a monk that are too many.
 const CROWD: usize = 8;
 
@@ -298,11 +303,12 @@ impl World {
                  with your companions."
             ),
         );
-        for other in self.companions(id).collect::<Vec<_>>() {
-            for (id, of) in [(id, other), (other, id)] {
-                self.emit(GameEvent::Companion { id, of, is: true });
-            }
+        let others: Vec<_> = self.companions(id).collect();
+        if let &[first] = &others[..] {
+            self.list_summons(first, first, true);
         }
+        self.list_with(id, &others, true);
+        self.play_to_party(party, JOINED);
         self.triggers.push_back(Trigger::Party {
             id,
             party,
@@ -486,11 +492,9 @@ impl World {
     }
 
     fn drop_from(&mut self, party: PartyId, id: CreatureId) {
-        for other in self.companions(id).collect::<Vec<_>>() {
-            for (id, of) in [(id, other), (other, id)] {
-                self.emit(GameEvent::Companion { id, of, is: false });
-            }
-        }
+        let others: Vec<_> = self.companions(id).collect();
+        self.list_with(id, &others, false);
+        self.play_to_party(party, LEFT);
         let number = self.creature(id).map_or(0, Creature::number);
         if let Some(it) = self.parties.get_mut(&party) {
             it.people.retain(|&one| one != id);
@@ -506,6 +510,58 @@ impl World {
             party,
             joined: false,
         });
+    }
+
+    /// Puts someone and everyone else of its party on the lists of each other,
+    /// or takes them from there.
+    fn list_with(&mut self, id: CreatureId, others: &[CreatureId], is: bool) {
+        self.list_summons(id, id, is);
+        for &other in others {
+            for (id, of) in [(id, other), (other, id)] {
+                self.list(id, of, is);
+                self.list_summons(id, of, is);
+            }
+        }
+    }
+
+    fn list(&mut self, id: CreatureId, of: CreatureId, is: bool) {
+        if let Some(number) = self.creature(id).map(Creature::number) {
+            self.emit(GameEvent::Companion { id, number, of, is });
+        }
+    }
+
+    fn list_summons(&mut self, master: CreatureId, of: CreatureId, is: bool) {
+        for summon in self.summons(master).collect::<Vec<_>>() {
+            self.list(summon, of, is);
+        }
+    }
+
+    /// Shows what serves a player on the lists of its party, or no longer.
+    pub(crate) fn list_summon(&mut self, master: CreatureId, summon: CreatureId, is: bool) {
+        let party = self.party_of(master);
+        for person in party.map_or_else(Vec::new, |party| self.people_of(party)) {
+            self.list(summon, person, is);
+        }
+    }
+
+    /// Whether what someone has left is seen on the list of a companion, who
+    /// stands at `place`.
+    ///
+    /// ASSUMED(15.40): the manual says up to 30 fields and nothing of floors.
+    #[must_use]
+    pub fn is_status_seen(&self, id: CreatureId, place: Position) -> bool {
+        const FARTHEST: u16 = 30;
+        self.creature(self.leader(id))
+            .is_some_and(|it| distance(it.position, place) <= FARTHEST)
+    }
+
+    /// Everyone who has a creature on the list of the party.
+    pub fn followers(&self, id: CreatureId) -> impl Iterator<Item = CreatureId> + '_ {
+        let master = self.creature(id).and_then(Creature::master);
+        let party = self.own_party(master.unwrap_or(id));
+        let people = party.map(|(_, party)| party.people());
+        let people = people.unwrap_or_default().iter().copied();
+        people.filter(move |&person| person != id)
     }
 
     fn end_if_empty(&mut self, party: PartyId) {
@@ -547,6 +603,19 @@ impl World {
         self.parties
             .get(&party)
             .map_or_else(Vec::new, |it| it.people.clone())
+    }
+
+    /// A sound each one hears from where it stands.
+    fn play_to_party(&mut self, party: PartyId, sound: u16) {
+        for person in self.people_of(party) {
+            if let Some(position) = self.creature(person).map(Creature::position) {
+                self.emit(GameEvent::Sound {
+                    position,
+                    sound,
+                    only: Some(person),
+                });
+            }
+        }
     }
 
     fn tell_party(&mut self, party: PartyId, text: &str) {
@@ -683,7 +752,7 @@ impl World {
         callings.sort_unstable();
         callings.dedup();
         let count = u64::try_from(people.len().max(1)).unwrap_or(1);
-        let each = share_of(amount, whole, callings.len(), count);
+        let each = share_of(amount, whole, (callings.len(), self.party_favor), count);
         for person in people {
             self.learn(person, each, prey);
         }
@@ -749,8 +818,8 @@ fn is_near(one: Position, other: Position) -> bool {
 
 /// ASSUMED(15.40): the bonus of each number of different vocations is the one
 /// Canary took from a wiki; the official manual shows older numbers.
-fn share_of(amount: u64, whole: u64, vocations: usize, people: u64) -> u64 {
-    let bonus = match vocations {
+fn share_of(amount: u64, whole: u64, (vocations, favor): (usize, u16), people: u64) -> u64 {
+    let bonus: u128 = match vocations {
         _ if whole < WORTHY => 0,
         0 => 0,
         1 => 20,
@@ -758,7 +827,8 @@ fn share_of(amount: u64, whole: u64, vocations: usize, people: u64) -> u64 {
         3 => 70,
         _ => 100,
     };
-    let all = u128::from(amount) * (100 + bonus);
+    let favor = if whole < WORTHY { 0 } else { favor };
+    let all = u128::from(amount) * (100 + bonus + u128::from(favor));
     u64::try_from(all.div_ceil(100 * u128::from(people.max(1)))).unwrap_or(u64::MAX)
 }
 
@@ -775,9 +845,12 @@ mod tests {
 
     #[test]
     fn different_vocations_learn_more_together() {
-        assert_eq!(share_of(100, 100, 1, 2), 60);
-        assert_eq!(share_of(100, 100, 2, 2), 68);
-        assert_eq!(share_of(100, 100, 4, 4), 50);
-        assert_eq!(share_of(10, 19, 4, 2), 5);
+        assert_eq!(share_of(100, 100, (1, 0), 2), 60);
+        assert_eq!(share_of(100, 100, (2, 0), 2), 68);
+        assert_eq!(share_of(100, 100, (4, 0), 4), 50);
+        assert_eq!(share_of(10, 19, (4, 0), 2), 5);
+        // What the world was given for a while is added to it.
+        assert_eq!(share_of(100, 100, (1, 40), 2), 80);
+        assert_eq!(share_of(10, 19, (4, 40), 2), 5);
     }
 }

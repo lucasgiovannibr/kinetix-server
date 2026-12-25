@@ -605,6 +605,7 @@ fn write_defence(session: &mut Session, world: &World, id: CreatureId) {
     let calendar = tier_favor(world, id, TierPower::Ruse);
     let page = DefencePage {
         armor: small(world.armor(id)),
+        mantra: small(world.shared_mantra(id)),
         defense: (defense, defense),
         skill: (6, i16::try_from(skill).unwrap_or(i16::MAX), 0),
         mitigation: [mitigation, NEUTRAL, 0, 0, NEUTRAL + more],

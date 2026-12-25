@@ -251,6 +251,13 @@ impl World {
         if creature.player().is_some() || master == Some(id) {
             return;
         }
+        let before = creature.master.filter(|&before| Some(before) != master);
+        if let Some(before) = before {
+            self.list_summon(before, id, false);
+        }
+        let Some(creature) = self.creatures.get_mut(id) else {
+            return;
+        };
         creature.master = master;
         creature.target = None;
         creature.following = master;
@@ -272,6 +279,7 @@ impl World {
         known.retain(|&other| other != summon && self.creatures.contains_key(other));
         known.push(summon);
         self.summons.insert(master, known);
+        self.list_summon(master, summon, true);
     }
 
     /// Prepares the return of a monster that is gone.

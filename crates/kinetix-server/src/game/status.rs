@@ -146,6 +146,7 @@ fn skills_of(world: &World, id: CreatureId, player: &Player) -> Skills {
         ],
         defense: small(world.defense(id)),
         armor: small(world.armor(id)),
+        mantra: small(world.shared_mantra(id)),
         onslaught: tier(TierPower::Onslaught),
         // Smaller than ten thousand.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

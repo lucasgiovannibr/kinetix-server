@@ -100,6 +100,8 @@ pub struct World {
     /// What everyone learns during an event, in hundredths of the usual.
     pub(crate) event_experience: Option<u16>,
     pub(crate) festivity: crate::Festivity,
+    /// Percent more experience every party shares, for what the world did.
+    pub party_favor: u16,
     /// Every outfit, mount and familiar there is.
     pub wardrobe: Wardrobe,
     /// By name in lowercase.
@@ -308,6 +310,9 @@ impl World {
         let number = self.creature(id).map(Creature::number);
         if number.and_then(|number| self.numbered(number)) == Some(id) {
             self.tell_friends(id, false);
+        }
+        if let Some(master) = self.creature(id).and_then(Creature::master) {
+            self.list_summon(master, id, false);
         }
         let mut creature = self.creatures.remove(id)?;
         self.discard_belongings(&mut creature);

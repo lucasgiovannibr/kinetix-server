@@ -53,8 +53,8 @@ pub fn creature_shield(writer: &mut Writer, creature: u32, shield: u8) {
 pub enum Companion {
     /// In hundredths.
     Mana(u8),
-    /// Whether it is on the list.
-    Listed(bool),
+    /// Whether the list shows its health, mana and skull.
+    Shown(bool),
     Vocation(u8),
 }
 
@@ -63,7 +63,7 @@ pub enum Companion {
 pub fn companion(writer: &mut Writer, creature: u32, news: Companion) {
     let (kind, value) = match news {
         Companion::Mana(percent) => (0x0B, percent),
-        Companion::Listed(listed) => (0x0C, u8::from(listed)),
+        Companion::Shown(listed) => (0x0C, u8::from(listed)),
         Companion::Vocation(vocation) => (0x0D, vocation),
     };
     writer.u8(0x8B).u32(creature).u8(kind).u8(value);

@@ -109,3 +109,19 @@ function Party:shareExperience(amount)
 	native.party_teach(self.number, math.max(0, math.floor(amount)))
 	return true
 end
+
+-- What two of the world changes give to every party while their reward lasts.
+-- Their scripts keep it in their own tables, so they are asked now and then.
+local function favor()
+	local percent = 0
+	local colours, light = rawget(_G, "ColoursOfMagic"), rawget(_G, "Lightbearer")
+	if colours and colours.isWinner and colours.isWinner("orange") then
+		percent = percent + colours.config.partyBonus * 100
+	end
+	if light and light.quest and light.quest.reward then
+		percent = percent + light.config.partyBonus * 100
+	end
+	native.party_favor(math.floor(percent + 0.5))
+end
+
+kinetix.every(60 * 1000, favor, favor)

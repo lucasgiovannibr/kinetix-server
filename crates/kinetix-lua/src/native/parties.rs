@@ -57,6 +57,9 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             world.set_sharing(PartyId(party), shares);
         },
     )?;
+    natives.change("party_favor", |world, percent: u16| {
+        world.party_favor = percent;
+    })?;
     natives.change("party_teach", |world, (party, amount): (u32, u64)| {
         world.split_experience(PartyId(party), amount, amount, Prized::default());
     })

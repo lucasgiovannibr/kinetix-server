@@ -645,12 +645,23 @@ pub fn write_companion(
     });
 }
 
-/// Puts someone on the list of the party, or takes it from there.
+/// Takes from the list of the party someone who is not in the world any more.
+pub fn unlist_companion(session: &mut Session, number: u32) {
+    session.write_seen(|writer, known| {
+        if known.has(number) {
+            protocol::companion(writer, number, Companion::Shown(false));
+        }
+    });
+}
+
+/// Shows on the list of the party how someone is doing, or no longer.
 pub fn list_companion(writer: &mut Writer, creature: &Creature, listed: bool) {
     let number = creature.number();
-    protocol::companion(writer, number, Companion::Listed(listed));
-    if listed && let Some(player) = creature.player() {
+    protocol::companion(writer, number, Companion::Shown(listed));
+    if listed {
         protocol::creature_health(writer, number, creature.health_percent());
+    }
+    if listed && let Some(player) = creature.player() {
         let mana = Companion::Mana(mana_percent(creature));
         protocol::companion(writer, number, mana);
         let vocation = Companion::Vocation(client_vocation(player.vocation));

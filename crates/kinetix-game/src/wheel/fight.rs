@@ -518,6 +518,26 @@ impl World {
             .sum()
     }
 
+    /// The mantra of a player with that of the monk who guides its party. The
+    /// one with the most counts, and only while it fights.
+    ///
+    /// ASSUMED(15.40): the whole of it, at any distance. It was announced as
+    /// half while the vocation was tested, and wikis give all of it since the
+    /// changes of 2026.
+    #[must_use]
+    pub fn shared_mantra(&self, id: CreatureId) -> u32 {
+        let own = self.mantra(id);
+        let guides = |id: CreatureId| {
+            self.has_first(id, Path::Monk) && self.has_condition(id, Ailment::InFight)
+        };
+        let others = self.companions(id).filter(|&other| guides(other));
+        let best = others.map(|other| self.mantra(other)).max().unwrap_or(0);
+        if guides(id) && own >= best {
+            return own;
+        }
+        own.saturating_add(best)
+    }
+
     /// The healing of a spell or rune with what the wheel adds.
     pub(crate) fn wheel_healing(
         &mut self,

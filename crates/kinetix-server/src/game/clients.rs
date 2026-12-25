@@ -463,6 +463,7 @@ impl Sessions {
                             view::write_move(session, world, viewer, id, from, index, to);
                         }
                     }
+                    self.follow_companion(world, id, (from, to));
                     self.show_what_was_hidden(world, from);
                 }
                 GameEvent::Turned { id } => {
@@ -826,7 +827,7 @@ impl Sessions {
                 });
             }
             GameEvent::ShieldChanged { id } => self.tell_shield(world, id),
-            GameEvent::Companion { id, of, is } => {
+            GameEvent::Companion { id, number, of, is } => {
                 if let Some(session) = self.by_player.get_mut(&of) {
                     if !is
                         && session.channels.contains(&Channel::Party)
@@ -838,9 +839,17 @@ impl Sessions {
                         let number = Channel::Party.number();
                         session.write(|writer| protocol::channel_closed(writer, number));
                     }
-                    view::write_companion(session, world, of, id, |writer, creature| {
-                        view::list_companion(writer, creature, is);
-                    });
+                    if world.creature(id).is_none() {
+                        if !is {
+                            view::unlist_companion(session, number);
+                        }
+                    } else {
+                        let place = world.creature(of).map(Creature::position);
+                        let seen = place.is_some_and(|at| world.is_status_seen(id, at));
+                        view::write_companion(session, world, of, id, |writer, creature| {
+                            view::list_companion(writer, creature, is && seen);
+                        });
+                    }
                 }
             }
             GameEvent::SkillsChanged { id } => {
@@ -948,9 +957,38 @@ impl Sessions {
         id: CreatureId,
         write: impl Fn(&mut Writer, &Creature),
     ) {
-        for companion in world.companions(id) {
-            if let Some(session) = self.by_player.get_mut(&companion) {
+        for companion in world.followers(id) {
+            let place = world.creature(companion).map(Creature::position);
+            if place.is_some_and(|place| world.is_status_seen(id, place))
+                && let Some(session) = self.by_player.get_mut(&companion)
+            {
                 view::write_companion(session, world, companion, id, &write);
+            }
+        }
+    }
+
+    /// Shows or hides how companions are doing when they come near each other
+    /// or go far.
+    fn follow_companion(
+        &mut self,
+        world: &World,
+        id: CreatureId,
+        (from, to): (Position, Position),
+    ) {
+        for other in world.companions(id) {
+            let near = world.is_status_seen(other, to);
+            if near == world.is_status_seen(other, from) {
+                continue;
+            }
+            for (who, viewer) in [(id, other), (other, id)] {
+                let Some(session) = self.by_player.get_mut(&viewer) else {
+                    continue;
+                };
+                for one in std::iter::once(who).chain(world.summons(who)) {
+                    view::write_companion(session, world, viewer, one, |writer, creature| {
+                        view::list_companion(writer, creature, near);
+                    });
+                }
             }
         }
     }

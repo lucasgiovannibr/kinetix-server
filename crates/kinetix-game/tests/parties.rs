@@ -222,13 +222,62 @@ fn companions_hear_of_each_other() {
     let (mut world, ana, bia) = pair();
     let events = world.take_events();
     for (id, of) in [(ana, bia), (bia, ana)] {
-        assert!(events.contains(&GameEvent::Companion { id, of, is: true }));
+        let number = world.creature(id).unwrap().number();
+        let listed = GameEvent::Companion {
+            id,
+            number,
+            of,
+            is: true,
+        };
+        assert!(events.contains(&listed));
     }
     world.part_from_party(bia);
     let events = world.take_events();
     for (id, of) in [(ana, bia), (bia, ana)] {
-        assert!(events.contains(&GameEvent::Companion { id, of, is: false }));
+        let number = world.creature(id).unwrap().number();
+        let listed = GameEvent::Companion {
+            id,
+            number,
+            of,
+            is: false,
+        };
+        assert!(events.contains(&listed));
     }
+}
+
+#[test]
+fn what_serves_a_companion_is_on_the_list() {
+    let (mut world, ana, bia) = pair();
+    world.define_monster(MonsterKind {
+        name: "Rat".into(),
+        max_health: 10,
+        ..MonsterKind::default()
+    });
+    world.take_events();
+    let listed = |world: &mut World, id: CreatureId| -> Vec<(CreatureId, bool)> {
+        let events = world.take_events().into_iter();
+        let events = events.filter_map(|event| match event {
+            GameEvent::Companion {
+                id: who, of, is, ..
+            } if who == id => Some((of, is)),
+            _ => None,
+        });
+        events.collect()
+    };
+    let rat = world.create_monster("Rat", at(7, 7), Some(bia), false);
+    let rat = rat.unwrap();
+    assert_eq!(listed(&mut world, rat), [(ana, true), (bia, true)]);
+    assert_eq!(world.followers(rat).collect::<Vec<_>>(), [ana, bia]);
+    world.part_from_party(bia);
+    let gone = listed(&mut world, rat);
+    assert!(gone.contains(&(ana, false)) && gone.contains(&(bia, false)));
+    world.invite(ana, bia);
+    world.join_party(bia, ana);
+    let back = listed(&mut world, rat);
+    assert!(back.contains(&(ana, true)) && back.contains(&(bia, true)));
+    // One that dies far away leaves the lists too.
+    world.remove_creature(rat);
+    assert_eq!(listed(&mut world, rat), [(ana, false), (bia, false)]);
 }
 
 #[test]
