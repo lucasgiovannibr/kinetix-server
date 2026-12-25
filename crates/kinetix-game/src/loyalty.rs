@@ -163,6 +163,42 @@ impl Badge {
         }
     }
 
+    /// Whether an account has it, by what it did or by the names under which
+    /// those it was given are kept.
+    #[must_use]
+    pub fn is_owned(&self, by: &Standing, given: &[String]) -> bool {
+        self.is_earned(by) || given.contains(&self.key())
+    }
+
+    #[must_use]
+    pub fn is_among(&self, numbers: &[u8]) -> bool {
+        numbers.iter().any(|&number| u32::from(number) == self.id)
+    }
+
+    /// What earns it, as the client shows.
+    #[must_use]
+    pub fn description(&self) -> String {
+        match self.feat {
+            Feat::Years(1) => "The account is older than 1 year.".into(),
+            Feat::Years(years) => format!("The account is older than {years} years."),
+            Feat::Points(points) => format!("The account has over {points} loyalty points."),
+            Feat::Levels(levels) => {
+                format!("All character levels add up to {levels} or more.")
+            }
+            Feat::Vocations(level) => format!("All vocations have reached level {level}."),
+            Feat::Tournament => match self.id {
+                15 => "Participated in 1 Tournament.",
+                16 => "Participated in 5 Tournaments.",
+                17 => "Participated in 10 Tournaments.",
+                18 => "Earned at least 1000 Tournament points.",
+                19 => "Earned at least 2500 Tournament points.",
+                20 => "Earned at least 5000 Tournament points.",
+                _ => "Earned at least 10000 Tournament points.",
+            }
+            .into(),
+        }
+    }
+
     fn key(&self) -> String {
         // The first one is misspelled where the old server keeps it.
         let name = if self.id == 1 {

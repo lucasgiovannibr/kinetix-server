@@ -37,6 +37,7 @@ use crate::{
     progress::{self, Progress},
     purchase::{self, Bill, Charge, Gift, GiftAnswer},
     report::{self, Answer, Report, Waiting},
+    social::{self, Asker, Deed, Social},
 };
 
 /// Saves written in one go when many are waiting.
@@ -201,6 +202,12 @@ pub enum Request {
     Siblings {
         account: u32,
         reply: oneshot::Sender<Result<Vec<Sibling>, sqlx::Error>>,
+    },
+    /// Something a player does about the friends of its account.
+    Befriend {
+        by: Asker,
+        deed: Deed,
+        reply: oneshot::Sender<Result<Social, sqlx::Error>>,
     },
     /// Adds to that something not paid with coins.
     NoteInStore {
@@ -466,6 +473,17 @@ impl Storage {
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
+    /// Does something about the friends of an account and tells what to show.
+    pub fn befriend(
+        &self,
+        by: Asker,
+        deed: Deed,
+    ) -> impl Future<Output = Result<Social, LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.requests.send(Request::Befriend { by, deed, reply });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
     /// Adds to that something not paid with coins.
     pub fn note_in_store(&self, account: u32, entry: StoreEntry) {
         let _ = self.requests.send(Request::NoteInStore { account, entry });
@@ -627,6 +645,12 @@ impl Worker {
                         let _ = reply.send(purchase::siblings(&database, account).await);
                     });
                 }
+                Request::Befriend { by, deed, reply } => {
+                    let database = self.database.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(social::act(&database, &by, deed).await);
+                    });
+                }
                 Request::NoteInStore { account, entry } => {
                     let website = self.database.website.clone();
                     tokio::spawn(async move {
@@ -695,6 +719,9 @@ impl Worker {
         character.premium_until = pass.premium_until;
         character.rank = pass.rank;
         character.facts = crate::account::facts(&self.database, pass.account).await?;
+        let mut connection = self.database.game.acquire().await?;
+        character.circle = social::circle(&mut connection, pass.account).await?;
+        drop(connection);
         // Before the login is noted, which makes the account a present one.
         if let Some(gift) = homecoming::welcome(&self.database, &pass).await? {
             character.homecoming = Some(gift.number);

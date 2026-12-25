@@ -21,6 +21,7 @@ mod proficiency;
 mod progress;
 mod purchase;
 mod report;
+mod social;
 mod storage;
 mod wheel;
 
@@ -44,6 +45,10 @@ pub use proficiency::{StoredOffer, StoredPerk, StoredWeapon, StoredWeapons};
 pub use progress::{Progress, Skill, StoredForging, StoredHunt, StoredPrey};
 pub use purchase::{Bill, Charge, Gift, GiftAnswer, Goods};
 pub use report::{Answer, Report, Waiting};
+pub use social::{
+    Asker, Circle, Deed, Found, Friendship, Invitation, Member, News, Notice, Openness, Portrait,
+    Social,
+};
 pub use storage::{
     CharacterSave, Delivery, Known, LoadError, Opened, Request, Save, Storage, StorageError,
 };

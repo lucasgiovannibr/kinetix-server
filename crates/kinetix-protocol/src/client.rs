@@ -209,7 +209,7 @@ pub enum ClientMessage {
     Greet(u32),
     /// Wants to know how much it has of something, by its number.
     AskResource(u8),
-    ShowTitle(u8),
+    Social(crate::SocialRequest),
     AskProfile(crate::ProfileRequest),
     AskRanking(crate::RankingRequest),
     /// Wants the names of types, with an amount that comes back.
@@ -479,11 +479,7 @@ impl ClientMessage {
             0xCA => Self::ExivaOptions(crate::ExivaView::read(&mut reader)?),
             0xCE => Self::Inspection(crate::Closeness::read(&mut reader)?),
             0xD1 => Self::AskPrices,
-            // The other actions are about friends of the account.
-            0x81 if reader.rest().first() == Some(&14) => {
-                reader.u8()?;
-                Self::ShowTitle(reader.u8()?)
-            }
+            0x81 => Self::Social(crate::SocialRequest::read(&mut reader)?),
             0x2B => Self::Hunt(crate::HuntRequest::read(&mut reader)?),
             0x2C => Self::OwnTeam(crate::LeaderRequest::read(&mut reader)?),
             0x2D => Self::Teams(crate::MemberRequest::read(&mut reader)?),

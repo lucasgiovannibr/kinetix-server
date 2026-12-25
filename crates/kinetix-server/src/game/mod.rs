@@ -26,6 +26,7 @@ mod profile;
 mod rankings;
 mod report;
 mod session;
+mod social;
 mod status;
 mod store;
 mod team;
@@ -179,6 +180,7 @@ struct Game {
     reports: JoinSet<report::Reported>,
     reporting: HashSet<CreatureId>,
     desks: desk::Desks,
+    socials: social::Socials,
     /// Mail for characters who were read and are about to arrive.
     held_mail: Vec<(Posted, u32)>,
     /// When to save each player next, in order.
@@ -219,6 +221,7 @@ impl Game {
             reports: JoinSet::new(),
             reporting: HashSet::new(),
             desks: desk::Desks::default(),
+            socials: social::Socials::default(),
             held_mail: Vec::new(),
             saves: VecDeque::new(),
             world_saved_at: 0,
@@ -329,6 +332,7 @@ impl Game {
                 Some(answered) = self.orders.join_next() => self.finish_order(answered),
                 Some(account) = self.credited.recv() => self.look_again(account),
                 Some(done) = self.desks.errands.join_next() => self.finish_errand(done),
+                Some(done) = self.socials.done.join_next() => self.finish_deed(done),
                 Some(made) = self.ranks.join_next() => {
                     match made {
                         Ok(made) => self.finish_ranking(made),
@@ -375,6 +379,7 @@ impl Game {
         self.save_world();
         while self.reports.join_next().await.is_some() {}
         while self.desks.errands.join_next().await.is_some() {}
+        while self.socials.done.join_next().await.is_some() {}
         info!("the world is closed");
     }
 
@@ -838,7 +843,7 @@ impl Game {
             ClientMessage::AskBlessings => self.show_blessings(id),
             ClientMessage::Greet(number) => self.greet(id, number),
             ClientMessage::AskResource(number) => self.tell_resource(id, number),
-            ClientMessage::ShowTitle(number) => self.choose_title(id, number),
+            ClientMessage::Social(request) => self.act_on_social(id, request),
             ClientMessage::AskProfile(request) => self.show_profile(id, request),
             ClientMessage::AskRanking(asked) => self.show_ranking(id, asked),
             ClientMessage::AskNames(asked) => self.name_types(id, &asked),
@@ -959,6 +964,7 @@ impl Game {
         self.stranded.remove(&id);
         self.seeking.remove(&id);
         self.desks.forget(id);
+        self.socials.forget(id);
         let session = self.clients.get().by_player.remove(&id)?;
         self.players.remove(&session.id);
         Some(session)
@@ -1190,6 +1196,7 @@ impl Game {
         // Only now it is known to which guild it belongs.
         self.world.borrow_mut().leave_foreign_house(id);
         self.world.borrow_mut().fill_preys(id);
+        self.redraw_circle(&character.circle);
         self.saves.push_back((self.now() + SAVE_EVERY, id));
         self.show_world(id, arrival.session, arrival.address, arrival.outbox);
         // Now that the player sees it, scripts may answer to the arrival.

@@ -27,6 +27,8 @@ pub struct Character {
     pub homecoming: Option<u64>,
     /// What its account has done.
     pub facts: crate::AccountFacts,
+    /// Who its account lets see what.
+    pub circle: crate::Circle,
     /// What scripts keep about the character.
     pub data: Vec<(String, Data)>,
 }
@@ -47,6 +49,7 @@ impl Character {
             guild: None,
             homecoming: None,
             facts: crate::AccountFacts::default(),
+            circle: crate::Circle::default(),
             data: Vec::new(),
         })
     }

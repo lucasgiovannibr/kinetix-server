@@ -32,6 +32,7 @@ mod profile;
 mod report;
 mod rsa;
 mod server;
+mod social;
 mod team;
 mod thing;
 mod trade;
@@ -116,10 +117,10 @@ pub use profile::{
     AchievementView, AmountView, CLIENT_MAGIC, CLIENT_SKILLS, CloseView, DefencePage, GeneralPage,
     LookView, MasteryPage, MiscPage, NoProfile, OffencePage, ProfilePage, ProfileRequest,
     RankedView, RankingRequest, RankingView, StorePage, TitleView, WornView, no_profile,
-    no_ranking, player_inspection, profile_achievements, profile_badges, profile_base,
-    profile_belongings, profile_deaths, profile_defence, profile_general, profile_inspection,
-    profile_looks, profile_misc, profile_offence, profile_store, profile_titles, profile_victims,
-    ranking,
+    no_profile_badges, no_ranking, player_inspection, profile_achievements, profile_badges,
+    profile_base, profile_belongings, profile_deaths, profile_defence, profile_general,
+    profile_inspection, profile_looks, profile_misc, profile_offence, profile_store,
+    profile_titles, profile_victims, ranking,
 };
 pub use report::{Flaw, Offence, ReportRequest, text_to_report};
 pub use rsa::{RsaError, RsaKey};
@@ -128,6 +129,11 @@ pub use server::{
     creature_turned, enter_world, full_map, map_after_step, ping, ping_back, player_states,
     session_ended, skills, snap_back, stats, tactics, thing_added, thing_removed, tibia_time,
     training_choice, world_light,
+};
+pub use social::{
+    AccountView, FoundAccount, InvitationView, MemberView, SocialProblem, SocialRequest,
+    social_badges, social_blocked, social_found, social_friends, social_invitations, social_notice,
+    social_problem, social_rules,
 };
 pub use team::{
     Goal, LeaderRequest, MemberRequest, TeamMemberView, TeamTerms, TeamView, own_team, teams,

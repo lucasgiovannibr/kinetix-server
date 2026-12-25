@@ -14,6 +14,12 @@ pub(crate) struct Closeness {
     open: bool,
     allowed: Vec<CreatureId>,
     asked: Vec<CreatureId>,
+    /// Whether the account lets everyone look, and the accounts of friends it
+    /// lets.
+    open_account: bool,
+    friends: Vec<u32>,
+    /// Numbers of the badges it keeps to itself.
+    hidden_badges: Vec<u8>,
 }
 
 /// What one player wants of another.
@@ -109,8 +115,44 @@ impl World {
     /// Whether a player may see what another one wears.
     #[must_use]
     pub fn may_inspect(&self, id: CreatureId, other: CreatureId) -> bool {
-        self.closeness(other)
-            .is_some_and(|it| it.open || it.allowed.contains(&id))
+        let account = self.creature(id).and_then(Creature::player);
+        let account = account.map(|player| player.account);
+        self.closeness(other).is_some_and(|it| {
+            it.open
+                || it.open_account
+                || it.allowed.contains(&id)
+                || account.is_some_and(|account| it.friends.contains(&account))
+        })
+    }
+
+    /// Notes what the account of a player lets others see.
+    pub fn set_circle(
+        &mut self,
+        id: CreatureId,
+        open: bool,
+        friends: Vec<u32>,
+        hidden_badges: Vec<u8>,
+    ) {
+        if let Some(own) = self.closeness_mut(id) {
+            own.hidden_badges = hidden_badges;
+            if own.open_account != open || own.friends != friends {
+                own.open_account = open;
+                own.friends = friends;
+                self.emit(GameEvent::ClosenessChanged { id, with: None });
+            }
+        }
+    }
+
+    /// Badges of a player that others may see.
+    #[must_use]
+    pub fn shown_badges(&self, id: CreatureId) -> Vec<&'static crate::Badge> {
+        let player = self.creature(id).and_then(Creature::player);
+        let Some(player) = player else {
+            return Vec::new();
+        };
+        let mut badges = player.badges();
+        badges.retain(|badge| !badge.is_among(&player.closeness.hidden_badges));
+        badges
     }
 
     /// Whether a player may look at another one right now.

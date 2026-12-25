@@ -927,7 +927,9 @@ impl Sessions {
                 self.tell_self(world, id, status::write_stats);
             }
             GameEvent::TitleChanged { id } => {
-                self.tell_self(world, id, profile::write_base);
+                self.tell_self(world, id, |session, world, id| {
+                    profile::write_base(session, world, id, true);
+                });
             }
             GameEvent::BlessingsChanged { id } => {
                 self.tell_self(world, id, inspect::write_blessings);

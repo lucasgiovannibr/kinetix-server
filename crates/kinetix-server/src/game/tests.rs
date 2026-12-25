@@ -21,7 +21,7 @@ use kinetix_db::{
 use kinetix_protocol::{
     Assigned, Closeness, ExivaView, ForgeRequest, FriendRequest, Handling, HouseAction, Inspected,
     MarketAction, Offence, OfferId, ProfilePage, ProfileRequest, RankingRequest, ReportRequest,
-    Speech, Ware,
+    SocialRequest, Speech, Ware,
 };
 use tokio::sync::mpsc::{Receiver, UnboundedReceiver};
 
@@ -190,6 +190,10 @@ fn character(id: u32, x: u16) -> Character {
         guild: None,
         homecoming: None,
         facts: kinetix_db::AccountFacts::default(),
+        circle: kinetix_db::Circle {
+            account: id,
+            ..kinetix_db::Circle::default()
+        },
         items: vec![
             item(id, 1, ItemPlace::Body(BACK), BAG, 1),
             item(id, 2, ItemPlace::Inside(number(id, 1)), COIN, 50),
@@ -276,6 +280,7 @@ fn saves(requests: &mut Requests) -> Vec<Vec<CharacterSave>> {
             | Request::StoreHistory { .. }
             | Request::CoinDetails { .. }
             | Request::Siblings { .. }
+            | Request::Befriend { .. }
             | Request::NoteInStore { .. } => None,
         })
         .collect()
@@ -1596,13 +1601,172 @@ async fn every_page_about_a_character_is_shown() {
     say(&mut game, 1, ask(77, ProfilePage::General));
     assert_eq!(drain(&mut inbox), [PROFILE, 1, NOT_ALLOWED]);
     // A title it does not have.
-    say(&mut game, 1, ClientMessage::ShowTitle(1));
+    say(
+        &mut game,
+        1,
+        ClientMessage::Social(SocialRequest::ShowTitle(1)),
+    );
     assert!(
         game.world
             .borrow()
             .title_of(game.players[&SessionId(1)])
             .is_none()
     );
+}
+
+/// Answers what somebody did about friends.
+async fn befriend(
+    game: &mut Game,
+    requests: &mut Requests,
+    social: kinetix_db::Social,
+) -> kinetix_db::Deed {
+    let deed = loop {
+        if let Request::Befriend { deed, reply, .. } = requests.recv().await.unwrap() {
+            reply.send(Ok(social)).unwrap();
+            break deed;
+        }
+    };
+    let done = game.socials.done.join_next().await.unwrap();
+    game.finish_deed(done);
+    game.flush();
+    deed
+}
+
+#[tokio::test]
+async fn friends_of_the_account_open_their_pages() {
+    use kinetix_db::{Circle, Deed, Friendship, Member, News, Notice, Openness, Social};
+    const SOCIAL: u8 = 0x74;
+    const PROFILE: u8 = 0xDA;
+    let (mut game, mut requests) = game();
+    let mut ana = enter((&mut game, &mut requests), 1, character(1, 1020)).await;
+    let mut bob = enter((&mut game, &mut requests), 2, character(2, 1021)).await;
+    drain(&mut ana);
+    drain(&mut bob);
+    let ask = |character, page| {
+        ClientMessage::AskProfile(ProfileRequest {
+            character,
+            page,
+            part: (10, 1),
+        })
+    };
+    let member = |character: u32| Member {
+        character,
+        name: format!("Tester {character}"),
+        vocation: 4,
+        experience: 4200,
+        look: 131,
+        is_main: true,
+        ..Member::default()
+    };
+    let friend = |account, openness| Friendship {
+        account,
+        group: 2,
+        since: 5,
+        main: member(account),
+        openness,
+    };
+    let circle = |account, friends| Circle {
+        account,
+        friends,
+        ..Circle::default()
+    };
+
+    // Asked at once, they are done one after the other.
+    say(
+        &mut game,
+        1,
+        ClientMessage::Social(SocialRequest::Accept(2, 3)),
+    );
+    say(&mut game, 1, ClientMessage::Social(SocialRequest::Rules));
+    let accepted = Social {
+        // The third one is not in the world.
+        news: vec![News::Friends(vec![
+            friend(2, Openness::FULL),
+            friend(3, Openness::FULL),
+        ])],
+        notice: Some(Notice::Befriended(2)),
+        circles: vec![circle(1, vec![(2, 3)]), circle(2, vec![(1, 2)])],
+    };
+    let done = befriend(&mut game, &mut requests, accepted).await;
+    assert_eq!(done, Deed::Accept(2, 3));
+    let shown = drain(&mut ana);
+    assert_eq!(shown[..4], [SOCIAL, 2, 2, 0]);
+    assert!(tells(&shown, "Tester 2") && tells(&shown, "Tester 3"));
+    assert!(drain(&mut bob).ends_with(&[SOCIAL, 7]));
+    let rules = News::Rules([Openness::default(); 4]).into();
+    assert_eq!(befriend(&mut game, &mut requests, rules).await, Deed::Rules);
+    assert_eq!(drain(&mut ana)[..3], [SOCIAL, 8, 4]);
+
+    // What each one wears may be looked at, and every page is there.
+    let (a, b) = (game.players[&SessionId(1)], game.players[&SessionId(2)]);
+    assert!(game.world.borrow().may_inspect(a, b));
+    for (number, page) in [
+        (0, ProfilePage::Base),
+        (1, ProfilePage::General),
+        (3, ProfilePage::Deaths),
+        (5, ProfilePage::Achievements),
+        (6, ProfilePage::Belongings),
+        (9, ProfilePage::Inspection),
+        (10, ProfilePage::Badges),
+        (15, ProfilePage::Misc),
+    ] {
+        say(&mut game, 1, ask(2, page));
+        assert_eq!(drain(&mut ana)[..3], [PROFILE, number, 0], "{page:?}");
+    }
+    // These are only for the owner.
+    say(&mut game, 1, ask(2, ProfilePage::Store));
+    assert_eq!(drain(&mut ana), [PROFILE, 8, 2]);
+    // Of who is away there is only the first page.
+    say(&mut game, 1, ask(3, ProfilePage::Base));
+    let page = drain(&mut ana);
+    assert_eq!(page[..3], [PROFILE, 0, 0]);
+    assert!(tells(&page, "Tester 3"));
+    say(&mut game, 1, ask(3, ProfilePage::General));
+    assert_eq!(drain(&mut ana), [PROFILE, 1, 1]);
+    // The first one was not shown to the other.
+    drain(&mut bob);
+    say(&mut game, 2, ask(1, ProfilePage::General));
+    assert_eq!(drain(&mut bob), [PROFILE, 1, 2]);
+
+    // The other one changes its mind, and that holds at once.
+    say(
+        &mut game,
+        2,
+        ClientMessage::Social(SocialRequest::SetRule(2, [true, false, false])),
+    );
+    let mut closed = circle(2, vec![(1, 2)]);
+    closed.rules[2] = Openness {
+        characters: true,
+        ..Openness::default()
+    };
+    let changed = Social {
+        circles: vec![closed],
+        ..Social::default()
+    };
+    befriend(&mut game, &mut requests, changed).await;
+    drain(&mut ana);
+    assert!(!game.world.borrow().may_inspect(a, b));
+    say(&mut game, 1, ask(2, ProfilePage::Inspection));
+    assert!(drain(&mut ana).starts_with(&[PROFILE, 9, 3]));
+    say(&mut game, 1, ask(2, ProfilePage::Badges));
+    assert!(drain(&mut ana).starts_with(&[PROFILE, 10, 0, 0]));
+    say(&mut game, 1, ask(2, ProfilePage::General));
+    assert_eq!(drain(&mut ana)[..3], [PROFILE, 1, 0]);
+
+    // And no longer being friends closes everything.
+    say(
+        &mut game,
+        2,
+        ClientMessage::Social(SocialRequest::Unfriend(1)),
+    );
+    let parted = Social {
+        circles: vec![circle(1, vec![]), circle(2, vec![])],
+        ..Social::default()
+    };
+    befriend(&mut game, &mut requests, parted).await;
+    drain(&mut ana);
+    say(&mut game, 1, ask(2, ProfilePage::General));
+    assert_eq!(drain(&mut ana), [PROFILE, 1, 2]);
 }
 
 #[tokio::test]

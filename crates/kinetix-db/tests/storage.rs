@@ -14,10 +14,10 @@ use kinetix_core::{
     Sibling, StoredItem, Tenant,
 };
 use kinetix_db::{
-    Answer, Bill, Character, CharacterSave, Charge, Database, Delivery, Gift, GiftAnswer, Goods,
-    LoadError, LoginError, Measure, OpenError, Opened, Pass, Report, Save, Skill, Storage,
-    StorageError, StoredExiva, StoredFall, StoredGem, StoredHunt, StoredPerk, StoredPrey,
-    StoredWeapon, StoredWheel,
+    Answer, Bill, Character, CharacterSave, Charge, Database, Deed, Delivery, Gift, GiftAnswer,
+    Goods, LoadError, LoginError, Measure, News, Notice, OpenError, Opened, Openness, Pass, Report,
+    Save, Skill, Storage, StorageError, StoredExiva, StoredFall, StoredGem, StoredHunt, StoredPerk,
+    StoredPrey, StoredWeapon, StoredWheel,
 };
 use sqlx::{AssertSqlSafe, MySqlPool, mysql::MySqlConnectOptions};
 
@@ -56,7 +56,8 @@ CREATE TABLE account_sessions (id VARCHAR(191) PRIMARY KEY, account_id INT UNSIG
 CREATE TABLE account_bans (account_id INT PRIMARY KEY, reason VARCHAR(255), expires_at BIGINT);
 CREATE TABLE player_namelocks (player_id INT PRIMARY KEY);
 CREATE TABLE character_options (player_id INT UNSIGNED PRIMARY KEY, account_id INT UNSIGNED NOT NULL,
-  hidden TINYINT(1) NOT NULL DEFAULT 0, main TINYINT(1) NOT NULL DEFAULT 0);
+  hidden TINYINT(1) NOT NULL DEFAULT 0, main TINYINT(1) NOT NULL DEFAULT 0,
+  hide_account TINYINT(1) NOT NULL DEFAULT 0);
 CREATE TABLE players (id INT PRIMARY KEY, account_id INT, name VARCHAR(255), deletion BIGINT DEFAULT 0,
   sex INT DEFAULT 1, vocation INT DEFAULT 4, experience BIGINT UNSIGNED DEFAULT 4200, health INT DEFAULT 185,
   mana INT DEFAULT 90, soul INT UNSIGNED DEFAULT 100, looktype INT DEFAULT 131, lookhead INT DEFAULT 1,
@@ -247,6 +248,7 @@ async fn scenarios(fixture: Arc<Fixture>) {
     coins_are_never_lost_nor_spent_twice(&fixture).await;
     what_the_website_keeps_is_sold_at_once(&fixture).await;
     an_account_has_one_main_character(&fixture).await;
+    accounts_become_friends_and_part(&fixture).await;
     gifts_go_from_one_account_to_another(&fixture).await;
     coins_of_the_market_are_paid_once(&fixture).await;
     who_comes_back_is_welcomed_once(&fixture).await;
@@ -1373,6 +1375,144 @@ async fn an_account_has_one_main_character(fixture: &Fixture) {
         (901, 2, false, true),
     ];
     assert_eq!(options, expected);
+    for query in [
+        "DELETE FROM players WHERE id IN (901, 902)",
+        "DELETE FROM character_options",
+    ] {
+        let done = sqlx::query(query).execute(&fixture.website).await;
+        done.unwrap();
+    }
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+async fn accounts_become_friends_and_part(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    for query in [
+        "INSERT INTO players (id, account_id, name, vocation, experience) \
+         VALUES (901, 2, 'Berta', 6, 9000000), (902, 2, 'Shade', 1, 0)",
+        "INSERT INTO character_options (player_id, account_id, hidden, main, hide_account) \
+         VALUES (1, 1, 0, 1, 0), (2, 2, 0, 1, 0), (902, 2, 1, 0, 0)",
+    ] {
+        let done = sqlx::query(query).execute(&fixture.website).await;
+        done.unwrap();
+    }
+    let act = async |account: u32, deed: Deed| {
+        let by = (
+            account,
+            if account == 1 { "Ana" } else { "Bento" }.to_owned(),
+        );
+        storage.befriend(by, deed).await.unwrap()
+    };
+    let news = async |account, deed| act(account, deed).await.news.remove(0);
+    let find = async |name: &str| match news(1, Deed::Search(name.into())).await {
+        News::Found(found) => Some(*found),
+        News::NobodyFound => None,
+        other => panic!("{other:?}"),
+    };
+    let names = |found: &kinetix_db::Found| {
+        let names = found.members.iter().map(|it| it.name.clone());
+        names.collect::<Vec<_>>()
+    };
+
+    // A stranger sees the one it looked for and the main one, not the hidden.
+    let found = find(" berta ").await.unwrap();
+    assert_eq!((found.account, found.is_known), (2, false));
+    assert_eq!(names(&found), ["Bento", "Berta"]);
+    assert!(found.members[0].is_main && !found.members[1].is_main);
+    assert_eq!(found.openness, Openness::default());
+    assert_eq!(names(&find("Beto").await.unwrap()), ["Bento"]);
+    assert!(find("Shade").await.is_none() && find("Nobody").await.is_none());
+
+    // What makes no sense is refused and changes nothing.
+    for deed in [
+        Deed::Invite(1),
+        Deed::Invite(77),
+        Deed::Block(1),
+        Deed::Accept(2, 9),
+        Deed::Regroup(2, 0),
+    ] {
+        let answer = act(1, deed.clone()).await;
+        assert!(matches!(answer.news[..], [News::Refused(_)]), "{deed:?}");
+        assert!(answer.circles.is_empty() && answer.notice.is_none());
+    }
+    // Nobody becomes a friend without having been invited.
+    let answer = act(1, Deed::Accept(2, 2)).await;
+    assert_eq!(answer.news, [News::Invitations(Vec::new())]);
+    assert_eq!(fixture.count("SELECT COUNT(*) FROM friendships").await, 0);
+
+    // Who is blocked is not told so, and the other never hears of it.
+    act(2, Deed::Block(1)).await;
+    let answer = act(1, Deed::Invite(2)).await;
+    assert_eq!(answer.notice, None);
+    assert!(matches!(answer.news[..], [News::Invitations(_)]));
+    let News::Blocked(blocked) = news(2, Deed::Unblock(1)).await else {
+        panic!("not the list");
+    };
+    assert!(blocked.is_empty());
+
+    let answer = act(1, Deed::Invite(2)).await;
+    assert_eq!(answer.notice, Some(Notice::Invited(2)));
+    let News::Invitations(waiting) = news(2, Deed::Invitations).await else {
+        panic!("not the list");
+    };
+    let one = &waiting[0];
+    assert_eq!((waiting.len(), one.is_received, one.account), (1, true, 1));
+    assert_eq!((&*one.name, &*one.by), ("Ana", "Ana"));
+    assert!(matches!(news(1, Deed::Invite(2)).await, News::Refused(_)));
+    assert!(matches!(news(2, Deed::Invite(1)).await, News::Refused(_)));
+
+    // Accepted twice at once, they are friends once.
+    let (first, second) = tokio::join!(act(2, Deed::Accept(1, 3)), act(2, Deed::Accept(1, 3)));
+    let notices = [first.notice, second.notice];
+    assert!(
+        notices.contains(&Some(Notice::Befriended(1))),
+        "{notices:?}"
+    );
+    let rows: Vec<(u32, u32, u8)> = sqlx::query_as(
+        "SELECT account_id, friend_id, in_group FROM friendships ORDER BY account_id",
+    )
+    .fetch_all(&fixture.game)
+    .await
+    .unwrap();
+    assert_eq!(rows, [(1, 2, 2), (2, 1, 3)]);
+    let left = "SELECT COUNT(*) FROM friendship_invitations";
+    assert_eq!(fixture.count(left).await, 0);
+
+    // A friend sees the whole account, and an account may show less.
+    let found = find("Beto").await.unwrap();
+    assert!(found.is_known && found.openness == Openness::FULL);
+    assert_eq!(names(&found), ["Bento", "Berta"]);
+    let hidden = Openness::default();
+    let answer = act(2, Deed::SetRule(3, hidden)).await;
+    assert_eq!(answer.circles[0].toward(1), hidden);
+    assert_eq!(find("Beto").await.unwrap().openness, hidden);
+    act(2, Deed::Regroup(1, 2)).await;
+    assert_eq!(find("Beto").await.unwrap().openness, Openness::FULL);
+    // The website may be told to keep secret whose a character is.
+    let veil = "UPDATE character_options SET hide_account = 1 WHERE player_id = 2";
+    sqlx::query(veil).execute(&fixture.website).await.unwrap();
+    let found = find("Beto").await.unwrap();
+    assert!(!found.openness.characters && !found.openness.account);
+    assert_eq!(names(&found), ["Bento"]);
+
+    let News::Badges(portrait) = news(2, Deed::ShowBadge(5, false)).await else {
+        panic!("not the badges");
+    };
+    assert_eq!(portrait.hidden, [5]);
+
+    // It is known when the character comes in, and ends for both.
+    let ana = storage.load(pass(1)).await.unwrap();
+    assert_eq!(ana.circle.friends, [(2, 2)]);
+    storage.save(together(vec![save_of(&ana, true)]));
+    let answer = act(1, Deed::Unfriend(2)).await;
+    assert!(
+        answer
+            .circles
+            .iter()
+            .all(|circle| circle.friends.is_empty())
+    );
+    assert_eq!(fixture.count("SELECT COUNT(*) FROM friendships").await, 0);
     for query in [
         "DELETE FROM players WHERE id IN (901, 902)",
         "DELETE FROM character_options",

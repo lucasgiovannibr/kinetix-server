@@ -6,8 +6,8 @@
 use kinetix_core::Element;
 use kinetix_data::proficiency::{Augment, Gain, Use};
 use kinetix_game::{
-    Amounts, Belongings, ClosenessRequest, Creature, CreatureId, DRESSES, Job, Offer, TITLES,
-    TierPower, Vocation, World, flat_bonus, level_progress, slot,
+    Amounts, Badge, Belongings, ClosenessRequest, Creature, CreatureId, DRESSES, Job, Offer,
+    TITLES, TierPower, Vocation, World, flat_bonus, level_for_experience, level_progress, slot,
 };
 use kinetix_protocol::{
     self as protocol, AchievementView, CLIENT_MAGIC, CLIENT_SKILLS, CloseView, Closeness,
@@ -15,7 +15,7 @@ use kinetix_protocol::{
     ProfileRequest, StorePage, TitleView, WornView,
 };
 
-use super::{Game, inspect, session::Session, status, view};
+use super::{Game, inspect, session::Session, social, status, view};
 
 /// How many blessings there are besides the first one, which is not counted.
 const BLESSINGS: u8 = 7;
@@ -46,14 +46,11 @@ impl Game {
             return;
         };
         let page = request.page;
-        // Characters of friends who allow it come with the friends system of
-        // the accounts, which is not here.
         if ![0, number, character].contains(&request.character) {
-            return session
-                .write(|writer| protocol::no_profile(writer, page, NoProfile::NotAllowed));
+            return write_other(session, &world, id, request);
         }
         match page {
-            ProfilePage::Base => write_base(session, &world, id),
+            ProfilePage::Base => write_base(session, &world, id, true),
             ProfilePage::General => write_general(session, &world, id),
             ProfilePage::Deaths => write_deaths(session, &world, id, request.part),
             ProfilePage::Victims => write_victims(session, &world, id, request.part),
@@ -63,16 +60,9 @@ impl Game {
             ProfilePage::Store => write_store(session, &world, id),
             ProfilePage::Inspection => write_inspection(session, &world, id),
             ProfilePage::Badges => {
-                let premium = world.is_premium(id);
-                let Some(player) = world.creature(id).and_then(Creature::player) else {
-                    return;
-                };
-                let badges = player.badges();
-                let badges: Vec<_> = badges.iter().map(|it| (it.id, it.name)).collect();
-                let title = player.standing.title();
-                session.write(|writer| {
-                    protocol::profile_badges(writer, premium, title, &badges);
-                });
+                let own = world.creature(id).and_then(Creature::player);
+                let badges = own.map(kinetix_game::Player::badges).unwrap_or_default();
+                write_badges(session, &world, id, &badges);
             }
             ProfilePage::Titles => write_titles(session, &mut world, id),
             ProfilePage::Offence => write_offence(session, &world, id),
@@ -105,7 +95,69 @@ pub fn title_case(text: &str) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
-pub fn write_base(session: &mut Session, world: &World, id: CreatureId) {
+/// A page about a character of somebody else, if it may be seen.
+fn write_other(session: &mut Session, world: &World, viewer: CreatureId, request: ProfileRequest) {
+    let page = request.page;
+    let shown = session.shown.get(&request.character);
+    let openness = shown.map(|shown| shown.openness).unwrap_or_default();
+    let refusal = match page {
+        // Only its owner has these.
+        ProfilePage::Store | ProfilePage::Titles | ProfilePage::Wheel => {
+            Some(NoProfile::NotAllowed)
+        }
+        _ if !openness.characters => Some(NoProfile::NotAllowed),
+        ProfilePage::Inspection if !openness.inspection => Some(NoProfile::MayNotInspect),
+        _ => None,
+    };
+    if let Some(reason) = refusal {
+        return session.write(|writer| protocol::no_profile(writer, page, reason));
+    }
+    if page == ProfilePage::Badges && !openness.account {
+        return session.write(protocol::no_profile_badges);
+    }
+    let Some(id) = social::seen(world, viewer, request.character) else {
+        // Of who is not in the world only the first page is known.
+        let member = shown.filter(|_| page == ProfilePage::Base);
+        let member = member.map(|shown| {
+            let member = &shown.member;
+            let vocation = title_case(Vocation::name_of(member.vocation));
+            let level = small(level_for_experience(member.experience));
+            (member.name.clone(), vocation, level, social::outfit(member))
+        });
+        return session.write(|writer| match &member {
+            Some((name, vocation, level, outfit)) => {
+                protocol::profile_base(writer, (name, vocation, ""), *level, *outfit, false);
+            }
+            None => protocol::no_profile(writer, page, NoProfile::NoData),
+        });
+    };
+    match page {
+        ProfilePage::Base => write_base(session, world, id, false),
+        ProfilePage::General => write_general(session, world, id),
+        ProfilePage::Deaths => write_deaths(session, world, id, request.part),
+        ProfilePage::Victims => write_victims(session, world, id, request.part),
+        ProfilePage::Achievements => write_achievements(session, world, id),
+        ProfilePage::Belongings => write_belongings(session, world, id),
+        ProfilePage::Looks => write_looks(session, world, id),
+        ProfilePage::Inspection => write_inspection(session, world, id),
+        ProfilePage::Badges => write_badges(session, world, id, &world.shown_badges(id)),
+        ProfilePage::Offence => write_offence(session, world, id),
+        ProfilePage::Defence => write_defence(session, world, id),
+        ProfilePage::Misc => write_misc(session, world, id),
+        ProfilePage::Store | ProfilePage::Titles | ProfilePage::Wheel => {}
+    }
+}
+
+fn write_badges(session: &mut Session, world: &World, id: CreatureId, badges: &[&Badge]) {
+    let Some(player) = world.creature(id).and_then(Creature::player) else {
+        return;
+    };
+    let badges: Vec<_> = badges.iter().map(|it| (it.id, it.name)).collect();
+    let (premium, title) = (world.is_premium(id), player.standing.title());
+    session.write(|writer| protocol::profile_badges(writer, premium, title, &badges));
+}
+
+pub fn write_base(session: &mut Session, world: &World, id: CreatureId, is_own: bool) {
     let Some(creature) = world.creature(id) else {
         return;
     };
@@ -117,7 +169,7 @@ pub fn write_base(session: &mut Session, world: &World, id: CreatureId) {
     let title = title.map_or("", |title| title.name_for(player.is_male));
     let names = (&*creature.name, vocation.as_str(), title);
     session.write(|writer| {
-        protocol::profile_base(writer, names, small(player.level), creature.outfit, true);
+        protocol::profile_base(writer, names, small(player.level), creature.outfit, is_own);
     });
 }
 

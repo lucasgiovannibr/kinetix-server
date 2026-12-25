@@ -8,7 +8,7 @@ use kinetix_game::{Channel, Creature, CreatureId, Page, World};
 use kinetix_protocol::{Knowledge, MAX_PAYLOAD, Writer, sees};
 use tokio::sync::mpsc;
 
-use super::{SessionId, session_ended};
+use super::{SessionId, session_ended, social::Shown};
 
 /// Creatures the client remembers at once.
 /// ASSUMED(15.40): the limit used by Canary; the official one is unknown.
@@ -26,6 +26,8 @@ pub struct Session {
     pub channels: Vec<Channel>,
     /// Whether the client lists the imbuements of what is worn.
     pub tracks_imbuements: bool,
+    /// Characters of others it was shown, by their number in the database.
+    pub shown: HashMap<u32, Shown>,
     /// The last page shown, which may be reported.
     pub page: Option<Page>,
 }
@@ -40,6 +42,7 @@ impl Session {
             known: Known::default(),
             channels: Vec::new(),
             tracks_imbuements: false,
+            shown: HashMap::new(),
             page: None,
         }
     }

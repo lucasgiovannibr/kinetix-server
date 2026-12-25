@@ -89,6 +89,8 @@ impl ProfileRequest {
 pub enum NoProfile {
     NoData = 1,
     NotAllowed = 2,
+    /// Of what it wears.
+    MayNotInspect = 3,
 }
 
 pub fn no_profile(writer: &mut Writer, page: ProfilePage, reason: NoProfile) {
@@ -411,6 +413,12 @@ fn close_view(writer: &mut Writer, view: &CloseView<'_>) {
 }
 
 /// What the account of a player has to show.
+/// The page of an account that does not let itself be seen.
+pub fn no_profile_badges(writer: &mut Writer) {
+    begin(writer, ProfilePage::Badges);
+    writer.bool(false);
+}
+
 pub fn profile_badges(
     writer: &mut Writer,
     is_premium: bool,
