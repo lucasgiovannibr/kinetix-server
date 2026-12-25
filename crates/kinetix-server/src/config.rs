@@ -6,6 +6,7 @@ use std::{fmt, fs, net::SocketAddr, path::Path, path::PathBuf};
 use anyhow::{Context, Result};
 use kinetix_game::Realm;
 use serde::{Deserialize, Deserializer};
+use tokio::net::TcpListener;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -17,6 +18,7 @@ pub struct Config {
     pub scripts: Scripts,
     #[serde(default)]
     pub rates: Rates,
+    pub status: Option<Status>,
 }
 
 /// How clients tell this world from the others. The website must show the
@@ -218,6 +220,32 @@ fn yes() -> bool {
     true
 }
 
+/// Where the page about how the server is doing can be seen.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Status {
+    pub listen: SocketAddr,
+}
+
+impl Status {
+    /// Only for the same computer: it has no passwords.
+    fn check(&self) -> Result<()> {
+        anyhow::ensure!(
+            self.listen.ip().is_loopback(),
+            "the status page has no password, so it can only listen on 127.0.0.1, not on {}",
+            self.listen.ip()
+        );
+        Ok(())
+    }
+
+    pub async fn listener(&self) -> Result<TcpListener> {
+        self.check()?;
+        TcpListener::bind(self.listen)
+            .await
+            .with_context(|| format!("could not show the status on {}", self.listen))
+    }
+}
+
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
         let text = fs::read_to_string(path)
@@ -283,6 +311,16 @@ mod tests {
             config.data.npcs,
             [Path::new("/server/one.xml"), Path::new("/other.xml")]
         );
+    }
+
+    #[test]
+    fn the_status_is_only_for_the_same_computer() {
+        let shown = |listen: &str| {
+            let listen = listen.parse().unwrap();
+            Status { listen }.check().is_ok()
+        };
+        assert!(shown("127.0.0.1:7180") && shown("[::1]:7180"));
+        assert!(!shown("0.0.0.0:7180") && !shown("192.168.0.2:7180"));
     }
 
     #[test]

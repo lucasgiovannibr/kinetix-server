@@ -57,7 +57,7 @@ use kinetix_protocol::{
     Chosen, ClientMessage, MAX_THINGS, Stowed, login_refused, ping_back, session_ended,
 };
 use tokio::{
-    sync::{mpsc, oneshot},
+    sync::{mpsc, oneshot, watch},
     task::JoinSet,
     time::sleep,
 };
@@ -65,6 +65,7 @@ use tracing::{debug, error, info, warn};
 
 use character::{creature_from, resume, save_of};
 use clients::Clients;
+pub use pace::Beat;
 use pace::{Pace, Part};
 use rankings::Rankings;
 use session::Session;
@@ -106,7 +107,7 @@ pub async fn start(
     (storage, credited): (Storage, mpsc::UnboundedReceiver<u32>),
     scripts: Folders,
     [monsters, npcs]: [Vec<Spawn>; 2],
-    commands: mpsc::Receiver<Command>,
+    (commands, beats): (mpsc::Receiver<Command>, watch::Sender<Beat>),
 ) -> anyhow::Result<JoinHandle<()>> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
@@ -116,6 +117,7 @@ pub async fn start(
         // Scripts belong to this thread, so they are born in it.
         let game = Game::new(world, storage).and_then(|mut game| {
             game.credited = credited;
+            game.beats = beats;
             game.load_scripts(&scripts)?;
             game.populate(&monsters, &npcs);
             Ok(game)
@@ -177,6 +179,8 @@ struct Game {
     orders: JoinSet<store::Answered>,
     /// Accounts that got coins from the market.
     credited: mpsc::UnboundedReceiver<u32>,
+    /// How the turns go, for whoever watches the server.
+    beats: watch::Sender<Beat>,
     /// What players told the staff, on its way to the database, and who waits
     /// to hear that it got there.
     reports: JoinSet<report::Reported>,
@@ -220,6 +224,7 @@ impl Game {
             rankings_at: 0,
             orders: JoinSet::new(),
             credited: mpsc::unbounded_channel().1,
+            beats: watch::Sender::default(),
             reports: JoinSet::new(),
             reporting: HashSet::new(),
             desks: desk::Desks::default(),
@@ -378,7 +383,9 @@ impl Game {
             pace.end(Part::Saving);
             self.flush();
             pace.end(Part::Sending);
-            pace.note(woke, self.players.len(), || self.scripts.memory());
+            if let Some(beat) = pace.note(woke, self.players.len(), || self.scripts.memory()) {
+                self.beats.send_replace(beat);
+            }
             if !goes_on {
                 break;
             }

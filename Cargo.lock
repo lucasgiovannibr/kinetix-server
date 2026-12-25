@@ -809,6 +809,7 @@ dependencies = [
  "kinetix-lua",
  "kinetix-net",
  "kinetix-protocol",
+ "memory-stats",
  "serde",
  "serde_json",
  "tokio",

@@ -7,6 +7,7 @@ mod client;
 mod config;
 mod game;
 mod guests;
+mod status;
 
 use std::{env, fs, fs::File, path::Path, path::PathBuf, sync::Arc, time::Duration, time::Instant};
 
@@ -27,7 +28,7 @@ use kinetix_protocol::RsaKey;
 use tokio::{
     net::TcpListener,
     signal,
-    sync::{Semaphore, mpsc},
+    sync::{Semaphore, mpsc, watch},
     time::timeout,
 };
 use tracing::{debug, info, warn};
@@ -59,7 +60,7 @@ async fn main() -> Result<()> {
     let name = config.world.name.as_str().into();
     let handshake = HandshakeConfig {
         rsa: RsaKey::from_pem(&pem)?,
-        world_name: config.world.name,
+        world_name: config.world.name.clone(),
         deadline: LOGIN_DEADLINE,
     };
     let database = Database::open(Address {
@@ -83,6 +84,11 @@ async fn main() -> Result<()> {
     let listener = TcpListener::bind(config.network.listen)
         .await
         .with_context(|| format!("could not listen on {}", config.network.listen))?;
+
+    let page = match config.status {
+        Some(status) => Some(status.listener().await?),
+        None => None,
+    };
 
     // Only now: from here on, another server on the same database has to stop.
     let Opened {
@@ -114,7 +120,10 @@ async fn main() -> Result<()> {
     };
 
     let (commands, inbox) = mpsc::channel(COMMAND_QUEUE);
-    let game = game::start(world, (storage, credited), scripts, [monsters, npcs], inbox)
+    let (beat, beats) = watch::channel(game::Beat::default());
+    let meter = storage.meter();
+    let spawns = [monsters, npcs];
+    let game = game::start(world, (storage, credited), scripts, spawns, (inbox, beat))
         .await
         .context("could not start the game")?;
     let services = Arc::new(Services {
@@ -125,6 +134,19 @@ async fn main() -> Result<()> {
     });
     let guests = Guests::new(config.network.max_per_address);
     let slots = Arc::new(Semaphore::new(config.network.max_connections));
+    let board = status::Board::new(config.world.name);
+    let sources = status::Sources {
+        beats,
+        storage: meter,
+        commands: commands.downgrade(),
+        slots: Arc::clone(&slots),
+        max_connections: config.network.max_connections,
+    };
+    tokio::spawn(status::watch(sources, Arc::clone(&board)));
+    if let Some(page) = page {
+        info!("how the server is: http://{}/", page.local_addr()?);
+        tokio::spawn(status::serve(page, board));
+    }
     info!("listening on {}", listener.local_addr()?);
 
     let mut saved = None;

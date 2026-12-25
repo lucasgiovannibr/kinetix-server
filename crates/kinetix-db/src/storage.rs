@@ -33,7 +33,9 @@ use crate::{
     chronicle::{self, Measure, Ranked},
     coin_market,
     data::{self, Changes, Owner, Pending},
-    guild, homecoming,
+    guild,
+    health::Meter,
+    homecoming,
     house::{self, Estate},
     item::{self, attributes_to_json, item_from},
     legacy,
@@ -226,8 +228,23 @@ pub enum Request {
 /// every handle is gone.
 #[derive(Clone, Debug)]
 pub struct Storage {
-    requests: mpsc::UnboundedSender<Request>,
+    requests: Requests,
     first_item: u64,
+}
+
+/// Counts what is asked, so that it shows when the storage falls behind.
+#[derive(Clone, Debug)]
+struct Requests {
+    queue: mpsc::UnboundedSender<Request>,
+    meter: Arc<Meter>,
+}
+
+impl Requests {
+    /// False if the storage is closed.
+    fn send(&self, request: Request) -> bool {
+        self.meter.asked();
+        self.queue.send(request).is_ok()
+    }
 }
 
 /// What starting the storage gives.
@@ -290,10 +307,12 @@ impl Storage {
             saves: 0,
             owes,
             credits,
+            meter: Arc::default(),
         };
         let estate = worker.open_estate().await?;
         let market = worker.open_market().await?;
         let (storage, inbox) = Self::queue(first_item);
+        worker.meter = Arc::clone(&storage.requests.meter);
         Ok(Opened {
             storage,
             data,
@@ -311,9 +330,10 @@ impl Storage {
     /// or a test.
     #[must_use]
     pub fn queue(first_item: u64) -> (Self, mpsc::UnboundedReceiver<Request>) {
-        let (requests, inbox) = mpsc::unbounded_channel();
+        let (queue, inbox) = mpsc::unbounded_channel();
+        let meter = Arc::default();
         let storage = Self {
-            requests,
+            requests: Requests { queue, meter },
             first_item,
         };
         (storage, inbox)
@@ -325,6 +345,12 @@ impl Storage {
         self.first_item
     }
 
+    /// How the storage is doing. Having it does not keep the storage open.
+    #[must_use]
+    pub fn meter(&self) -> Arc<Meter> {
+        Arc::clone(&self.requests.meter)
+    }
+
     /// Reads a character, after every save asked before this call, whenever
     /// the result is awaited.
     pub fn load(
@@ -333,8 +359,13 @@ impl Storage {
     ) -> impl Future<Output = Result<Character, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
         // If the storage is closed the reply is dropped, which the answer tells.
-        let _ = self.requests.send(Request::Load { pass, reply });
-        async move { answer.await.map_err(|_| LoadError::Closed)? }
+        self.requests.send(Request::Load { pass, reply });
+        let (asked, meter) = (Instant::now(), self.meter());
+        async move {
+            let loaded = answer.await.map_err(|_| LoadError::Closed)?;
+            meter.loaded(asked.elapsed());
+            loaded
+        }
     }
 
     /// Looks for a character by its name, whoever it is.
@@ -343,7 +374,7 @@ impl Storage {
         name: String,
     ) -> impl Future<Output = Result<Option<Known>, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::Find { name, reply });
+        self.requests.send(Request::Find { name, reply });
         async move { answer.await.map_err(|_| LoadError::Closed)? }
     }
 
@@ -355,7 +386,7 @@ impl Storage {
         most: u32,
     ) -> impl Future<Output = Result<Vec<Ranked>, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::Rank {
+        self.requests.send(Request::Rank {
             measure,
             vocations,
             most,
@@ -371,7 +402,7 @@ impl Storage {
     ) -> impl Future<Output = Result<Answer, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
         let report = Box::new(report);
-        let _ = self.requests.send(Request::Report { report, reply });
+        self.requests.send(Request::Report { report, reply });
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
@@ -383,7 +414,7 @@ impl Storage {
         most: u8,
     ) -> impl Future<Output = Result<(Vec<Waiting>, u32), LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::Reports { after, most, reply });
+        self.requests.send(Request::Reports { after, most, reply });
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
@@ -395,8 +426,7 @@ impl Storage {
         by: (u32, String),
     ) -> impl Future<Output = Result<bool, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self
-            .requests
+        self.requests
             .send(Request::SettleReport { number, by, reply });
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
@@ -407,7 +437,7 @@ impl Storage {
         account: u32,
     ) -> impl Future<Output = Result<Coins, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::Coins { account, reply });
+        self.requests.send(Request::Coins { account, reply });
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
@@ -419,7 +449,7 @@ impl Storage {
     ) -> impl Future<Output = Result<Charge, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
         let bill = Box::new(bill);
-        let _ = self.requests.send(Request::Charge { bill, reply });
+        self.requests.send(Request::Charge { bill, reply });
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
@@ -427,7 +457,7 @@ impl Storage {
     /// is tried until it works. The answer has the coins there are then.
     pub fn give_back(&self, purchase: u64) -> impl Future<Output = Option<Coins>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::GiveBack { purchase, reply });
+        self.requests.send(Request::GiveBack { purchase, reply });
         async move { answer.await.ok().flatten() }
     }
 
@@ -438,7 +468,7 @@ impl Storage {
     ) -> impl Future<Output = Result<GiftAnswer, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
         let gift = Box::new(gift);
-        let _ = self.requests.send(Request::Gift { gift, reply });
+        self.requests.send(Request::Gift { gift, reply });
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
@@ -450,7 +480,7 @@ impl Storage {
         page: (u32, u8),
     ) -> impl Future<Output = Result<(Vec<StoreEntry>, u32), LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::StoreHistory {
+        self.requests.send(Request::StoreHistory {
             account,
             page,
             reply,
@@ -465,7 +495,7 @@ impl Storage {
         line: u32,
     ) -> impl Future<Output = Result<Option<CoinDetails>, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::CoinDetails {
+        self.requests.send(Request::CoinDetails {
             account,
             line,
             reply,
@@ -479,7 +509,7 @@ impl Storage {
         account: u32,
     ) -> impl Future<Output = Result<Vec<Sibling>, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::Siblings { account, reply });
+        self.requests.send(Request::Siblings { account, reply });
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
@@ -490,17 +520,17 @@ impl Storage {
         deed: Deed,
     ) -> impl Future<Output = Result<Social, LoadError>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        let _ = self.requests.send(Request::Befriend { by, deed, reply });
+        self.requests.send(Request::Befriend { by, deed, reply });
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
     /// Adds to that something not paid with coins.
     pub fn note_in_store(&self, account: u32, entry: StoreEntry) {
-        let _ = self.requests.send(Request::NoteInStore { account, entry });
+        self.requests.send(Request::NoteInStore { account, entry });
     }
 
     pub fn save(&self, save: Save) {
-        if self.requests.send(Request::Save(save)).is_err() {
+        if !self.requests.send(Request::Save(save)) {
             error!("a save was lost: the storage is closed");
         }
     }
@@ -565,6 +595,7 @@ struct Worker {
     /// Whether accounts may still have to get coins of the market.
     owes: bool,
     credits: mpsc::UnboundedSender<u32>,
+    meter: Arc<Meter>,
 }
 
 impl Importer {
@@ -654,7 +685,7 @@ impl Worker {
         mut self,
         mut inbox: mpsc::UnboundedReceiver<Request>,
     ) -> Result<(), StorageError> {
-        let mut next = inbox.recv().await;
+        let mut next = self.take(&mut inbox).await;
         while let Some(request) = next.take() {
             match request {
                 Request::Load { pass, reply } => {
@@ -662,7 +693,7 @@ impl Worker {
                     // between still has to come first.
                     let mut waiters = vec![Waiter { pass, reply }];
                     while waiters.len() < LOADS as usize {
-                        match inbox.try_recv() {
+                        match inbox.try_recv().inspect(|_| self.meter.taken()) {
                             Ok(Request::Load { pass, reply })
                                 if waiters.iter().all(|it| it.pass.account != pass.account) =>
                             {
@@ -781,7 +812,7 @@ impl Worker {
                     // takes as long to confirm one save as to confirm many.
                     let mut groups = vec![first];
                     while groups.len() < GROUPS {
-                        match inbox.try_recv() {
+                        match inbox.try_recv().inspect(|_| self.meter.taken()) {
                             Ok(Request::Save(group)) => groups.push(group),
                             Ok(load) => {
                                 next = Some(load);
@@ -790,7 +821,9 @@ impl Worker {
                             Err(_) => break,
                         }
                     }
+                    let began = Instant::now();
                     self.save_all(groups).await?;
+                    self.meter.saved(began.elapsed());
                     if !self.held.is_empty() && self.tried_at.elapsed() >= RETRY {
                         self.tried_at = Instant::now();
                         self.retry(|_| true).await?;
@@ -798,8 +831,9 @@ impl Worker {
                     self.pay_coins().await;
                 }
             }
+            self.meter.refused(self.held.len());
             if next.is_none() {
-                next = inbox.recv().await;
+                next = self.take(&mut inbox).await;
             }
         }
         self.retry(|_| true).await?;
@@ -811,6 +845,10 @@ impl Worker {
             0 => Ok(()),
             refused => Err(StorageError::Refused(refused)),
         }
+    }
+
+    async fn take(&self, inbox: &mut mpsc::UnboundedReceiver<Request>) -> Option<Request> {
+        inbox.recv().await.inspect(|_| self.meter.taken())
     }
 
     async fn load_all(&mut self, waiters: Vec<Waiter>) -> Result<(), StorageError> {
@@ -932,6 +970,8 @@ impl Worker {
     fn hold(&mut self, save: Save, problem: &StorageError) {
         let ids = save.characters.iter().map(|one| one.character);
         let ids: Vec<_> = ids.collect();
+        // It answered, even if with a no.
+        self.meter.reached(true);
         error!("characters {ids:?} were NOT saved and are barred until it works: {problem}");
         // It may have to do with others that had nothing to do with its parts.
         let ties = |old: &mut Save| old.is_tied_to(&save);
@@ -962,6 +1002,7 @@ impl Worker {
             match problem {
                 ImportError::Database(problem) if is_passing(&problem) => {
                     warn!("could not save, trying again: {problem}");
+                    self.meter.reached(false);
                     tokio::time::sleep(PAUSE).await;
                 }
                 problem => return Ok(Err(problem.into())),
@@ -979,6 +1020,7 @@ impl Worker {
                 Err(StorageError::Superseded) => return Err(StorageError::Superseded),
                 Err(StorageError::Database(problem)) if is_passing(&problem) => {
                     warn!("could not save, trying again: {problem}");
+                    self.meter.reached(false);
                     tokio::time::sleep(PAUSE).await;
                     // The connection may have broken after everything was
                     // written.
@@ -998,6 +1040,7 @@ impl Worker {
                 Err(problem) => return Ok(Err(problem)),
             }
         }
+        self.meter.reached(true);
         self.saves = number;
         self.owes |= !save.market.coins.is_empty();
         let mut left = Vec::new();

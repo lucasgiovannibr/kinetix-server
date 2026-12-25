@@ -5,6 +5,7 @@
 
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
 use tracing::{debug, warn};
 
 /// How often what was measured is told.
@@ -25,6 +26,21 @@ pub enum Part {
     Timers,
     Saving,
     Sending,
+}
+
+/// How the turns of about ten seconds went.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Beat {
+    pub players: usize,
+    pub turns: usize,
+    pub busy_percent: u32,
+    /// Microseconds that half of the turns do not pass.
+    pub p50_us: u32,
+    pub p99_us: u32,
+    pub max_us: u32,
+    /// Milliseconds of each [`Part`], in order.
+    pub parts_ms: [u128; 6],
+    pub scripts_mb: usize,
 }
 
 #[derive(Debug)]
@@ -63,8 +79,13 @@ impl Pace {
     }
 
     /// Notes a turn that began at `start` and ends now. `scripts` tells the
-    /// memory they use.
-    pub fn note(&mut self, start: Instant, players: usize, scripts: impl FnOnce() -> usize) {
+    /// memory they use. Now and then gives how it went since the last time.
+    pub fn note(
+        &mut self,
+        start: Instant,
+        players: usize,
+        scripts: impl FnOnce() -> usize,
+    ) -> Option<Beat> {
         let now = Instant::now();
         let took = now - start;
         if took >= SLOW {
@@ -74,24 +95,36 @@ impl Pace {
             .push(u32::try_from(took.as_micros()).unwrap_or(u32::MAX));
         let time = now - self.since;
         if time < TELL_EVERY {
-            return;
+            return None;
         }
         self.turns.sort_unstable();
         let busy: u64 = self.turns.iter().copied().map(u64::from).sum();
+        let busy = u128::from(busy) * 100 / time.as_micros().max(1);
+        let beat = Beat {
+            players,
+            turns: self.turns.len(),
+            busy_percent: u32::try_from(busy).unwrap_or(u32::MAX),
+            p50_us: at(&self.turns, 50),
+            p99_us: at(&self.turns, 99),
+            max_us: at(&self.turns, 100),
+            parts_ms: self.parts.map(|part| part.as_millis()),
+            scripts_mb: scripts() / (1024 * 1024),
+        };
         debug!(
             players,
-            turns = self.turns.len(),
-            busy_percent = u128::from(busy) * 100 / time.as_micros().max(1),
-            p50_us = at(&self.turns, 50),
-            p99_us = at(&self.turns, 99),
-            max_us = at(&self.turns, 100),
-            parts_ms = ?self.parts.map(|part| part.as_millis()),
-            scripts_mb = scripts() / (1024 * 1024),
+            turns = beat.turns,
+            busy_percent = beat.busy_percent,
+            p50_us = beat.p50_us,
+            p99_us = beat.p99_us,
+            max_us = beat.max_us,
+            parts_ms = ?beat.parts_ms,
+            scripts_mb = beat.scripts_mb,
             "pace"
         );
         self.turns.clear();
         self.parts = Default::default();
         self.since = now;
+        Some(beat)
     }
 }
 

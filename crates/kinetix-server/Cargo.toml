@@ -21,9 +21,13 @@ kinetix-game.workspace = true
 kinetix-lua.workspace = true
 kinetix-net.workspace = true
 kinetix-protocol.workspace = true
+memory-stats.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

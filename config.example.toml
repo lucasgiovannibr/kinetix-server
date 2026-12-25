@@ -74,6 +74,12 @@ folder = "data"
 # and end by themselves. False leaves them out.
 # festivals = true
 
+# A page that shows how the server is doing: pace, players, memory and database,
+# with the last hour. It has no password, so it only works on the computer of
+# the server. Programs that watch servers can read /metrics there.
+# [status]
+# listen = "127.0.0.1:7180"
+
 # How much faster than usual players grow; 1 is the usual.
 [rates]
 skill = 1.0
