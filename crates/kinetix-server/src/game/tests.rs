@@ -752,11 +752,14 @@ async fn a_guild_has_its_own_channel_message_and_bank() {
     let mut leader = enter(both, 1, in_guild(1, 1005, 3)).await;
     let mut member = enter((&mut game, &mut requests), 2, in_guild(2, 1035, 1)).await;
     let mut other = enter((&mut game, &mut requests), 3, character(3, 1036)).await;
+    drain(&mut leader);
     for session in 1..=3 {
         say(&mut game, session, ClientMessage::OpenChannel(0));
     }
     let bytes = received(&mut member);
     assert!(bytes.contains(&OPENED) && tells(&bytes, "Knights"));
+    assert!(tells(&bytes, "Tester 1"), "who was there already");
+    assert!(received(&mut leader).ends_with(&news(0, 2, 0)));
     assert!(tells(&bytes, "Meet at noon"));
     assert!(!tells(&received(&mut other), "Knights"));
     drain(&mut leader);
@@ -767,6 +770,24 @@ async fn a_guild_has_its_own_channel_message_and_bank() {
     let end = [8, 0, 0, 7, 0, b't', b'o'];
     assert!(bytes.windows(end.len()).any(|bytes| bytes == end));
     assert!(!tells(&received(&mut other), "to arms"));
+
+    // Who answers for the guild may bring someone from outside.
+    let invite = |comes| ClientMessage::InviteToChannel {
+        number: 0,
+        name: "Tester 3".into(),
+        comes,
+    };
+    say(&mut game, 2, invite(true));
+    say(&mut game, 3, ClientMessage::OpenChannel(0));
+    assert!(!tells(&drain(&mut other), "Knights"));
+    say(&mut game, 1, invite(true));
+    say(&mut game, 3, ClientMessage::OpenChannel(0));
+    assert!(tells(&drain(&mut other), "Knights"));
+    say(&mut game, 1, talk(Speech::Channel(0), "welcome"));
+    assert!(heard(&mut other, "welcome") && heard(&mut member, "welcome"));
+    say(&mut game, 1, invite(false));
+    assert!(drain(&mut other).starts_with(&[0xB3, 0, 0]));
+    assert!(drain(&mut member).ends_with(&news(0, 3, 3)));
 
     drain(&mut leader);
     say(&mut game, 2, ClientMessage::AskMotto);
@@ -795,6 +816,12 @@ async fn a_guild_has_its_own_channel_message_and_bank() {
         text: "Run".into(),
     };
     assert_eq!(save.guilds, [motto, bank]);
+}
+
+/// Someone came to a channel, or left it.
+fn news(channel: u8, who: u8, what: u8) -> Vec<u8> {
+    let name = format!("Tester {who}");
+    [&[0xF3, channel, 0, 8, 0], name.as_bytes(), &[what]].concat()
 }
 
 /// Answers a search for a character that is not in the world.
@@ -1384,6 +1411,7 @@ async fn a_player_opens_a_channel_for_its_guests() {
     say(&mut game, 2, ClientMessage::OpenChannel(100));
     assert!(drain(&mut bob).is_empty());
     let invite = |comes| ClientMessage::InviteToChannel {
+        number: 100,
         name: "tester 2".into(),
         comes,
     };
@@ -1393,6 +1421,15 @@ async fn a_player_opens_a_channel_for_its_guests() {
     assert_eq!(drain(&mut bob)[..3], [OPENED, 100, 0]);
     say(&mut game, 1, talk(Speech::Channel(100), "secret"));
     assert!(heard(&mut bob, "secret"));
+    drain(&mut ana);
+    say(&mut game, 2, ClientMessage::CloseChannel(100));
+    assert_eq!(drain(&mut ana), news(100, 2, 1));
+    say(&mut game, 2, ClientMessage::OpenChannel(100));
+    assert_eq!(drain(&mut ana), news(100, 2, 0));
+    // Once more changes nothing.
+    say(&mut game, 2, ClientMessage::OpenChannel(100));
+    assert!(drain(&mut ana).is_empty());
+    drain(&mut bob);
     say(&mut game, 1, invite(false));
     assert!(drain(&mut bob).starts_with(&[CLOSED, 100, 0]));
     drain(&mut ana);

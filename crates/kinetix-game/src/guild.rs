@@ -4,11 +4,11 @@
 //! Guilds as the world knows them. Who belongs to one is decided on the
 //! website; here they talk, fight and share a bank.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kinetix_core::{GuildChange, GuildRank, GuildRecord, GuildSeat, GuildWar};
 
-use crate::{Channel, Creature, CreatureId, GameEvent, MessageKind, Refusal, World};
+use crate::{Channel, ChannelNews, Creature, CreatureId, GameEvent, MessageKind, Refusal, World};
 
 /// Ranks from this level on answer for the guild.
 /// ASSUMED(15.40): leaders and vice leaders, as in Canary.
@@ -24,6 +24,8 @@ pub(crate) struct Guilds {
     /// Whose bank has to be saved.
     banks: BTreeSet<u32>,
     changes: Vec<GuildChange>,
+    /// Who has no guild and was invited to the channel of one.
+    guests: HashMap<CreatureId, u32>,
 }
 
 /// The mark beside the name of who is in a guild, numbered as the client does.
@@ -74,6 +76,7 @@ impl World {
         if let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) {
             player.guild = seat;
         }
+        self.guilds.guests.remove(&id);
     }
 
     #[must_use]
@@ -115,7 +118,8 @@ impl World {
     /// The name a player sees on a channel.
     #[must_use]
     pub fn channel_name(&self, id: CreatureId, channel: Channel) -> &str {
-        match self.guild_of(id) {
+        let guild = self.guild_heard(id).and_then(|guild| self.guild(guild));
+        match guild {
             Some(guild) if channel == Channel::Guild => &guild.name,
             _ => match channel {
                 Channel::Own(number) => self
@@ -134,7 +138,7 @@ impl World {
     #[must_use]
     pub fn may_join(&self, id: CreatureId, channel: Channel) -> bool {
         match channel {
-            Channel::Guild => self.guild_of(id).is_some(),
+            Channel::Guild => self.guild_heard(id).is_some(),
             Channel::Party => self.party_of(id).is_some(),
             Channel::Own(number) => self.is_welcome(id, number),
             Channel::Team(number) => self.is_on_team(id, number),
@@ -147,10 +151,84 @@ impl World {
     pub fn share_channel(&self, one: CreatureId, other: CreatureId, channel: Channel) -> bool {
         match channel {
             _ if one == other => true,
-            Channel::Guild => self.are_mates(one, other),
+            Channel::Guild => {
+                let guild = self.guild_heard(one);
+                guild.is_some() && guild == self.guild_heard(other)
+            }
             Channel::Party => self.are_companions(one, other),
             _ => true,
         }
+    }
+
+    /// The guild whose channel a player may be in: its own, or the one that
+    /// invited it.
+    fn guild_heard(&self, id: CreatureId) -> Option<u32> {
+        let own = self.guild_seat(id).map(|seat| seat.guild);
+        own.or_else(|| self.guilds.guests.get(&id).copied())
+    }
+
+    /// Lets someone who is not of the guild into its channel, until it leaves
+    /// the game.
+    ///
+    /// ASSUMED(15.40): the manual only says that leaders may do it. Vice leaders
+    /// too, and only for who has no guild: all have the same number.
+    pub(crate) fn invite_to_guild_channel(&mut self, id: CreatureId, other: CreatureId) {
+        let (Some(guild), Some((_, who))) = (self.guild_seat(id), self.guest(other)) else {
+            return;
+        };
+        let guild = guild.guild;
+        if !self.is_officer(id) || self.guild_heard(other) == Some(guild) {
+            return;
+        }
+        if self.guild_seat(other).is_some() {
+            return self.refuse(id, crate::Refusal::NotPossible);
+        }
+        self.leave_guild_channel(other);
+        self.guilds.guests.insert(other, guild);
+        let name = self.guild(guild).map_or("", |guild| &guild.name);
+        let text = format!("You have been invited to the channel of {name}.");
+        self.tell(other, MessageKind::PartyNews, &text);
+        let text = format!("{who} has been invited.");
+        self.tell(id, MessageKind::PartyNews, &text);
+        self.emit(GameEvent::ChannelNews {
+            by: id,
+            channel: Channel::Guild,
+            who,
+            news: ChannelNews::Invited,
+        });
+    }
+
+    pub(crate) fn exclude_from_guild_channel(&mut self, id: CreatureId, other: CreatureId) {
+        let guild = self.guild_seat(id).map(|seat| seat.guild);
+        let guest = self.guilds.guests.get(&other).copied();
+        let Some((_, who)) = self.guest(other).filter(|_| guest.is_some()) else {
+            return;
+        };
+        if !self.is_officer(id) || guest != guild {
+            return;
+        }
+        self.leave_guild_channel(other);
+        let text = format!("{who} has been excluded.");
+        self.tell(id, MessageKind::PartyNews, &text);
+        self.emit(GameEvent::ChannelNews {
+            by: id,
+            channel: Channel::Guild,
+            who,
+            news: ChannelNews::Excluded,
+        });
+    }
+
+    fn leave_guild_channel(&mut self, id: CreatureId) {
+        if self.guilds.guests.remove(&id).is_some() {
+            self.emit(GameEvent::ChannelTaken {
+                id: Some(id),
+                number: Channel::Guild.number(),
+            });
+        }
+    }
+
+    pub(crate) fn forget_guest(&mut self, id: CreatureId) {
+        self.guilds.guests.remove(&id);
     }
 
     /// Opens a channel for a player.

@@ -9,7 +9,7 @@ use std::{
 };
 
 use kinetix_core::Position;
-use kinetix_game::{Channel, Creature, CreatureId, GameEvent, World};
+use kinetix_game::{Channel, ChannelNews, Creature, CreatureId, GameEvent, World};
 use kinetix_lua::Audience;
 use kinetix_protocol::{
     self as protocol, Companion, Counted, Heard, MAX_THINGS, Message, Writer, container_closed,
@@ -86,19 +86,78 @@ impl Sessions {
     }
 
     pub fn open_channel(&mut self, world: &World, id: CreatureId, channel: Channel) {
+        let known = self
+            .by_player
+            .get(&id)
+            .is_some_and(|it| it.channels.contains(&channel));
+        if !known {
+            self.tell_channel(world, id, channel, ChannelNews::Joined);
+        }
+        // Itself too, as Canary tells it.
+        let own = channel.is_private().then_some(id);
+        let present: Vec<_> = own
+            .into_iter()
+            .chain(self.others_in(world, id, channel))
+            .filter_map(|other| Some(world.creature(other)?.name.as_ref()))
+            .collect();
         let Some(session) = self.by_player.get_mut(&id) else {
             return;
         };
-        if !session.channels.contains(&channel) {
+        if !known {
             session.channels.push(channel);
         }
-        if matches!(channel, Channel::Own(_)) {
-            return friends::write_own_channel(session, world, id, channel);
-        }
-        let name = world.channel_name(id, channel);
-        session.write(|writer| protocol::channel_opened(writer, channel.number(), name));
+        friends::write_channel(session, world, id, channel, &present);
         if channel == Channel::Guild {
             self.show_motto(world, id);
+        }
+    }
+
+    /// The others who hear a player in a private channel.
+    fn others_in<'a>(
+        &'a self,
+        world: &'a World,
+        id: CreatureId,
+        channel: Channel,
+    ) -> impl Iterator<Item = CreatureId> + 'a {
+        let sessions = self.by_player.iter();
+        sessions
+            .filter(move |_| channel.is_private())
+            .filter(move |(_, session)| session.channels.contains(&channel))
+            .map(|(&other, _)| other)
+            .filter(move |&other| other != id && world.share_channel(id, other, channel))
+    }
+
+    /// Tells the others in a private channel that someone came or left.
+    fn tell_channel(&mut self, world: &World, id: CreatureId, channel: Channel, news: ChannelNews) {
+        let Some(creature) = world.creature(id) else {
+            return;
+        };
+        for other in self.others_in(world, id, channel).collect::<Vec<_>>() {
+            self.tell_self(world, other, |session, _, _| {
+                session.write(|writer| {
+                    protocol::channel_news(writer, channel.number(), &creature.name, news as u8);
+                });
+            });
+        }
+    }
+
+    /// Someone closed a channel.
+    pub fn leave_channel(&mut self, world: &World, id: CreatureId, channel: Channel) {
+        let Some(session) = self.by_player.get_mut(&id) else {
+            return;
+        };
+        let before = session.channels.len();
+        session.channels.retain(|&it| it != channel);
+        if session.channels.len() != before {
+            self.tell_channel(world, id, channel, ChannelNews::Left);
+        }
+    }
+
+    /// Someone is about to go, and with it its client.
+    pub fn leave_channels(&mut self, world: &World, id: CreatureId) {
+        let session = self.by_player.get(&id);
+        for channel in session.map_or_else(Vec::new, |it| it.channels.clone()) {
+            self.leave_channel(world, id, channel);
         }
     }
 
@@ -109,6 +168,22 @@ impl Sessions {
         for session in sessions.filter(|it| it.channels.contains(&channel)) {
             let heard = Heard::Notice(channel.number());
             session.write(|writer| protocol::talk(writer, number, "", 0, heard, text));
+        }
+    }
+
+    /// `id` is no longer in the party of `other`, nor in its channel.
+    fn tell_party_of_who_left(&mut self, world: &World, id: CreatureId, other: CreatureId) {
+        let Some(who) = world.creature(id) else {
+            return;
+        };
+        let party = world.party_of(other).and_then(|party| world.party(party));
+        for person in party.map_or(&[][..], |party| party.people()) {
+            if let Some(session) = self.by_player.get_mut(person)
+                && session.channels.contains(&Channel::Party)
+            {
+                let (number, news) = (Channel::Party.number(), ChannelNews::Left as u8);
+                session.write(|writer| protocol::channel_news(writer, number, &who.name, news));
+            }
         }
     }
 
@@ -748,13 +823,31 @@ impl Sessions {
                 } => self.tell_self(world, id, |session, _, _| {
                     session.write(|writer| protocol::friend_moved(writer, character, is_here));
                 }),
-                GameEvent::ChannelTaken { id, number } => self.close_channel(id, number),
-                GameEvent::ChannelNews { number, who, news } => {
-                    let sessions = self.by_player.values_mut();
-                    for session in sessions.filter(|it| it.is_in(number)) {
-                        session.write(|writer| {
-                            protocol::channel_news(writer, number, &who, news as u8);
-                        });
+                GameEvent::ChannelTaken { id, number } => {
+                    // Who is sent away by a player is told of in another way.
+                    if let (Some(id), Some(channel @ Channel::Team(_))) =
+                        (id, Channel::from_number(number))
+                    {
+                        self.tell_channel(world, id, channel, ChannelNews::Left);
+                    }
+                    self.close_channel(id, number);
+                }
+                GameEvent::ChannelNews {
+                    by,
+                    channel,
+                    who,
+                    news,
+                } => {
+                    let sessions = self.by_player.iter_mut();
+                    for (&other, session) in sessions {
+                        if session.channels.contains(&channel)
+                            && world.share_channel(by, other, channel)
+                        {
+                            session.write(|writer| {
+                                let number = channel.number();
+                                protocol::channel_news(writer, number, &who, news as u8);
+                            });
+                        }
                     }
                 }
                 GameEvent::StashShown { id } => self.tell_self(world, id, view::write_stash),
@@ -828,17 +921,19 @@ impl Sessions {
             }
             GameEvent::ShieldChanged { id } => self.tell_shield(world, id),
             GameEvent::Companion { id, number, of, is } => {
+                if let Some(session) = self.by_player.get_mut(&of)
+                    && !is
+                    && session.channels.contains(&Channel::Party)
+                    && world.party_of(of).is_none()
+                {
+                    session
+                        .channels
+                        .retain(|channel| *channel != Channel::Party);
+                    let number = Channel::Party.number();
+                    session.write(|writer| protocol::channel_closed(writer, number));
+                    self.tell_party_of_who_left(world, of, id);
+                }
                 if let Some(session) = self.by_player.get_mut(&of) {
-                    if !is
-                        && session.channels.contains(&Channel::Party)
-                        && world.party_of(of).is_none()
-                    {
-                        session
-                            .channels
-                            .retain(|channel| *channel != Channel::Party);
-                        let number = Channel::Party.number();
-                        session.write(|writer| protocol::channel_closed(writer, number));
-                    }
                     if world.creature(id).is_none() {
                         if !is {
                             view::unlist_companion(session, number);

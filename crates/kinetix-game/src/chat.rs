@@ -87,6 +87,15 @@ pub enum Channel {
 }
 
 impl Channel {
+    /// Whether those in it are told who comes and who leaves.
+    #[must_use]
+    pub fn is_private(self) -> bool {
+        matches!(
+            self,
+            Self::Guild | Self::Party | Self::Own(_) | Self::Team(_)
+        )
+    }
+
     pub const ALL: [Self; 7] = [
         Self::Guild,
         Self::Party,

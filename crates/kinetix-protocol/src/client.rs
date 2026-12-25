@@ -217,8 +217,9 @@ pub enum ClientMessage {
     DisbandParty,
     /// Opens the channel of the player itself.
     OpenOwnChannel,
-    /// Lets someone into it, or sends it away.
+    /// Lets someone into a channel, or sends it away.
     InviteToChannel {
+        number: u16,
         name: String,
         comes: bool,
     },
@@ -450,6 +451,7 @@ impl ClientMessage {
             0xAA => Self::OpenOwnChannel,
             opcode @ (0xAB | 0xAC) => Self::InviteToChannel {
                 name: reader.text()?,
+                number: reader.u16()?,
                 comes: opcode == 0xAB,
             },
             0xCD => Self::Inspect(crate::Inspected::read(&mut reader)?),

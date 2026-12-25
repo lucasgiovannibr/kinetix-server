@@ -133,16 +133,23 @@ pub fn write_friends(session: &mut Session, world: &World, id: CreatureId) {
 }
 
 /// Opens the channel of a player, for itself or for a guest.
-pub fn write_own_channel(session: &mut Session, world: &World, id: CreatureId, channel: Channel) {
+/// Opens a channel. Only its owner sees who may come to it.
+pub fn write_channel(
+    session: &mut Session,
+    world: &World,
+    id: CreatureId,
+    channel: Channel,
+    present: &[&str],
+) {
     let number = channel.number();
-    let Some(own) = world.own_channel(number) else {
-        return;
-    };
     let creature = world.creature(id);
     let character = creature.and_then(|it| it.player()).map(|it| it.character);
-    let guests = own.guests.iter().map(|(_, name)| name.as_ref());
-    session.write(|writer| match character == Some(own.owner) {
-        true => protocol::own_channel_opened(writer, number, &own.name, &[], guests),
-        false => protocol::channel_opened(writer, number, &own.name),
+    let own = world
+        .own_channel(number)
+        .filter(|own| character == Some(own.owner));
+    let guests: Vec<_> = own.map_or_else(Vec::new, |own| {
+        own.guests.iter().map(|(_, name)| name.as_ref()).collect()
     });
+    let about = (number, world.channel_name(id, channel), own.is_some());
+    session.write(|writer| protocol::channel_opened(writer, about, present, &guests));
 }

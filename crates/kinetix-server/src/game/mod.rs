@@ -459,7 +459,11 @@ impl Game {
     fn lose_client(&mut self, id: CreatureId) {
         if self.world.borrow().may_leave(id).is_ok() {
             self.remove(id);
-        } else if let Some(session) = self.clients.get().by_player.remove(&id) {
+            return;
+        }
+        self.clients.get().leave_channels(&self.world.borrow(), id);
+        let session = self.clients.get().by_player.remove(&id);
+        if let Some(session) = session {
             self.players.remove(&session.id);
             self.stranded.insert(id);
             let mut world = self.world.borrow_mut();
@@ -840,14 +844,20 @@ impl Game {
             ClientMessage::AskNames(asked) => self.name_types(id, &asked),
             ClientMessage::DisbandParty => self.trade(id, |world| world.end_party(id)),
             ClientMessage::OpenOwnChannel => self.world.borrow_mut().open_own_channel(id),
-            ClientMessage::InviteToChannel { name, comes } => {
+            ClientMessage::InviteToChannel {
+                number,
+                name,
+                comes,
+            } => {
+                let channel = kinetix_game::Channel::from_number(number)
+                    .unwrap_or(kinetix_game::Channel::Own(number));
                 let mut world = self.world.borrow_mut();
                 let found = world
                     .player_named(name.trim())
                     .filter(|&other| !world.hides_from(other, id));
                 match found {
-                    Some(other) if comes => world.invite_to_channel(id, other),
-                    Some(other) => world.exclude_from_channel(id, other),
+                    Some(other) if comes => world.invite_to(id, channel, other),
+                    Some(other) => world.exclude_from(id, channel, other),
                     None => {
                         drop(world);
                         self.notify(id, "A player with this name is not online.");
@@ -944,6 +954,7 @@ impl Game {
         self.scripts.settle(self.now());
         self.scripts.logout(id, self.now());
         self.save(id, true);
+        self.clients.get().leave_channels(&self.world.borrow(), id);
         self.world.borrow_mut().remove_creature(id);
         self.stranded.remove(&id);
         self.seeking.remove(&id);
@@ -1074,6 +1085,7 @@ impl Game {
                 return refuse(&outbox, one_only);
             }
             // The newest login takes the character over, as it is now.
+            self.clients.get().leave_channels(&self.world.borrow(), id);
             let old = self.clients.get().by_player.remove(&id);
             if let Some(old) = old {
                 self.players.remove(&old.id);

@@ -388,9 +388,10 @@ pub enum GameEvent {
         id: Option<CreatureId>,
         number: u16,
     },
-    /// Something happened in a channel of a player, for all who are in it.
+    /// Something happened in a channel, for all who hear `by` there.
     ChannelNews {
-        number: u16,
+        by: CreatureId,
+        channel: crate::Channel,
         who: Box<str>,
         news: crate::ChannelNews,
     },

@@ -50,7 +50,7 @@ pub use bosstiary::{
 };
 pub use chat::{
     Heard, Message, channel_closed, channel_news, channel_opened, channels, message, motto_editor,
-    own_channel_opened, private_opened, talk,
+    private_opened, talk,
 };
 pub use client::{ClientMessage, Speech, Stowed};
 pub use combat::{

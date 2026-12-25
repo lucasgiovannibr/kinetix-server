@@ -275,20 +275,17 @@ impl Game {
     }
 
     pub(super) fn close_channel(&mut self, id: CreatureId, number: u16) {
-        if let Some(session) = self.clients.get().by_player.get_mut(&id) {
-            session
-                .channels
-                .retain(|channel| channel.number() != number);
-        }
+        let Some(channel) = Channel::from_number(number) else {
+            return;
+        };
         let mut world = self.world.borrow_mut();
         let own = world.own_channel(number).map(|channel| channel.owner);
         let character = world.creature(id).and_then(Creature::player);
         let character = character.map(|player| player.character);
         if own.is_some() && own == character {
             world.close_own_channel(id);
-        } else if own.is_some() {
-            world.leave_channel(id, number);
         }
+        self.clients.get().leave_channel(&world, id, channel);
     }
 
     pub(super) fn open_private(&mut self, id: CreatureId, name: &str) {

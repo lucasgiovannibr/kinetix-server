@@ -305,6 +305,7 @@ impl World {
         self.cancel_trade(id);
         self.part_from_party(id);
         self.close_own_channel(id);
+        self.forget_guest(id);
         self.unlist_team(id);
         // Not if another player already came for the same character.
         let number = self.creature(id).map(Creature::number);

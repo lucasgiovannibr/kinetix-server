@@ -69,29 +69,22 @@ pub fn channels<'a>(writer: &mut Writer, channels: impl ExactSizeIterator<Item =
     }
 }
 
-pub fn channel_opened(writer: &mut Writer, number: u16, name: &str) {
-    // Members and guests, listed only in private channels.
-    writer.u8(0xAC).u16(number).text(name).u16(0).u16(0);
-}
-
-/// The channel of the player itself, with who may come to it.
-pub fn own_channel_opened<'a>(
+/// Who is there and who may come is only listed in private channels. `own` is
+/// a channel of the player itself.
+pub fn channel_opened(
     writer: &mut Writer,
-    number: u16,
-    name: &str,
+    (number, name, own): (u16, &str, bool),
     present: &[&str],
-    guests: impl ExactSizeIterator<Item = &'a str>,
+    guests: &[&str],
 ) {
-    writer.u8(0xB2).u16(number).text(name);
-    let count = u16::try_from(present.len()).unwrap_or(u16::MAX);
-    writer.u16(count);
-    for name in present.iter().take(count.into()) {
-        writer.text(name);
-    }
-    let count = u16::try_from(guests.len()).unwrap_or(u16::MAX);
-    writer.u16(count);
-    for name in guests.take(count.into()) {
-        writer.text(name);
+    writer.u8(if own { 0xB2 } else { 0xAC });
+    writer.u16(number).text(name);
+    for names in [present, guests] {
+        let count = u16::try_from(names.len()).unwrap_or(u16::MAX);
+        writer.u16(count);
+        for name in names.iter().take(count.into()) {
+            writer.text(name);
+        }
     }
 }
 

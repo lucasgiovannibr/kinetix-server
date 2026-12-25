@@ -88,8 +88,23 @@ impl World {
         self.offer_channel(id, Channel::Own(number));
     }
 
-    /// Lets another player into the channel of this one.
-    pub fn invite_to_channel(&mut self, id: CreatureId, other: CreatureId) {
+    /// Lets another player into the channel of this one, or of its guild.
+    pub fn invite_to(&mut self, id: CreatureId, channel: Channel, other: CreatureId) {
+        match channel {
+            Channel::Guild => self.invite_to_guild_channel(id, other),
+            _ => self.invite_to_channel(id, other),
+        }
+    }
+
+    /// Sends another player away from there.
+    pub fn exclude_from(&mut self, id: CreatureId, channel: Channel, other: CreatureId) {
+        match channel {
+            Channel::Guild => self.exclude_from_guild_channel(id, other),
+            _ => self.exclude_from_channel(id, other),
+        }
+    }
+
+    fn invite_to_channel(&mut self, id: CreatureId, other: CreatureId) {
         let (Some(number), Some(guest)) = (self.channel_owned_by(id), self.guest(other)) else {
             return;
         };
@@ -114,14 +129,15 @@ impl World {
         let text = format!("{} has been invited.", guest.1);
         self.tell(id, MessageKind::PartyNews, &text);
         self.emit(GameEvent::ChannelNews {
-            number,
+            by: id,
+            channel: Channel::Own(number),
             who: guest.1,
             news: ChannelNews::Invited,
         });
     }
 
     /// Sends another player away from the channel of this one.
-    pub fn exclude_from_channel(&mut self, id: CreatureId, other: CreatureId) {
+    fn exclude_from_channel(&mut self, id: CreatureId, other: CreatureId) {
         let (Some(number), Some(guest)) = (self.channel_owned_by(id), self.guest(other)) else {
             return;
         };
@@ -140,26 +156,16 @@ impl World {
             number,
         });
         self.emit(GameEvent::ChannelNews {
-            number,
+            by: id,
+            channel: Channel::Own(number),
             who: guest.1,
             news: ChannelNews::Excluded,
         });
     }
 
-    fn guest(&self, id: CreatureId) -> Option<(u32, Box<str>)> {
+    pub(crate) fn guest(&self, id: CreatureId) -> Option<(u32, Box<str>)> {
         let creature = self.creature(id)?;
         Some((creature.player()?.character, creature.name.as_ref().into()))
-    }
-
-    /// A guest closed the window of a channel, which it may open again.
-    pub fn leave_channel(&mut self, id: CreatureId, number: u16) {
-        if let Some((_, who)) = self.guest(id) {
-            self.emit(GameEvent::ChannelNews {
-                number,
-                who,
-                news: ChannelNews::Left,
-            });
-        }
     }
 
     /// The owner closed its channel or left the world: nobody stays in it.
@@ -200,12 +206,12 @@ mod tests {
         assert_eq!(world.welcoming_channels(ana).collect::<Vec<_>>(), [channel]);
         assert!(!world.may_join(bob, channel));
         world.invite_to_channel(bob, ana);
-        world.invite_to_channel(ana, bob);
+        world.invite_to(ana, channel, bob);
         assert!(world.may_join(bob, channel));
         assert_eq!(world.channel_name(bob, channel), "Ana's Channel");
-        world.exclude_from_channel(ana, bob);
+        world.exclude_from(ana, channel, bob);
         assert!(!world.may_join(bob, channel));
-        world.invite_to_channel(ana, bob);
+        world.invite_to(ana, channel, bob);
         world.remove_creature(ana);
         assert!(!world.may_join(bob, channel));
     }
