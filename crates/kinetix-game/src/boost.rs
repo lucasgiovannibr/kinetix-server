@@ -154,6 +154,29 @@ impl World {
         chance > 0 && self.chance.percent(chance)
     }
 
+    /// Tells how long a concoction still works, or that it no longer does.
+    pub fn set_concoction(&mut self, id: CreatureId, item: u16, seconds: u32) {
+        /// There are twenty of them.
+        const MOST: usize = 32;
+        if let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) {
+            player.concoctions.retain(|&(other, _)| other != item);
+            if seconds > 0 && player.concoctions.len() < MOST {
+                player.concoctions.push((item, seconds));
+            }
+        }
+    }
+
+    /// Times each kill counts in the bestiary because of a concoction.
+    pub(crate) fn betterment(&self, id: CreatureId) -> u32 {
+        const BESTIARY_BETTERMENT: u16 = 36_728;
+        let player = self.creature(id).and_then(Creature::player);
+        let known = player.is_some_and(|player| {
+            let mut all = player.concoctions.iter();
+            all.any(|&(item, _)| item == BESTIARY_BETTERMENT)
+        });
+        if known { 2 } else { 1 }
+    }
+
     fn change_boosts(&mut self, id: CreatureId, change: impl FnOnce(&mut Player)) {
         if let Some(player) = self.creatures.get_mut(id).and_then(Creature::player_mut) {
             change(player);

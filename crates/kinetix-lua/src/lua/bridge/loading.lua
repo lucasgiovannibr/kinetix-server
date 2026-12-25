@@ -52,6 +52,7 @@ local function replace()
 	classes.own(Player.feed)
 	parts.boards.after_library()
 	parts.bosses.after_library()
+	parts.records.after_library()
 end
 
 return function(folder)
@@ -144,6 +145,18 @@ return function(folder)
 		-- The world knows the costs of the forge and shares the dust itself.
 		["systems/item_tiers.lua"] = true,
 		["creaturescripts/monster/forge_kill.lua"] = true,
+		-- The engine keeps the deaths, the wars, the prizes of bosses and what
+		-- friends allow each other.
+		["creaturescripts/player/death.lua"] = true,
+		["creaturescripts/player/guild_motd.lua"] = true,
+		["globalevents/update_guild_war_status.lua"] = true,
+		["systems/reward_chest.lua"] = true,
+		["eventcallbacks/player/on_login_complete_friends.lua"] = true,
+		-- These put the database of Canary in order.
+		["globalevents/server_initialization.lua"] = true,
+		["globalevents/update.lua"] = true,
+		-- In `records.lua`.
+		["actions/other/outfit_memorial.lua"] = true,
 	}
 
 	local function run_folder(path, is_library)
@@ -174,6 +187,7 @@ return function(folder)
 	run_folder(pack .. "/monster")
 	parts.npcs.take_over()
 	run_folder(pack .. "/npc")
+	parts.records.after_scripts()
 	parts.follow_arrivals()
 	table.insert(kinetix.after_loading, parts.monsters.finish)
 	table.insert(kinetix.after_loading, parts.npcs.finish)

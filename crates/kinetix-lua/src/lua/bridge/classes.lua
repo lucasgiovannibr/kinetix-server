@@ -215,7 +215,7 @@ end
 -- are too common to be recognized: there the class itself is what is missing.
 local running = {
 	"Player", "Creature", "Monster", "MonsterType", "Npc", "Item", "Container", "Teleport",
-	"Tile", "Position", "ItemType", "Game", "Vocation", "_G",
+	"Tile", "Position", "ItemType", "Game", "Vocation", "db", "_G",
 }
 -- Functions of this bridge need no looking into.
 local own = {}
@@ -295,7 +295,8 @@ local function survey()
 		end
 	end
 	for class in pairs(known) do
-		if class ~= "_G" and not classes.metas[class].has_objects then
+		-- Of the database, some uses are answered here.
+		if class ~= "_G" and class ~= "db" and not classes.metas[class].has_objects then
 			absent[class] = class
 		end
 	end
@@ -308,10 +309,15 @@ local function unknown(names, lacks)
 	if not written then
 		survey()
 	end
-	local function follow(code)
+	local function follow(code, module)
 		if not needs[code] then
 			needs[code] = {}
-			unknown(kinetix.check.names(code), needs[code])
+			local used = kinetix.check.names(code)
+			-- Its file may call the module by a shorter name.
+			if module then
+				used[module] = true
+			end
+			unknown(used, needs[code])
 		end
 		for name in pairs(needs[code]) do
 			lacks[name] = true
@@ -333,12 +339,25 @@ local function unknown(names, lacks)
 			for member in pairs(names) do
 				local value = rawget(modules[name], member)
 				if type(value) == "function" and not own[value] and pcall(kinetix.check.lines, value) then
-					follow(value)
+					follow(value, name)
 				end
 			end
 		end
 	end
 end
 kinetix.unknown = unknown
+
+-- Adds the modules a file names outside its functions, as in
+-- `local TD = Tibiadrome`: its functions may use the other name.
+function kinetix.renamed(names, outside)
+	if not written then
+		survey()
+	end
+	for name in pairs(outside) do
+		if modules[name] then
+			names[name] = true
+		end
+	end
+end
 
 return classes

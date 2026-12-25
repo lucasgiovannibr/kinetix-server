@@ -122,6 +122,7 @@ pub fn creature_light(writer: &mut Writer, creature: u32, level: u8, color: u8) 
 /// What adds to the experience, in hundredths, and its seconds left.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BoostView {
+    pub low_level: u16,
     pub store: (u16, u16),
     pub daily: (u16, u16),
     pub calendar: u16,
@@ -159,7 +160,8 @@ pub fn stats(writer: &mut Writer, stats: &Stats) {
     writer.u16(stats.level).u16(stats.level_progress);
     // Experience rates: base, low level, store and stamina.
     let boosts = &stats.boosts;
-    writer.u16(stats.experience_rate).u16(0).u16(boosts.store.0);
+    writer.u16(stats.experience_rate).u16(boosts.low_level);
+    writer.u16(boosts.store.0);
     writer.u16(stats.stamina_rate);
     writer.u32(stats.mana).u32(stats.max_mana).u8(stats.soul);
     writer.u16(stats.stamina_minutes).u16(stats.base_speed);
@@ -267,9 +269,10 @@ pub fn basic_data(writer: &mut Writer, basics: Basics, spells: &[u16]) {
     writer.bool(basics.magic_shield);
 }
 
-/// Conditions shown beside the inventory, as a bit set.
-pub fn player_states(writer: &mut Writer, states: u64) {
-    writer.u8(0xA2).u64(states).u8(0);
+/// Conditions shown beside the inventory, as a bit set, and which of the taints
+/// of Bakragore there is: 1 to 10, or none.
+pub fn player_states(writer: &mut Writer, states: u64, taint: u8) {
+    writer.u8(0xA2).u64(states).u8(taint);
 }
 
 /// Combat controls.
@@ -328,7 +331,7 @@ mod tests {
             length(|w| basic_data(w, Basics::default(), &[1, 2])),
             1 + 1 + 4 + 1 + 1 + 2 + 2 * 2 + 1
         );
-        assert_eq!(length(|w| player_states(w, 0)), 1 + 8 + 1);
+        assert_eq!(length(|w| player_states(w, 0, 0)), 1 + 8 + 1);
     }
 
     #[test]

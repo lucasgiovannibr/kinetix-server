@@ -35,6 +35,7 @@ local function arrive(player)
 		StanceGroup.restore(player)
 	end
 	parts.boards.arrive(player)
+	parts.records.arrive(player)
 	local tracker = QuestTrackerServerConfig
 	if tracker then
 		-- The client tells what it tracks as it enters, before the server did.

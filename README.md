@@ -37,7 +37,7 @@ Cada item tem um nível de teste diferente. A página de [funcionalidades](https
 
 | Medida | Canary | Kinetix |
 |---|---|---|
-| Memória depois de iniciar, sem jogadores | 1.566 MB | **307 MB** |
+| Memória depois de iniciar, sem jogadores | 1.566 MB | **328 MB** |
 | Tempo até aceitar jogadores | 51,8 s | **até 2,5 s** |
 
 Medido em 24 de dezembro de 2026, no mesmo computador, com o mesmo mapa e os mesmos scripts. A comparação ainda não é completa: o Kinetix não tem todas as funções do Canary e nenhum dos dois foi medido com muitos jogadores.

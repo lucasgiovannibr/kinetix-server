@@ -152,6 +152,7 @@ pub use region::Region;
 pub use reward::Odds;
 pub use search::Findings;
 pub use shop::{Bought, Deal, Shop};
+pub use spawn::Ground;
 pub use spell::SpellRules;
 pub use stash::Stow;
 pub use store::{Changes, Store};

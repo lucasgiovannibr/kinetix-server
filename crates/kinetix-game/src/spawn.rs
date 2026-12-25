@@ -18,6 +18,26 @@ pub(crate) struct Cradle {
     kind: Arc<MonsterKind>,
     position: Position,
     seconds: u32,
+    /// Whether it is somewhere monsters return twice as fast today.
+    hastened: bool,
+}
+
+/// Part of a floor where monsters may return faster.
+#[derive(Clone, Copy, Debug)]
+pub struct Ground {
+    pub corner: Position,
+    pub width: u16,
+    pub height: u16,
+    pub hastened: bool,
+}
+
+impl Ground {
+    fn holds(&self, position: Position) -> bool {
+        let within = |at: u16, from: u16, size: u16| at >= from && at - from < size;
+        position.z == self.corner.z
+            && within(position.x, self.corner.x, self.width)
+            && within(position.y, self.corner.y, self.height)
+    }
 }
 
 /// Farthest anyone sees on a floor.
@@ -110,12 +130,41 @@ impl World {
                 kind,
                 position: spawn.position,
                 seconds: spawn.seconds,
+                hastened: false,
             });
             // Nobody is there yet to see it, so nobody has to be told.
             self.place(creature);
             born += 1;
         }
         (born, unknown)
+    }
+
+    /// Tells where monsters return faster from now on. Where some of these
+    /// overlap, the smallest counts. Gives how many places are in them.
+    pub fn hasten_births(&mut self, mut grounds: Vec<Ground>) -> usize {
+        grounds.sort_by_key(|it| u32::from(it.width) * u32::from(it.height));
+        let any = grounds.iter().any(|it| it.hastened);
+        let mut count = 0;
+        for cradle in &mut self.cradles {
+            // ASSUMED(15.40): not those of bosses.
+            cradle.hastened = any
+                && cradle.kind.boss.is_none()
+                && grounds
+                    .iter()
+                    .find(|it| it.holds(cradle.position))
+                    .is_some_and(|it| it.hastened);
+            count += usize::from(cradle.hastened);
+        }
+        count
+    }
+
+    /// Where each monster of the bestiary is born: its number there, the place
+    /// and how many seconds it takes to return.
+    pub fn birthplaces(&self) -> impl Iterator<Item = (u16, Position, u32)> + '_ {
+        self.cradles.iter().filter_map(|cradle| {
+            let beast = cradle.kind.beast.as_ref()?;
+            Some((beast.race, cradle.position, cradle.seconds))
+        })
     }
 
     /// Creates a monster near a place, with an owner if it is a summon.
@@ -224,7 +273,8 @@ impl World {
     /// Prepares the return of a monster that is gone.
     pub(crate) fn await_birth(&mut self, spawn: u32) {
         if let Some(cradle) = self.cradles.get(spawn as usize) {
-            let when = self.now + u64::from(cradle.seconds) * 1000;
+            let whole = u64::from(cradle.seconds) * 1000;
+            let when = self.now + if cradle.hastened { whole / 2 } else { whole };
             self.schedule(
                 when,
                 Due::Birth {

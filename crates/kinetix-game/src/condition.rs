@@ -195,6 +195,10 @@ pub struct Strength {
     pub max_mana: i32,
     pub max_mana_percent: u16,
     pub resistances: Resistances,
+    /// How much more damage of each element it deals, in a hundred.
+    pub amplified: Resistances,
+    /// Added to the chance of charms, in hundredths of a percent.
+    pub charm_chance: u16,
     /// Damage dealt and received, in hundredths.
     pub dealt_percent: u16,
     pub received_percent: u16,
@@ -216,6 +220,8 @@ impl Default for Strength {
             max_mana: 0,
             max_mana_percent: 100,
             resistances: Resistances::default(),
+            amplified: Resistances::default(),
+            charm_chance: 0,
             dealt_percent: 100,
             received_percent: 100,
             heals_percent: 100,

@@ -14,6 +14,7 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.ask("numbered", |world, number: u32| {
         world.numbered(number).map(Who)
     })?;
+    natives.ask("head_start", |world, who: Who| world.head_start(who.0))?;
     natives.change("set_health", |world, (who, health): (Who, u32)| {
         world.set_health(who.0, health);
     })?;

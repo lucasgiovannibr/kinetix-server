@@ -30,6 +30,8 @@ pub struct Rates {
     pub bestiary: u32,
     /// Of what kills teach about the weapon held.
     pub proficiency: f64,
+    /// Whether the first levels learn faster.
+    pub helps_beginners: bool,
 }
 
 impl Default for Rates {
@@ -41,11 +43,27 @@ impl Default for Rates {
             loot: 1.0,
             bestiary: 1,
             proficiency: 1.0,
+            helps_beginners: false,
         }
     }
 }
 
 impl Rates {
+    /// What is added to the experience of a level, in a hundred: twice as much
+    /// for the first two, and a little less at each one until there is none.
+    /// ASSUMED(15.40): the client only shows the number; the line between both
+    /// ends is what players wrote down.
+    fn head_start(&self, level: u32) -> u16 {
+        const LAST: u32 = 50;
+        let left = LAST - level.clamp(2, LAST);
+        let percent = if self.helps_beginners {
+            left * 100 / (LAST - 2)
+        } else {
+            0
+        };
+        u16::try_from(percent).unwrap_or(0)
+    }
+
     fn experience_at(&self, level: u32) -> f64 {
         let steps = self.experience.iter().rev();
         steps
@@ -314,6 +332,19 @@ impl World {
             })
     }
 
+    /// Hundredths of its damage of an element, for what makes it stronger.
+    pub(crate) fn amplified(&self, id: CreatureId, element: kinetix_core::Element) -> u32 {
+        self.strengths(id).fold(100, |percent, strength| {
+            let more = 100 + i32::from(strength.amplified.get(element));
+            percent * u32::try_from(more).unwrap_or(0) / 100
+        })
+    }
+
+    pub(crate) fn lucky_charms(&self, id: CreatureId) -> u32 {
+        let strengths = self.strengths(id);
+        strengths.map(|it| u32::from(it.charm_chance)).sum()
+    }
+
     pub(crate) fn strength_received(&self, id: CreatureId) -> u32 {
         self.strengths(id).fold(100, |percent, strength| {
             percent * u32::from(strength.received_percent) / 100
@@ -492,9 +523,37 @@ impl World {
         let hundredths = |rate: f64| u16::try_from(times(100, rate)).unwrap_or(u16::MAX);
         let rest = player.restedness(self.unix_time());
         (
-            hundredths(self.rates.experience_at(player.level)),
+            hundredths(self.rates.experience_at(player.level) * self.feast()),
             hundredths(rest),
         )
+    }
+
+    /// How much more everyone learns while an event lasts.
+    fn feast(&self) -> f64 {
+        f64::from(self.event_experience.unwrap_or(100)) / 100.0
+    }
+
+    /// Changes what everyone learns, in hundredths of the usual.
+    pub fn set_event_experience(&mut self, percent: u16) {
+        let event = Some(percent).filter(|&percent| percent != 100);
+        if event != self.event_experience {
+            self.event_experience = event;
+            let players = self
+                .creatures
+                .iter()
+                .filter(|(_, it)| it.player().is_some());
+            let players: Vec<_> = players.map(|(id, _)| id).collect();
+            for id in players {
+                self.tell_once(GameEvent::StatsChanged { id });
+            }
+        }
+    }
+
+    /// What a player learns more for being of a low level, in a hundred.
+    #[must_use]
+    pub fn head_start(&self, id: CreatureId) -> u16 {
+        let player = self.creature(id).and_then(Creature::player);
+        player.map_or(0, |player| self.rates.head_start(player.level))
     }
 
     /// Gives experience as it is, without any rate.
@@ -525,9 +584,10 @@ impl World {
             return;
         };
         let rest = player.restedness(unix);
-        let rate = self.rates.experience_at(player.level) * rest;
+        let rate = self.rates.experience_at(player.level) * self.feast() * rest;
         let rate = rate * f64::from(100 + prey) / 100.0;
-        let rate = rate * f64::from(100 + player.boosts().percent()) / 100.0;
+        let more = player.boosts().percent() + u32::from(self.rates.head_start(player.level));
+        let rate = rate * f64::from(100 + more) / 100.0;
         let gained = times(amount, if boosted { rate * 2.0 } else { rate });
         // Earning as much as the level brings the soul back for a while.
         const SOUL_MS: u64 = 4 * 60_000;
@@ -982,5 +1042,16 @@ mod tests {
             (7.0, 3.0)
         );
         assert_eq!(Rates::default().experience_at(8), 1.0);
+    }
+
+    #[test]
+    fn beginners_learn_faster_until_level_fifty() {
+        let rates = Rates {
+            helps_beginners: true,
+            ..Rates::default()
+        };
+        let percents = [1, 2, 3, 6, 14, 15, 49, 50, 900].map(|level| rates.head_start(level));
+        assert_eq!(percents, [100, 100, 97, 91, 75, 72, 2, 0, 0]);
+        assert_eq!(Rates::default().head_start(1), 0);
     }
 }

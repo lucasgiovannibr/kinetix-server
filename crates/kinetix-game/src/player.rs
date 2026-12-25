@@ -80,6 +80,8 @@ pub struct Player {
     pub(crate) tiers: crate::tier::Moment,
     /// What the calendar adds to its experience, in a hundred.
     pub(crate) calendar_percent: u16,
+    /// Concoctions at work and the seconds each one has left.
+    pub(crate) concoctions: Vec<(u16, u32)>,
     /// Monsters it hunts for the task board.
     pub(crate) quarries: Vec<crate::Quarry>,
     /// Tiles it looks into.
@@ -189,6 +191,12 @@ impl Player {
     #[must_use]
     pub fn is_locked(&self) -> bool {
         self.locked
+    }
+
+    /// Concoctions at work and the seconds each one has left.
+    #[must_use]
+    pub fn concoctions(&self) -> &[(u16, u32)] {
+        &self.concoctions
     }
 
     /// Different blessings that make a death cost less.

@@ -45,6 +45,18 @@ function Game.getMonsterTypes()
 	return list
 end
 
+-- Those of a group of the bestiary.
+function Game.getMonstersByRace(race)
+	local list = {}
+	for _, name in ipairs(names) do
+		local kind = kinds[name:lower()]
+		if kind:Bestiaryrace() == race and not name:find("|", 1, true) then
+			list[#list + 1] = kind
+		end
+	end
+	return list
+end
+
 function Game.getMonsterTypeByName(name)
 	return MonsterType(name)
 end
@@ -66,7 +78,7 @@ for name, fact in pairs({
 end
 
 for name, field in pairs({
-	raceId = "race", bossRaceId = "boss_race", bossRace = "boss_class",
+	raceId = "race_id", bossRaceId = "boss_race", bossRace = "boss_class",
 	Bestiaryclass = "bestiary_class", Bestiaryrace = "bestiary_race", BestiarytoKill = "to_kill",
 	BestiaryFirstUnlock = "first_unlock", BestiarySecondUnlock = "second_unlock",
 	BestiaryCharmsPoints = "charm_points", BestiaryStars = "stars",
@@ -80,6 +92,11 @@ for name, field in pairs({
 		end
 		return value
 	end
+end
+
+-- What it bleeds.
+function MonsterType:race()
+	return _G["RACE_" .. tostring(rawget(self, "blood") or "none"):upper()] or RACE_NONE
 end
 
 function MonsterType:getLoot()
@@ -146,7 +163,8 @@ local function register(self, mask)
 		native.log("debug", self.key .. ": " .. note)
 	end
 	local flags, boss, beasts = mask.flags or {}, mask.bosstiary, mask.Bestiary
-	self.race = mask.raceId or boss and boss.bossRaceId
+	self.race_id = mask.raceId or boss and boss.bossRaceId
+	self.blood = mask.race
 	self.reward_boss = flags.rewardBoss or nil
 	self.is_familiar = flags.familiar or nil
 	if mask.events and #mask.events > 0 then
@@ -171,8 +189,8 @@ local function register(self, mask)
 		names[#names + 1] = self.key
 	end
 	kinds[key] = self
-	if rawget(self, "race") then
-		by_race[self.race] = self
+	if rawget(self, "race_id") then
+		by_race[self.race_id] = self
 	end
 	return true
 end

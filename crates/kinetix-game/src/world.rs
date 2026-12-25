@@ -97,6 +97,8 @@ pub struct World {
     pub(crate) epoch: u64,
     pub(crate) chance: Chance,
     pub rates: Rates,
+    /// What everyone learns during an event, in hundredths of the usual.
+    pub(crate) event_experience: Option<u16>,
     /// Every outfit, mount and familiar there is.
     pub wardrobe: Wardrobe,
     /// By name in lowercase.

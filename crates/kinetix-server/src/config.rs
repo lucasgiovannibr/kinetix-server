@@ -133,6 +133,8 @@ pub struct Rates {
     pub bestiary: u32,
     /// Experience with weapons.
     pub proficiency: f64,
+    /// Whether levels under 50 learn faster, as in the official game.
+    pub helps_beginners: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -151,6 +153,7 @@ impl Default for Rates {
             loot: 1.0,
             bestiary: 1,
             proficiency: 1.0,
+            helps_beginners: true,
         }
     }
 }
@@ -175,6 +178,7 @@ impl Rates {
             loot: self.loot,
             bestiary: self.bestiary,
             proficiency: self.proficiency,
+            helps_beginners: self.helps_beginners,
         })
     }
 }

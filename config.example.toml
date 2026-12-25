@@ -67,5 +67,8 @@ loot = 1.0
 bestiary = 1
 # Experience with weapons.
 proficiency = 1.0
+# Levels under 50 learn faster, as in the official game: twice as much on the
+# first two and a little less at each one.
+helps_beginners = true
 # From each level on.
 experience = [{ level = 1, rate = 1.0 }]

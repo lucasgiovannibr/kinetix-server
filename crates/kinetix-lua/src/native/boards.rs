@@ -25,6 +25,13 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             world.set_store_boost(who.0, percent, seconds);
         },
     )?;
+    natives.change(
+        "set_concoction",
+        |world, (who, item, seconds): (Who, u16, u32)| world.set_concoction(who.0, item, seconds),
+    )?;
+    natives.change("set_event_experience", |world, percent: u16| {
+        world.set_event_experience(percent);
+    })?;
     natives.change("set_calendar_boost", |world, (who, percent): (Who, u16)| {
         world.set_calendar_boost(who.0, percent);
     })?;

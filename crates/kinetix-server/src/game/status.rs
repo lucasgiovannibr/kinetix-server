@@ -25,7 +25,7 @@ pub fn write_stats(session: &mut Session, world: &World, id: CreatureId) {
 }
 
 /// The boosts of a player as the client shows them: with the rate of the world.
-pub fn boosts_of(player: &Player, rate: u16) -> BoostView {
+pub fn boosts_of(player: &Player, rate: u16, head_start: u16) -> BoostView {
     let boosts = player.boosts();
     let shown = |percent: u16| small(u32::from(percent) * u32::from(rate) / 100);
     // One with time left and nothing in it is shown as waiting.
@@ -34,6 +34,7 @@ pub fn boosts_of(player: &Player, rate: u16) -> BoostView {
         (if works { shown(percent) } else { 0 }, seconds)
     };
     BoostView {
+        low_level: shown(head_start),
         store: timed(boosts.store),
         daily: timed(boosts.daily),
         calendar: shown(boosts.calendar),
@@ -60,7 +61,7 @@ fn stats_of(world: &World, id: CreatureId) -> Option<Stats> {
         offline_training_minutes: player.offline_training_minutes,
         experience_rate,
         stamina_rate,
-        boosts: boosts_of(player, experience_rate),
+        boosts: boosts_of(player, experience_rate, world.head_start(id)),
         food_seconds: u16::try_from(food).unwrap_or(u16::MAX),
         shield: world.magic_shield(id).unwrap_or_default(),
     })
@@ -192,7 +193,7 @@ pub fn write_states(session: &mut Session, world: &World, id: CreatureId) {
         return;
     };
     let limited_shield = world.magic_shield(id).is_some();
-    let mut states = 0;
+    let (mut states, mut taint) = (0, 0);
     for condition in creature.conditions() {
         if let Some(bit) = icon_of(condition.kind, limited_shield) {
             states |= 1 << bit;
@@ -202,6 +203,9 @@ pub fn write_states(session: &mut Session, world: &World, id: CreatureId) {
         }
         if condition.kind == Ailment::GoshnarTaint && (1..=5).contains(&condition.variant) {
             states |= 1 << (FIRST_TAINT + condition.variant - 1);
+        }
+        if condition.kind == Ailment::Bakragore && (1..=10).contains(&condition.variant) {
+            taint = u8::try_from(condition.variant).unwrap_or(0);
         }
     }
     let safe = world.is_safe_zone(creature.position());
@@ -213,7 +217,7 @@ pub fn write_states(session: &mut Session, world: &World, id: CreatureId) {
         states = states & !FIGHT | LOCKED;
     }
     session.write(|writer| {
-        protocol::player_states(writer, states);
+        protocol::player_states(writer, states, taint);
         protocol::resting(writer, rests);
     });
 }

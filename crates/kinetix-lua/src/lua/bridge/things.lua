@@ -231,6 +231,7 @@ function Player:setStorageValue(key, value)
 	local before = self:getStorageValue(key)
 	local done = native.set_data(self, ("storage.%d"):format(key), value ~= -1 and value or nil)
 	if done and value ~= before then
+		parts.records.note(self, key, value)
 		parts.callbacks("playerOnStorageUpdate", self, key, value, before, native.now())
 	end
 	return done

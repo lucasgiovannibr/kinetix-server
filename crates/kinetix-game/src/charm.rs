@@ -215,6 +215,7 @@ impl World {
 
     /// What charms do to a monster a player just hit.
     pub(crate) fn work_charms(&mut self, by: CreatureId, target: CreatureId, charms: Charms) {
+        let luck = self.lucky_charms(by);
         for (charm, tier) in [charms.major, charms.minor].into_iter().flatten() {
             let Some(monster) = self.creature(target).filter(|it| it.health() > 0) else {
                 return;
@@ -222,7 +223,7 @@ impl World {
             let (at, health) = (monster.position(), monster.max_health());
             let is_sting = charm.sting().is_some();
             let works = is_sting || matches!(charm, Charm::Cripple | Charm::FatalHold);
-            if !works || !self.happens(charm.strength(tier)) {
+            if !works || !self.happens(charm.strength(tier) + luck) {
                 continue;
             }
             if let Some((element, look)) = charm.sting() {
@@ -318,7 +319,8 @@ impl World {
             return false;
         };
         let answers = matches!(charm, Charm::Dodge | Charm::Parry);
-        if !answers || !self.happens(charm.strength(tier)) {
+        let luck = self.lucky_charms(target);
+        if !answers || !self.happens(charm.strength(tier) + luck) {
             return false;
         }
         if charm == Charm::Dodge {

@@ -332,6 +332,41 @@ fn hunting_gives_experience_and_loot_and_the_monster_comes_back() {
 }
 
 #[test]
+fn monsters_return_twice_as_fast_in_an_improved_area() {
+    use kinetix_game::Ground;
+    let mut world = world(&[]);
+    world.define_monster(rat());
+    let spawn = |x| Spawn {
+        name: "Rat".into(),
+        position: at(x, 10),
+        seconds: 60,
+    };
+    world.populate(&[spawn(5), spawn(15)]);
+    let area = |x, width, hastened| Ground {
+        corner: at(x, 5),
+        width,
+        height: 10,
+        hastened,
+    };
+    // The small one inside the improved area is left out of it.
+    let grounds = vec![area(0, 20, true), area(14, 3, false)];
+    assert_eq!(world.hasten_births(grounds), 1);
+    // Players near a birthplace are warned first, so nobody is around.
+    for x in [5, 15] {
+        let rat = world.creatures_at(at(x, 10)).next().unwrap();
+        world.strike(None, Aim::Creature(rat), &hurt(500));
+    }
+    let count = |world: &World| [5, 15].map(|x| world.creatures_at(at(x, 10)).count());
+    live(&mut world, 25);
+    assert_eq!(count(&world), [0, 0]);
+    live(&mut world, 10);
+    assert_eq!(count(&world), [1, 0]);
+    live(&mut world, 30);
+    assert_eq!(count(&world), [1, 1]);
+    assert_eq!(world.hasten_births(Vec::new()), 0);
+}
+
+#[test]
 fn a_corpse_belongs_to_who_earned_it_and_rots() {
     let mut world = world(&[]);
     world.define_monster(rat());

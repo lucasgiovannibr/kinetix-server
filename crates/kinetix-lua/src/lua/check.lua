@@ -33,6 +33,20 @@ function check.names(code)
 	return collect(code, {})
 end
 
+-- The names a file uses outside its functions.
+function check.outside(chunk)
+	local names, index = {}, -1
+	while true do
+		local constant = util.funck(chunk, index)
+		if constant == nil then
+			return names
+		elseif type(constant) == "string" then
+			names[constant] = true
+		end
+		index = index - 1
+	end
+end
+
 local function lines(code)
 	local info = util.funcinfo(code)
 	return info.linedefined .. "-" .. info.lastlinedefined

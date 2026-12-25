@@ -184,7 +184,8 @@ pub fn profile_general(writer: &mut Writer, page: &GeneralPage) {
     writer.u16(page.level_progress).u16(page.experience_rate);
     // Bonus of low levels and boost of the store.
     let boosts = &page.boosts;
-    writer.u16(0).u16(boosts.store.0).u16(page.stamina_rate);
+    writer.u16(boosts.low_level).u16(boosts.store.0);
+    writer.u16(page.stamina_rate);
     // Seconds left of the boost and whether it can be bought.
     writer.u16(boosts.store.1).bool(false);
     writer.u32(page.health.0).u32(page.health.1);
@@ -575,6 +576,8 @@ pub struct MiscPage {
     pub amplification: [i32; 4],
     /// How many it has and how many there are.
     pub blessings: (u8, u8),
+    /// Concoctions at work and the seconds each one has left.
+    pub concoctions: Vec<(u16, u32)>,
     /// From the mastery of weapons, the wheel and equipment.
     pub augments: [Vec<Augment>; 3],
 }
@@ -585,8 +588,11 @@ pub fn profile_misc(writer: &mut Writer, page: &MiscPage) {
     fractions(writer, &page.transcendence);
     fractions(writer, &page.amplification);
     writer.u8(page.blessings.0).u8(page.blessings.1);
-    // Concoctions and special food at work.
-    writer.u8(0).u8(0);
+    list(writer, &page.concoctions, |writer, &(item, seconds)| {
+        writer.u16(item).u8(0).u8(0).u32(seconds);
+    });
+    // Special food at work.
+    writer.u8(0);
     for augments in &page.augments {
         list(writer, augments, |writer, &(spell, kind, value)| {
             writer.u16(spell).u8(kind).decimal(value, PLACES);

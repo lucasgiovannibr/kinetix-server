@@ -253,12 +253,13 @@ fn seal_of_demonrage(game: &mut Game) {
     game.go(32_215, 31_838);
     game.check("ThirdSealWarlocks", 1);
     // Both came. Fighting them is for other tests.
-    let clear = "local came = 0
+    let clear = "local came = {}
         for _, it in ipairs(Game.getSpectators(Position(32215, 31838, 15), false, false, 9, 9, 9, 9)) do
-            -- One may have called a golem, which leaves with it.
-            if it:isMonster() and not it:getMaster() then came = came + 1 it:remove() end
+            -- One may have called a golem, which serves no one once it is gone.
+            if it:isMonster() and not it:getMaster() then came[#came + 1] = it end
         end
-        assert(came == 2, came)";
+        assert(#came == 2, #came)
+        for _, it in ipairs(came) do it:remove() end";
     game.engine.run_old("clear", clear).unwrap();
     game.engine.settle(game.now);
     // The script counts from the second pull on, in a world that never had one.

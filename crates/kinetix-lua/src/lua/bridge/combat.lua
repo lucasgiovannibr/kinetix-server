@@ -92,7 +92,9 @@ for skill, name in ipairs({ "FIST", "CLUB", "SWORD", "AXE", "DISTANCE", "SHIELD"
 	strengths[P["SKILL_" .. name .. "PERCENT"]] = { "skill" .. skill - 1 .. "_percent" }
 end
 
-local protections = {}
+strengths[P.CHARM_CHANCE_MODIFIER] = { "charm_chance" }
+
+local protections, increases = {}, {}
 for name, element in pairs({
 	PHYSICAL = COMBAT_PHYSICALDAMAGE, FIRE = COMBAT_FIREDAMAGE, ENERGY = COMBAT_ENERGYDAMAGE,
 	ICE = COMBAT_ICEDAMAGE, EARTH = COMBAT_EARTHDAMAGE, DEATH = COMBAT_DEATHDAMAGE,
@@ -100,6 +102,7 @@ for name, element in pairs({
 	DROWN = COMBAT_DROWNDAMAGE,
 }) do
 	protections[P["ABSORB_" .. name .. "PERCENT"]] = element
+	increases[P["INCREASE_" .. name .. "PERCENT"]] = element
 end
 
 function Condition:setParameter(key, value)
@@ -215,16 +218,18 @@ local function harm(self, given, told)
 end
 
 local function strengthen(given, told)
-	local strength, resistances = {}, {}
+	local strength, resistances, amplified = {}, {}, {}
 	for key, value in pairs(given) do
 		for _, name in ipairs(strengths[key] or {}) do
 			strength[name] = value
 		end
 		if protections[key] then
 			resistances[protections[key]] = value
+		elseif increases[key] then
+			amplified[increases[key]] = value
 		end
 	end
-	strength.resistances = resistances
+	strength.resistances, strength.amplified = resistances, amplified
 	told.strength = strength
 end
 

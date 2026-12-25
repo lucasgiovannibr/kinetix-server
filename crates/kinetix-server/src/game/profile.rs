@@ -132,7 +132,7 @@ fn write_general(session: &mut Session, world: &World, id: CreatureId) {
         level_progress: level_progress(player.level, player.experience),
         experience_rate,
         stamina_rate,
-        boosts: status::boosts_of(player, experience_rate),
+        boosts: status::boosts_of(player, experience_rate, world.head_start(id)),
         health: (creature.health(), creature.max_health()),
         mana: (player.mana, player.max_mana),
         soul: player.soul,
@@ -630,6 +630,7 @@ fn write_misc(session: &mut Session, world: &World, id: CreatureId) {
             calendar[1],
         ],
         amplification: [boots + calendar[2], boots, 0, calendar[2]],
+        concoctions: player.map_or_else(Vec::new, |player| player.concoctions().to_vec()),
         augments: [mastery_augments(world, id), Vec::new(), Vec::new()],
         blessings: (player.map_or(0, |player| player.protections()), BLESSINGS),
     };

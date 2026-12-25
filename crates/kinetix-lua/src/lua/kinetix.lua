@@ -635,6 +635,8 @@ function kinetix.unknown()
 	return nil
 end
 
+function kinetix.renamed() end
+
 -- Ends loading: keeps scripts that need what does not exist from starting.
 function kinetix.finish()
 	local ready, waiting, needed = 0, {}, {}
@@ -648,15 +650,22 @@ function kinetix.finish()
 	for number, handler in ipairs(handlers) do
 		if handler.file then
 			local lacks = {}
-			kinetix.unknown(check.names(handler.code), lacks)
-			-- The functions of the file it may call, except other handlers.
 			local chunk = chunks[handler.file]
+			local function names_of(code)
+				local names = check.names(code)
+				if chunk then
+					kinetix.renamed(names, check.outside(chunk))
+				end
+				return names
+			end
+			kinetix.unknown(names_of(handler.code), lacks)
+			-- The functions of the file it may call, except other handlers.
 			if chunk and check.has_upvalues(handler.code) then
 				if not memory[handler.file] then
 					local names = {}
 					for lines, code in pairs(check.functions(chunk)) do
 						if not handled[handler.file .. ":" .. lines] then
-							kinetix.unknown(check.names(code), names)
+							kinetix.unknown(names_of(code), names)
 						end
 					end
 					memory[handler.file] = names

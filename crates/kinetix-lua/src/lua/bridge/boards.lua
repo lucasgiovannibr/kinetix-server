@@ -395,6 +395,10 @@ function db.asyncQuery(text)
 	end
 	local player = column and Player(tonumber(guid))
 	if not player then
+		local kept = parts.records.keep_score(text)
+		if kept ~= nil then
+			return kept
+		end
 		error("db.asyncQuery does not exist in Kinetix yet", 2)
 	end
 	local name = "totals." .. column

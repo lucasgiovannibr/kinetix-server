@@ -148,6 +148,7 @@ impl World {
         for &hunter in &hunters {
             let twice = kind.boss.is_none() && self.learns_twice(hunter);
             let times = self.rates.bestiary * if twice { 2 } else { 1 };
+            let times = times * self.betterment(hunter);
             if !is_uncounted {
                 self.count_kills(hunter, &kind, times);
             }

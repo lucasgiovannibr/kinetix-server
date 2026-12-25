@@ -5,12 +5,12 @@
 
 use std::sync::Arc;
 
-use kinetix_core::{Element, Resistances};
+use kinetix_core::{Element, Position, Resistances};
 use kinetix_data::{items::ItemTypes, raids::Happening};
 use kinetix_game::{
     Act, Affliction, Ailment, Area, Attack, Beast, Blow, Boss, BossRank, Calling, Creature,
-    CreatureId, Dose, Drop, Heeds, MonsterKind, Odds, Preference, PreyBonus, Race, RaidRefusal,
-    Strike, Voices, Work, most_melee_damage,
+    CreatureId, Dose, Drop, Ground, Heeds, MonsterKind, Odds, Preference, PreyBonus, Race,
+    RaidRefusal, Strike, Voices, Work, most_melee_damage,
 };
 use mlua::{Table, Value};
 
@@ -31,6 +31,9 @@ const FEAR_MS: u32 = 6000;
 /// A boss, how much more likely everything is, who fought it and, for each of
 /// them, the items with odds of their own and those odds.
 type Shares = (Who, f64, Vec<Who>, Vec<Vec<u16>>, Vec<Vec<f64>>);
+
+/// Corners, sizes and whether each one is hastened.
+type Grounds = (Vec<[u16; 3]>, Vec<[u16; 2]>, Vec<bool>);
 
 pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     // What is wrong with it is returned, one line each; it is kept anyway.
@@ -133,6 +136,33 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
                 own.map_or_else(Vec::new, |(_, types)| types.clone())
             });
             given.collect::<Vec<_>>()
+        },
+    )?;
+    // Number in the bestiary, place and seconds of some, after the first ones.
+    natives.ask("birthplaces", |world, (after, most): (usize, usize)| {
+        let some = world.birthplaces().skip(after).take(most);
+        let places = some.map(|(race, at, seconds)| {
+            vec![race.into(), at.x.into(), at.y.into(), at.z.into(), seconds]
+        });
+        places.collect::<Vec<Vec<u32>>>()
+    })?;
+    // Each part of the map: its corner, width and height, and whether monsters
+    // return faster there.
+    natives.change(
+        "hasten_births",
+        |world, (corners, sizes, hastened): Grounds| {
+            let parts = corners.into_iter().zip(sizes).zip(hastened);
+            let grounds = parts.map(|((corner, [width, height]), hastened)| Ground {
+                corner: Position::new(
+                    corner[0],
+                    corner[1],
+                    u8::try_from(corner[2]).unwrap_or(u8::MAX),
+                ),
+                width,
+                height,
+                hastened,
+            });
+            world.hasten_births(grounds.collect())
         },
     )?;
     natives.ask("monster_count", |world, ()| world.monster_count())?;

@@ -187,6 +187,23 @@ function TalkAction:getName()
 	return table.concat(rawget(self, "words"), ", ")
 end
 
+function TalkAction:getGroupType()
+	return rawget(self, "rank") or 0
+end
+
+local commands = {}
+
+-- Those that work.
+function Game.getTalkActions()
+	local list = {}
+	for _, it in ipairs(commands) do
+		if kinetix.can_run(it.number) then
+			list[#list + 1] = it.command
+		end
+	end
+	return list
+end
+
 function TalkAction:register()
 	local run, rank = rawget(self, "call"), rawget(self, "rank")
 	if not run or not rank then
@@ -196,6 +213,7 @@ function TalkAction:register()
 		run(old(player), word, rest, TALKTYPE_SAY)
 		return true
 	end, run)
+	commands[#commands + 1] = { command = self, number = number }
 	for _, list in ipairs(rawget(self, "words")) do
 		for word in list:gmatch("[^,;]+") do
 			native.answer_word(word:match("^%s*(.-)%s*$"), number, rank)
