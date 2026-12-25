@@ -38,7 +38,8 @@ password = "change-me"
 # The database of this world. It must exist; the server creates the tables.
 name = "kinetix"
 # The database of the website, with accounts and sessions, on the same
-# server. Besides reading it, the game takes and gives the coins of accounts
+# server. It must exist too; if it is empty, the server creates the tables of
+# accounts and the website adds its own, in any order. Besides reading it, the game takes and gives the coins of accounts
 # there, adds premium, renames characters and changes the main one of an
 # account, as the store and the market need,
 # adds the premium of welcome_back_after and notes when characters come and go.

@@ -14,10 +14,8 @@ scripts. Não é preciso instalar o Rust.
 O QUE VOCÊ PRECISA TER
 
 1. MySQL 8 instalado e funcionando.
-2. O site, que faz o login do cliente:
+2. O site, que cria as contas e faz o login do cliente:
    https://github.com/lucasgiovannibr/kinetix-aac
-   Por enquanto, as contas e os personagens ainda ficam em um banco com as
-   tabelas do Canary: https://github.com/lucasgiovannibr/canary
 3. O cliente do jogo:
    https://github.com/lucasgiovannibr/kinetix-otc
 4. Dois arquivos da pasta assets do seu cliente 15.40, copiados para
@@ -37,11 +35,16 @@ parte.
 
 COMO USAR
 
-1. No MySQL, crie um banco vazio só para o Kinetix:
+1. No MySQL, crie dois bancos vazios: um do jogo e um do site, com as contas.
 
        CREATE DATABASE kinetix;
+       CREATE DATABASE website;
 
-   O servidor cria as tabelas sozinho. Nunca use aqui o banco do Canary.
+   O servidor cria as tabelas do primeiro e as de contas do segundo. O site
+   completa o segundo com "php artisan migrate", antes ou depois: tanto faz.
+   No .env do site, DB_DATABASE e CANARY_DB_DATABASE levam o nome dele.
+
+   Já tem um banco do site com contas? Use esse no lugar do segundo.
 
 2. Windows: abra o iniciar.bat. Na primeira vez ele cria o config.toml e o
    abre para você preencher.
@@ -53,7 +56,7 @@ COMO USAR
 3. No config.toml, informe:
 
    [network]    rsa_key: a chave RSA
-   [database]   usuário e senha do MySQL; name: o banco criado no passo 1;
+   [database]   usuário e senha do MySQL; name: o banco do jogo;
                 website: o banco do site, com as contas
    [data]       map: o nome do mapa em data/world, como "otservbr.otbm"
 

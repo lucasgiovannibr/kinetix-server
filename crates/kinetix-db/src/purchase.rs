@@ -11,7 +11,7 @@ use sqlx::{AssertSqlSafe, MySqlConnection, MySqlPool, Row};
 
 use kinetix_core::{Coins, Price, Sibling, StoreEntry};
 
-use crate::{Database, character::number};
+use crate::{Database, character::number, website};
 
 const PAID: u8 = 0;
 const DELIVERED: u8 = 1;
@@ -345,11 +345,12 @@ pub(crate) async fn siblings(
     account: u32,
 ) -> Result<Vec<Sibling>, sqlx::Error> {
     let game = &*database.game_name;
+    let options = website::options(&database.website).await?;
     let query = format!(
         "SELECT p.name, COALESCE(c.vocation, p.vocation) AS vocation, \
          COALESCE(c.experience, p.experience) AS experience FROM players p \
          LEFT JOIN {game}.characters c ON c.id = p.id \
-         LEFT JOIN character_options o ON o.player_id = p.id \
+         LEFT JOIN {options} o ON o.player_id = p.id \
          WHERE p.account_id = ? AND p.deletion = 0 AND COALESCE(o.main, 0) = 0 \
          ORDER BY p.name"
     );

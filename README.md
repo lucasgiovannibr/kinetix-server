@@ -52,7 +52,7 @@ Pegue o pacote para Windows ou Linux na página de [downloads](https://github.co
 O pacote traz o servidor e o conteúdo do jogo. Para jogar você também precisa de:
 
 - um banco MySQL 8;
-- o [site](https://github.com/lucasgiovannibr/kinetix-aac), que faz o login. Por enquanto, as contas ainda usam as tabelas do [Canary](https://github.com/lucasgiovannibr/canary);
+- o [site](https://github.com/lucasgiovannibr/kinetix-aac), que cria as contas e faz o login. As tabelas de contas são criadas sozinhas em um banco vazio;
 - o [cliente](https://github.com/lucasgiovannibr/kinetix-otc);
 - dois arquivos do seu cliente 15.40 e um mapa, como o [do Canary](https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm), com cerca de 185 MB. O [guia da pasta `data`](data/README.md) diz onde colocar cada um.
 

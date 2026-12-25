@@ -8,7 +8,7 @@
 
 use sqlx::{AssertSqlSafe, MySql, MySqlConnection, Row, Transaction, mysql::MySqlRow};
 
-use crate::{AccountFacts, Database, account, character::number};
+use crate::{AccountFacts, Database, account, character::number, website};
 
 /// Groups an account may put a friend in.
 const GROUPS: std::ops::RangeInclusive<u8> = 1..=3;
@@ -447,6 +447,7 @@ async fn rules(connection: &mut Work, own: u32) -> Result<Social, sqlx::Error> {
 /// played here are told as they are now, not as the old database had them.
 async fn members(database: &Database, account: u32) -> Result<Vec<Member>, sqlx::Error> {
     let game = &*database.game_name;
+    let options = website::options(&database.website).await?;
     let query = format!(
         "SELECT p.id, COALESCE(c.name, p.name) AS name, \
          COALESCE(c.vocation, p.vocation) AS vocation, \
@@ -460,7 +461,7 @@ async fn members(database: &Database, account: u32) -> Result<Vec<Member>, sqlx:
          COALESCE(o.main, 0) AS main, COALESCE(o.hidden, 0) AS hidden, \
          COALESCE(o.hide_account, 0) AS hide_account FROM players p \
          LEFT JOIN {game}.characters c ON c.id = p.id \
-         LEFT JOIN character_options o ON o.player_id = p.id \
+         LEFT JOIN {options} o ON o.player_id = p.id \
          WHERE p.account_id = ? AND p.deletion = 0 ORDER BY main DESC, experience DESC, p.id"
     );
     let rows = sqlx::query(AssertSqlSafe(query))

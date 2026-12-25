@@ -197,6 +197,89 @@ impl Fixture {
     }
 }
 
+/// Who starts from nothing has two empty databases, and the website may add
+/// its tables to them before or after.
+#[tokio::test]
+#[ignore = "needs a real database"]
+async fn a_server_starts_from_nothing() {
+    let options: MySqlConnectOptions = env::var("KINETIX_TEST_DATABASE").unwrap().parse().unwrap();
+    let server = MySqlPool::connect_with(options.clone()).await.unwrap();
+    let names = ["new_game", "new_website"]
+        .map(|kind| format!("kinetix_test_{kind}_{}", std::process::id()));
+    for name in &names {
+        let sql = format!("CREATE DATABASE {name}");
+        let done = sqlx::query(AssertSqlSafe(sql)).execute(&server).await;
+        done.unwrap();
+    }
+    let fixture = Arc::new(Fixture {
+        game: MySqlPool::connect_lazy_with(options.clone().database(&names[0])),
+        website: MySqlPool::connect_lazy_with(options.database(&names[1])),
+    });
+    let given = Arc::clone(&fixture);
+    let result = tokio::spawn(async move { from_nothing(&given).await }).await;
+    for name in &names {
+        let sql = format!("DROP DATABASE {name}");
+        let done = sqlx::query(AssertSqlSafe(sql)).execute(&server).await;
+        done.unwrap();
+    }
+    result.unwrap();
+}
+
+async fn from_nothing(fixture: &Fixture) {
+    let run = async |sql: &'static str| {
+        let done = sqlx::raw_sql(sql).execute(&fixture.website).await;
+        done.unwrap();
+    };
+    // A database of something else is left as it is.
+    run("CREATE TABLE recipes (id INT)").await;
+    let open =
+        async || Database::from_pools(WORLD, fixture.game.clone(), fixture.website.clone()).await;
+    assert!(matches!(open().await, Err(OpenError::NoAccounts)));
+    let tables = async || -> i64 {
+        let count =
+            "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()";
+        let count = sqlx::query_scalar(count).fetch_one(&fixture.website);
+        count.await.unwrap()
+    };
+    assert_eq!(tables().await, 1);
+    run("DROP TABLE recipes").await;
+
+    open().await.unwrap();
+    assert_eq!(tables().await, 6);
+    // As if the first start had been interrupted.
+    run("DROP TABLE store_history").await;
+    let database = open().await.unwrap();
+    assert_eq!(tables().await, 6);
+
+    run("INSERT INTO accounts (id, name, password) VALUES (1, 'ana', ''); \
+         INSERT INTO players (id, account_id, name, conditions) VALUES (1, 1, 'Ana', ''), (2, 1, 'Bia', ''); \
+         INSERT INTO account_sessions VALUES (SHA2('kinetix-automatic-test', 256), 1, 1900000000)")
+    .await;
+    let ana = database.authorize(TOKEN, "Ana", NOW).await.unwrap();
+    let Opened { storage, task, .. } = Storage::start(database).await.unwrap();
+    let ana = storage.load(ana).await.unwrap();
+    assert_eq!((ana.progress.experience, ana.progress.health), (0, 150));
+    assert_eq!((ana.items.len(), ana.progress.dust_limit), (0, 100));
+    storage.save(together(vec![save_of(&ana, true)]));
+    // What players chose on the website is not there to be read.
+    assert_eq!(storage.siblings(1).await.unwrap().len(), 2);
+    let by = (1, "Ana".to_owned());
+    let found = storage.befriend(by, Deed::Search("Bia".into())).await;
+    assert!(matches!(found.unwrap().news[0], News::Found(_)));
+    drop(storage);
+    task.await.unwrap().unwrap();
+
+    // The tables of the old game, added empty by the website, change nothing.
+    run("CREATE TABLE player_items (player_id INT)").await;
+    let known = "SELECT COUNT(*) FROM world WHERE guilds_imported_at IS NOT NULL \
+         AND data_imported_at IS NOT NULL AND houses_imported_at IS NOT NULL \
+         AND market_imported_at IS NOT NULL";
+    assert_eq!(fixture.count(known).await, 1);
+    let Opened { storage, task, .. } = Storage::start(open().await.unwrap()).await.unwrap();
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
 /// Creating tables is slow, so everything is tried on the same two databases,
 /// removed at the end even if something fails.
 #[tokio::test]

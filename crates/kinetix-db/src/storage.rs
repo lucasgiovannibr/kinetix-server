@@ -638,7 +638,7 @@ impl Importer {
         connection: &mut MySqlConnection,
         id: u32,
     ) -> Result<(), ImportError> {
-        let mut character = legacy::read(&self.database.website, id, || self.next_item()).await?;
+        let mut character = legacy::read(&self.database, id, || self.next_item()).await?;
         info!(
             "bringing {:?} over from the old database, with {} items",
             character.name,
@@ -650,7 +650,7 @@ impl Importer {
             .bind(character.account)
             .fetch_one(&mut *connection)
             .await?;
-        if known == 0 {
+        if known == 0 && self.database.has_old_game {
             let friends = legacy::friends(&self.database.website, character.account).await?;
             character.progress.friends = friends;
         }

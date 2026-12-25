@@ -24,6 +24,7 @@ mod purchase;
 mod report;
 mod social;
 mod storage;
+mod website;
 mod wheel;
 
 use std::time::Duration;
@@ -72,7 +73,8 @@ pub struct Address<'a> {
     /// The database of this world, shared with no other. Its tables are
     /// created when missing.
     pub name: &'a str,
-    /// The database of the website, on the same server. What the store
+    /// The database of the website, on the same server. The tables of accounts
+    /// are created if it is empty. What the store
     /// sells, gifts of premium and the last visits are written there.
     pub website: &'a str,
 }
@@ -95,6 +97,8 @@ pub enum OpenError {
     Migration(#[from] sqlx::migrate::MigrateError),
     #[error("the database belongs to world {owner}, not to world {asked}")]
     AnotherWorld { owner: u32, asked: u32 },
+    #[error("the database of the website is not empty and has no accounts: is it the right one?")]
+    NoAccounts,
 }
 
 /// Both databases, ready for use.
@@ -104,6 +108,9 @@ pub struct Database {
     website: MySqlPool,
     /// Name of the first one, ready to be put in a query of the second.
     game_name: Box<str>,
+    /// Whether the website still has the tables of the Canary server, with
+    /// what may be brought over from them.
+    has_old_game: bool,
     homecoming_days: u16,
 }
 
@@ -178,6 +185,21 @@ impl Database {
                 asked: world,
             });
         }
+        if !website::prepare(&website).await? {
+            return Err(OpenError::NoAccounts);
+        }
+        let has_old_game = website::has(&website, "player_items").await?;
+        if !has_old_game {
+            // Nothing to bring over, now or when the website adds its tables.
+            sqlx::query(
+                "UPDATE world SET guilds_imported_at = COALESCE(guilds_imported_at, UTC_TIMESTAMP()), \
+                 data_imported_at = COALESCE(data_imported_at, UTC_TIMESTAMP()), \
+                 houses_imported_at = COALESCE(houses_imported_at, UTC_TIMESTAMP()), \
+                 market_imported_at = COALESCE(market_imported_at, UTC_TIMESTAMP())",
+            )
+            .execute(&game)
+            .await?;
+        }
         let name: String = sqlx::query_scalar("SELECT DATABASE()")
             .fetch_one(&game)
             .await?;
@@ -186,6 +208,7 @@ impl Database {
             game,
             website,
             game_name,
+            has_old_game,
             homecoming_days: 0,
         })
     }

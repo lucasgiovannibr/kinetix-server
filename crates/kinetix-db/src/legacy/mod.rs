@@ -25,7 +25,7 @@ use sqlx::{MySqlPool, Row, mysql::MySqlRow};
 use thiserror::Error;
 use tracing::warn;
 
-use crate::{Character, Progress, Skill, character::number};
+use crate::{Character, Database, Progress, Skill, character::number};
 
 pub use data::of_world as world_data;
 pub use friends::read as friends;
@@ -80,12 +80,14 @@ pub async fn tell_left_behind(old: &MySqlPool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-/// Reads a character. `next_id` gives a new number to each item.
+/// Reads a character. `next_id` gives a new number to each item. Without the
+/// tables of the old game, it is one that never played.
 pub async fn read(
-    old: &MySqlPool,
+    database: &Database,
     id: u32,
     mut next_id: impl FnMut() -> u64,
 ) -> Result<Character, ImportError> {
+    let old = &database.website;
     let row = sqlx::query(
         "SELECT id, account_id, name, sex, vocation, experience, health, mana, soul, \
          looktype, lookhead, lookbody, looklegs, lookfeet, lookaddons, \
@@ -102,6 +104,12 @@ pub async fn read(
     .await?
     .ok_or(ImportError::Missing)?;
     let mut character = character_from(&row)?;
+    let (dust, limit) = hunts::read_dust(old, id).await?;
+    character.progress.dust = dust;
+    character.progress.dust_limit = limit;
+    if !database.has_old_game {
+        return Ok(character);
+    }
     // The old server counts a month of them, by the second.
     character.progress.kills = sqlx::query("SELECT time FROM player_kills WHERE player_id = ?")
         .bind(id)
@@ -156,9 +164,6 @@ pub async fn read(
     hunts::take_charms(&mut character, old, id).await?;
     hunts::take_masteries(&mut character, old, id).await?;
     hunts::take_preys(&mut character, old, id).await?;
-    let (dust, limit) = hunts::read_dust(old, id).await?;
-    character.progress.dust = dust;
-    character.progress.dust_limit = limit;
     wheel::take(&mut character, old, id).await?;
     proficiency::take(&mut character);
     Ok(character)

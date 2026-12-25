@@ -25,9 +25,8 @@ pub async fn read(
     mut next_id: impl FnMut() -> u64,
 ) -> Result<Vec<HouseState>, ImportError> {
     let rows = sqlx::query(
-        "SELECT id, owner, paid, warnings, COALESCE(guildid, 0) AS guild, bidder, highest_bid, \
-         internal_bid, bid_end_date, state, COALESCE(transfer_status, 0) AS accepted, bid_guild \
-         FROM houses ORDER BY id",
+        "SELECT houses.*, COALESCE(guildid, 0) AS guild, \
+         COALESCE(transfer_status, 0) AS accepted FROM houses ORDER BY id",
     )
     .fetch_all(old)
     .await?;
@@ -52,7 +51,11 @@ pub async fn read(
                         _ => number(row, "internal_bid")?,
                     },
                     limit: number(row, "internal_bid")?,
-                    guild: number(row, "bid_guild")?,
+                    // Not in the tables made by the website.
+                    guild: match number(row, "bid_guild") {
+                        Err(sqlx::Error::ColumnNotFound(_)) => 0,
+                        guild => guild?,
+                    },
                     accepted: owner == 0 || accepted != 0,
                 })
             })
