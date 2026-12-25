@@ -17,6 +17,7 @@ use mlua::{FromLuaMulti, Function, IntoLua, IntoLuaMulti, Lua, Table, Value};
 use crate::{
     object::{Thing, Who},
     registry::{Event, Registry},
+    watch::Watch,
 };
 
 /// The world, shared between the engine and the functions of one thread.
@@ -36,6 +37,8 @@ pub struct Context {
     world: SharedWorld,
     audience: Rc<dyn Audience>,
     pub registry: RefCell<Registry>,
+    /// Stops what never ends.
+    pub watch: Watch,
     /// Runs a handler by its number.
     run: RefCell<Option<Function>>,
     /// Handlers of what is not about one item, by name.
@@ -55,6 +58,7 @@ impl Context {
             world,
             audience,
             registry: RefCell::default(),
+            watch: Watch::default(),
             run: RefCell::default(),
             events: RefCell::default(),
             depth: Cell::default(),
@@ -73,6 +77,11 @@ impl Context {
     pub fn set_runner(&self, run: Function, events: Table) {
         *self.run.borrow_mut() = Some(run);
         *self.events.borrow_mut() = Some(events);
+    }
+
+    /// How many handlers are running inside each other.
+    pub fn depth(&self) -> u32 {
+        self.depth.get()
     }
 
     /// The world, for as long as one operation takes. No Lua may run meanwhile.
@@ -554,7 +563,7 @@ impl Context {
         self.depth.set(self.depth.get() + 1);
         let result = arguments.into_lua_multi(lua).and_then(|mut arguments| {
             arguments.push_front(number.into_lua(lua)?);
-            run.call::<R>(arguments)
+            self.watch.over(|| run.call::<R>(arguments))
         });
         self.depth.set(self.depth.get() - 1);
         self.tidy();

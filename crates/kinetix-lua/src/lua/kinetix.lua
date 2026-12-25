@@ -7,6 +7,30 @@ local native, check = ...
 
 local PLAYER, ITEM = 0, 1
 
+-- A script that catches every error would also go on after it was stopped for
+-- never ending. Once the server gives up on it, nothing may hold that back.
+local try = pcall
+do
+	local function unless_lost(ok, ...)
+		if not ok and native.is_lost() then
+			error((...), 0)
+		end
+		return ok, ...
+	end
+	local wide_try, resume = xpcall, coroutine.resume
+	function pcall(...)
+		return unless_lost(try(...))
+	end
+	function xpcall(...)
+		return unless_lost(wide_try(...))
+	end
+	function coroutine.resume(...)
+		return unless_lost(resume(...))
+	end
+	-- It could take the watch away.
+	jit, package.loaded.jit = nil, nil
+end
+
 local kinetix = { native = native, check = check, events = {}, hooks = {}, after_loading = {} }
 
 local handlers = {} -- by number: { run, code, file }
@@ -89,8 +113,10 @@ local function all(event, ...)
 	local answer = true
 	for _, number in ipairs(listeners[event]) do
 		if not handlers[number].waiting then
-			local ok, result = pcall(handlers[number].run, ...)
+			native.next_script()
+			local ok, result = try(handlers[number].run, ...)
 			if not ok then
+				native.next_script()
 				native.log("error", ("script error in %s: %s"):format(event, tostring(result)))
 			elseif result == false then
 				answer = false
@@ -588,7 +614,8 @@ function kinetix.run_file(chunk, reason, name, scope)
 		end
 		local before = current
 		current = name
-		ok, reason = pcall(chunk)
+		native.next_script()
+		ok, reason = try(chunk)
 		current = before
 	end
 	if not ok then

@@ -89,6 +89,13 @@ impl Natives<'_> {
         name: &str,
         run: impl Fn(&Lua, A) -> mlua::Result<R> + 'static,
     ) -> mlua::Result<()> {
+        let run = move |lua: &Lua, arguments| {
+            // It may be all that a script does again and again.
+            if Context::of(lua)?.watch.is_lost() {
+                return Err(mlua::Error::runtime("stopped, as it seems to never end"));
+            }
+            run(lua, arguments)
+        };
         self.table.set(name, self.lua.create_function(run)?)
     }
 }

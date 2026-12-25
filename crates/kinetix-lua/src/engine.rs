@@ -4,6 +4,7 @@
 use std::{
     path::{Path, PathBuf},
     rc::Rc,
+    time::Duration,
 };
 
 use kinetix_game::{CreatureId, Reply};
@@ -14,6 +15,7 @@ use crate::{
     context::{Audience, Context, SharedWorld},
     native,
     object::Who,
+    watch,
 };
 
 #[derive(Debug, Error)]
@@ -104,7 +106,9 @@ impl Engine {
         let lua = Lua::new();
         let context = Rc::new(Context::new(world, audience));
         lua.set_app_data(Rc::clone(&context));
+        watch::install(&lua)?;
         let native = native::table(&lua)?;
+        watch::functions(&lua, &native)?;
         let check: Table = lua.load(CHECK).set_name("@check").call(())?;
         let kinetix: Table = lua
             .load(KINETIX)
@@ -118,6 +122,11 @@ impl Engine {
         })
     }
 
+    /// Changes how long scripts may run without giving the game back.
+    pub fn limit_scripts(&self, longest: Duration) {
+        self.context.watch.set_longest(longest);
+    }
+
     /// Runs all scripts, those of this server first, so that they are the ones
     /// to answer where both do.
     ///
@@ -125,6 +134,28 @@ impl Engine {
     /// Fails if a folder cannot be read. A script with an error is only
     /// reported.
     pub fn load(&self, folders: &Folders) -> Result<Report, ScriptError> {
+        let unheard = self.context.watch.over(|| self.load_files(folders))?;
+        let report: Table = self.kinetix.get::<Function>("finish")?.call(())?;
+        self.context.tidy();
+        self.context.settle(&self.lua);
+        // What loading left behind is no longer needed.
+        self.lua.gc_collect()?;
+        Ok(Report {
+            files: report.get("files")?,
+            broken: report.get("broken")?,
+            ready: report.get("ready")?,
+            waiting: report.get("waiting")?,
+            missing: report
+                .get::<Vec<Table>>("missing")?
+                .into_iter()
+                .map(|row| Ok((row.get(1)?, row.get(2)?)))
+                .collect::<mlua::Result<_>>()?,
+            unheard,
+        })
+    }
+
+    /// Runs the files and tells what they want to hear about in vain.
+    fn load_files(&self, folders: &Folders) -> Result<Vec<(String, u32)>, ScriptError> {
         let text = |path: &Path| path.to_string_lossy().replace('\\', "/");
         let load: Function = self.kinetix.get("load")?;
         load.call::<()>(text(&folders.kinetix))?;
@@ -144,23 +175,7 @@ impl Engine {
             }
             unheard.sort_by(|one, other| (other.1, &one.0).cmp(&(one.1, &other.0)));
         }
-        let report: Table = self.kinetix.get::<Function>("finish")?.call(())?;
-        self.context.tidy();
-        self.context.settle(&self.lua);
-        // What loading left behind is no longer needed.
-        self.lua.gc_collect()?;
-        Ok(Report {
-            files: report.get("files")?,
-            broken: report.get("broken")?,
-            ready: report.get("ready")?,
-            waiting: report.get("waiting")?,
-            missing: report
-                .get::<Vec<Table>>("missing")?
-                .into_iter()
-                .map(|row| Ok((row.get(1)?, row.get(2)?)))
-                .collect::<mlua::Result<_>>()?,
-            unheard,
-        })
+        Ok(unheard)
     }
 
     /// Tells the players and the scripts what happened. It must follow every
@@ -296,7 +311,8 @@ impl Engine {
 
     fn run_in(&self, name: &str, source: &str, for_canary: bool) -> Result<(), ScriptError> {
         let run: Function = self.kinetix.get("run_source")?;
-        run.call::<()>((name, source, for_canary))?;
+        let watch = &self.context.watch;
+        watch.over(|| run.call::<()>((name, source, for_canary)))?;
         self.context.tidy();
         self.context.settle(&self.lua);
         Ok(())

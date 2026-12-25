@@ -15,6 +15,7 @@ mod engine;
 mod native;
 mod object;
 mod registry;
+mod watch;
 
 pub use context::{Audience, SharedWorld};
 pub use engine::{Engine, Folders, Report, ScriptError};

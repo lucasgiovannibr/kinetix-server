@@ -264,6 +264,69 @@ fn an_endless_chain_of_events_is_cut() {
     game.place(at(0, 0));
 }
 
+/// Runs what hangs with little time to do so, and tells how long it took.
+fn hang(game: &Game, run: impl FnOnce(&Game)) -> std::time::Duration {
+    game.engine
+        .limit_scripts(std::time::Duration::from_millis(50));
+    let start = std::time::Instant::now();
+    run(game);
+    start.elapsed()
+}
+
+#[test]
+fn a_script_that_never_ends_is_stopped() {
+    let game = game();
+    game.load(&own(
+        "hangs",
+        "on.login(function(player) player:message('before') while true do end end)
+         on.login(function(player) while true do pcall(function() while true do end end) end end)
+         on.login(function(player) while true do player:level() end end)
+         on.login(function(player) player:message('welcome') end)
+         on.step_in{ position = world.position(101, 100, 7), run = function() while true do end end }",
+    ));
+    let took = hang(&game, |game| {
+        assert!(game.engine.login(game.player, game.now));
+    });
+    assert_eq!(game.told(), ["before", "welcome"]);
+    assert!(took < std::time::Duration::from_secs(5), "{took:?}");
+    // Even one that hides behind an answer to what it does itself.
+    let took = hang(&game, |game| {
+        let source = "local player = world.players()[1] while true do
+            player:teleport(world.position(100, 100, 7))
+            player:teleport(world.position(101, 100, 7)) end";
+        assert!(game.engine.run("again", source).is_err());
+    });
+    assert!(took < std::time::Duration::from_secs(5), "{took:?}");
+    // The next ones have all their time again.
+    game.run("for _ = 1, 1000 do world.players() end");
+}
+
+#[test]
+fn a_file_that_never_ends_only_leaves_itself_out() {
+    let game = game();
+    let folder = folder(
+        "hanging_file",
+        &[
+            ("scripts/a.lua", "while true do end"),
+            (
+                "scripts/b.lua",
+                "on.login(function(player) player:message('welcome') end)",
+            ),
+        ],
+    );
+    let folders = Folders {
+        kinetix: folder,
+        canary: None,
+    };
+    game.engine
+        .limit_scripts(std::time::Duration::from_millis(50));
+    let report = game.engine.load(&folders).unwrap();
+    assert_eq!(report.broken.len(), 1, "{:?}", report.broken);
+    assert!(report.broken[0].contains("a.lua:1"), "{:?}", report.broken);
+    assert!(game.engine.login(game.player, game.now));
+    assert_eq!(game.told(), ["welcome"]);
+}
+
 #[test]
 fn commands_ask_for_the_rank() {
     let game = game();
