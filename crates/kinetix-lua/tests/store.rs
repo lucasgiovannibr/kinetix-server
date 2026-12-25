@@ -10,7 +10,7 @@ mod common;
 use std::{collections::BTreeMap, env, fs, path::PathBuf};
 
 use common::Game;
-use kinetix_core::{CoinDetails, Coins, Data, Position, Price, StoreEntry};
+use kinetix_core::{CoinDetails, Coins, Data, Position, Price, Sibling, StoreEntry};
 use kinetix_data::{
     items::ItemTypes,
     map::BaseMap,
@@ -41,6 +41,8 @@ struct Shop {
     returned: Vec<String>,
     premium: Option<u16>,
     name: Option<String>,
+    /// The main character of the account.
+    main: Option<String>,
     /// What is told of a line of the history.
     details: Option<CoinDetails>,
 }
@@ -84,6 +86,7 @@ fn start() -> Shop {
         returned: Vec::new(),
         premium: None,
         name: None,
+        main: None,
         details: None,
     };
     shop.change(|player| {
@@ -133,7 +136,7 @@ impl Shop {
                 let paid = matches!(reply, Reply::Paid).then_some(9);
                 match reply {
                     Reply::Coins => self.game.world.borrow_mut().answer_look(id),
-                    Reply::Page { .. } | Reply::Details { .. } => {
+                    Reply::Page { .. } | Reply::Details { .. } | Reply::Siblings(_) => {
                         self.game.world.borrow_mut().answer_reading(id)
                     }
                     _ => self.game.world.borrow_mut().answer_payment(id, paid),
@@ -168,6 +171,7 @@ impl Shop {
                     Wanted::Premium { days } => self.premium = Some(days),
                     Wanted::Name(name) if name == "Known Name" => return Reply::NameTaken,
                     Wanted::Name(name) => self.name = Some(name),
+                    Wanted::Main(name) => self.main = Some(name),
                 }
                 self.coins.regular -= regular;
                 self.coins.transferable -= transferable;
@@ -203,6 +207,18 @@ impl Shop {
                 assert_eq!(entry.currency, 3);
                 Reply::Failed
             }
+            Order::Siblings => Reply::Siblings(Some(vec![
+                Sibling {
+                    name: "Sister".into(),
+                    vocation: 2,
+                    experience: 4_200,
+                },
+                Sibling {
+                    name: "Tester".into(),
+                    vocation: 4,
+                    experience: 0,
+                },
+            ])),
             Order::Sell { .. } => panic!("the store has no market"),
             Order::Examine { line } => Reply::Details {
                 line,
@@ -337,13 +353,77 @@ fn every_kind_of_product_can_be_bought() {
             // Nobody has died, and there are no hirelings yet.
             28 => "There is no recent death that can be redeemed.",
             21..=24 => "You need to have a hireling.",
-            29 | 30 => "This service is not available yet.",
+            29 | 30 => "asked",
             _ => "bought",
         };
         assert_eq!(result, expected, "{kind} of {results:#?}");
     }
     assert!(results.len() > 20, "{results:#?}");
     assert_eq!(shop.premium, Some(30));
+}
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn an_account_buys_another_main_character() {
+    const CHOSEN: u8 = 4;
+    let mut shop = start();
+    shop.coins = rich();
+    shop.ask(OPEN, &[]);
+    let (id, price) = shop.offer("Main Character Change");
+
+    // Nobody was shown yet, so nobody can be chosen.
+    let sent = shop.buy_with("Main Character Change", 0, &text(CHOSEN, "Sister"));
+    assert!(has_text(answer(&sent, REFUSED), "cannot choose"));
+
+    let sent = shop.buy("Main Character Change");
+    let mut window = vec![QUESTION];
+    window.extend(id.to_le_bytes());
+    window.extend([0, CHOSEN, 2]);
+    assert!(answer(&sent, QUESTION).starts_with(&window));
+    assert!(has_text(answer(&sent, QUESTION), "Sister"));
+    assert!(has_text(answer(&sent, QUESTION), "Druid\x08\0"));
+    assert_eq!(shop.bought, [], "looking is free");
+
+    let sent = shop.buy_with("Main Character Change", 0, &text(CHOSEN, "Stranger"));
+    assert!(has_text(answer(&sent, REFUSED), "cannot choose"));
+    let sent = shop.buy_with("Main Character Change", 0, &text(CHOSEN, "Sister"));
+    assert!(has_text(
+        answer(&sent, BOUGHT),
+        "Sister is now your main character."
+    ));
+    assert_eq!(shop.main.as_deref(), Some("Sister"));
+    assert_eq!(
+        shop.bought,
+        [("Main Character Change (Sister)".to_owned(), price)]
+    );
+    assert!(shop.returned.is_empty());
+
+    // Once for each time the window is opened.
+    let sent = shop.buy_with("Main Character Change", 0, &text(CHOSEN, "Sister"));
+    assert!(has_text(answer(&sent, REFUSED), "cannot choose"));
+}
+
+#[test]
+#[ignore = "needs the folder of Canary"]
+fn no_character_leaves_for_a_world_that_is_not_there() {
+    const WORLD: u8 = 2;
+    let mut shop = start();
+    shop.coins = rich();
+    shop.ask(OPEN, &[]);
+    let name = "Character World Transfer";
+    let asked = |shop: &mut Shop| {
+        let sent = shop.buy(name);
+        // Neither express nor any world, then the five hindrances.
+        answer(&sent, QUESTION)[5..].to_vec()
+    };
+    assert_eq!(asked(&mut shop), [0, WORLD, 0, 0, 0, 0, 0, 0, 0]);
+    shop.change(|player| {
+        player.skull = kinetix_game::Skull::Red;
+    });
+    assert_eq!(asked(&mut shop), [0, WORLD, 0, 0, 1, 0, 0, 0, 0]);
+    let sent = shop.buy_with(name, 0, &text(WORLD, "Antica"));
+    assert!(has_text(answer(&sent, REFUSED), "not available"));
+    assert_eq!((shop.bought.len(), shop.coins), (0, rich()));
 }
 
 #[test]

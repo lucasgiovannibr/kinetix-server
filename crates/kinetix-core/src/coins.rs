@@ -96,6 +96,14 @@ impl CoinTrade {
     }
 }
 
+/// A character of an account, as somebody who chooses among them sees it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sibling {
+    pub name: String,
+    pub vocation: u8,
+    pub experience: u64,
+}
+
 /// What a player sees when it asks about a line of the history that is of the
 /// market.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

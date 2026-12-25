@@ -17,7 +17,9 @@ mod position;
 mod stand;
 
 pub use attributes::{Attribute, Attributes};
-pub use coins::{COIN_PACK, CoinDetails, CoinPayment, CoinTrade, Coins, Price, StoreEntry};
+pub use coins::{
+    COIN_PACK, CoinDetails, CoinPayment, CoinTrade, Coins, Price, Sibling, StoreEntry,
+};
 pub use data::Data;
 pub use direction::Direction;
 pub use element::{Element, Resistances};

@@ -11,7 +11,7 @@ use std::{env, sync::Arc};
 use kinetix_core::{
     Attribute, Attributes, CoinPayment, CoinTrade, Coins, Data, DealEnd, GuildChange, HouseOffer,
     HouseState, ItemPlace, MarketChanges, MarketDeal, MarketOffer, OfferKey, Position, Price,
-    StoredItem, Tenant,
+    Sibling, StoredItem, Tenant,
 };
 use kinetix_db::{
     Answer, Bill, Character, CharacterSave, Charge, Database, Delivery, Gift, GiftAnswer, Goods,
@@ -54,6 +54,8 @@ CREATE TABLE store_history (id INT AUTO_INCREMENT PRIMARY KEY, account_id INT UN
 CREATE TABLE account_sessions (id VARCHAR(191) PRIMARY KEY, account_id INT UNSIGNED, expires BIGINT UNSIGNED);
 CREATE TABLE account_bans (account_id INT PRIMARY KEY, reason VARCHAR(255), expires_at BIGINT);
 CREATE TABLE player_namelocks (player_id INT PRIMARY KEY);
+CREATE TABLE character_options (player_id INT UNSIGNED PRIMARY KEY, account_id INT UNSIGNED NOT NULL,
+  hidden TINYINT(1) NOT NULL DEFAULT 0, main TINYINT(1) NOT NULL DEFAULT 0);
 CREATE TABLE players (id INT PRIMARY KEY, account_id INT, name VARCHAR(255), deletion BIGINT DEFAULT 0,
   sex INT DEFAULT 1, vocation INT DEFAULT 4, experience BIGINT UNSIGNED DEFAULT 4200, health INT DEFAULT 185,
   mana INT DEFAULT 90, soul INT UNSIGNED DEFAULT 100, looktype INT DEFAULT 131, lookhead INT DEFAULT 1,
@@ -243,6 +245,7 @@ async fn scenarios(fixture: Arc<Fixture>) {
     reports_and_exiva_rules_are_kept(&fixture).await;
     coins_are_never_lost_nor_spent_twice(&fixture).await;
     what_the_website_keeps_is_sold_at_once(&fixture).await;
+    an_account_has_one_main_character(&fixture).await;
     gifts_go_from_one_account_to_another(&fixture).await;
     coins_of_the_market_are_paid_once(&fixture).await;
     who_comes_back_is_welcomed_once(&fixture).await;
@@ -1289,6 +1292,73 @@ async fn what_the_website_keeps_is_sold_at_once(fixture: &Fixture) {
     assert_eq!(storage.load(named).await.unwrap().name, "Bento");
     let back = storage.charge(to_beto(0, Goods::Name("Beto".into())));
     paid(back.await.unwrap());
+    drop(storage);
+    task.await.unwrap().unwrap();
+}
+
+async fn an_account_has_one_main_character(fixture: &Fixture) {
+    let Opened { storage, task, .. } = Storage::start(fixture.database().await).await.unwrap();
+    set_coins(fixture, 2, 0, 1_000).await;
+    // Beto has a sister and one who was deleted; he is the main one.
+    for query in [
+        "INSERT INTO players (id, account_id, name, deletion, vocation, experience) \
+         VALUES (901, 2, 'Berta', 0, 6, 100), (902, 2, 'Gone', 5, 1, 0)",
+        "INSERT INTO character_options (player_id, account_id, hidden, main) \
+         VALUES (2, 2, 1, 1), (1, 1, 0, 1)",
+    ] {
+        let done = sqlx::query(query).execute(&fixture.website).await;
+        done.unwrap();
+    }
+    let names = async || {
+        let all = storage.siblings(2).await.unwrap();
+        all.into_iter().map(|it| it.name).collect::<Vec<_>>()
+    };
+    let siblings = storage.siblings(2).await.unwrap();
+    let berta = Sibling {
+        name: "Berta".into(),
+        vocation: 6,
+        experience: 100,
+    };
+    assert_eq!(siblings, [berta]);
+
+    let choose = |name: &str| {
+        storage.charge(Bill {
+            account: 2,
+            character: 2,
+            ..bill(250, Goods::Main(name.into()))
+        })
+    };
+    // Not of the account, deleted, unknown, or already the main one: free.
+    for name in ["Ana", "Gone", "Nobody", "Beto"] {
+        assert_eq!(choose(name).await.unwrap(), Charge::Gone, "{name}");
+    }
+    assert_eq!(storage.coins(2).await.unwrap(), coins(0, 1_000));
+
+    // Asked twice at once, it is paid once.
+    let (one, other) = tokio::join!(choose("Berta"), choose("Berta"));
+    let answers = [one.unwrap(), other.unwrap()];
+    assert!(answers.contains(&Charge::Gone), "{answers:?}");
+    assert_eq!(storage.coins(2).await.unwrap(), coins(0, 750));
+    assert_eq!(names().await, ["Beto"]);
+    let options: Vec<(u32, u32, bool, bool)> = sqlx::query_as(
+        "SELECT player_id, account_id, hidden, main FROM character_options ORDER BY player_id",
+    )
+    .fetch_all(&fixture.website)
+    .await
+    .unwrap();
+    let expected = [
+        (1, 1, false, true),
+        (2, 2, true, false),
+        (901, 2, false, true),
+    ];
+    assert_eq!(options, expected);
+    for query in [
+        "DELETE FROM players WHERE id IN (901, 902)",
+        "DELETE FROM character_options",
+    ] {
+        let done = sqlx::query(query).execute(&fixture.website).await;
+        done.unwrap();
+    }
     drop(storage);
     task.await.unwrap().unwrap();
 }

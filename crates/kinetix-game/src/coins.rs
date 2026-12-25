@@ -7,7 +7,7 @@
 //! later. Meanwhile a player cannot buy anything else. What was paid is only
 //! kept once the player has what it bought; anything else is given back.
 
-use kinetix_core::{CoinDetails, Coins, Price, StoreEntry};
+use kinetix_core::{CoinDetails, Coins, Price, Sibling, StoreEntry};
 
 use crate::{CoinSale, Creature, CreatureId, GameEvent, Player, World};
 
@@ -31,6 +31,8 @@ pub enum Order {
     Examine { line: u32 },
     /// Reads a page of what was bought, with this many lines.
     Read { page: u32, lines: u8 },
+    /// Looks at who else of the account could be its main character.
+    Siblings,
     /// Something was bought without coins.
     Note(StoreEntry),
 }
@@ -61,6 +63,8 @@ pub enum Reply {
         line: u32,
         details: Option<CoinDetails>,
     },
+    /// Who could be the main character, unless that is not known.
+    Siblings(Option<Vec<Sibling>>),
 }
 
 /// Who gives what is bought.
@@ -73,6 +77,8 @@ pub enum Wanted {
         days: u16,
     },
     Name(String),
+    /// Another main character for the account, by its name.
+    Main(String),
 }
 
 /// What a player has to do with coins.
@@ -154,7 +160,9 @@ impl World {
                 &mut player.wallet.is_waiting
             }
             Order::Look => &mut player.wallet.is_looking,
-            Order::Read { .. } | Order::Examine { .. } => &mut player.wallet.is_reading,
+            Order::Read { .. } | Order::Examine { .. } | Order::Siblings => {
+                &mut player.wallet.is_reading
+            }
             Order::Note(_) => &mut false,
         };
         if std::mem::replace(waits, true) {

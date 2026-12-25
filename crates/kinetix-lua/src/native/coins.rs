@@ -5,7 +5,7 @@
 //! paid. None of these waits; the answers come to `kinetix.hooks.store`.
 
 use kinetix_core::{CoinTrade, Price, StoreEntry};
-use kinetix_game::{Order, Reply, Wanted};
+use kinetix_game::{Order, Reply, Wanted, level_for_experience};
 use mlua::{Lua, Table};
 
 use crate::object::Who;
@@ -33,10 +33,14 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
                 coins: bill.get("coins")?,
                 only_transferable: bill.get("only_transferable")?,
             },
-            goods: match (bill.get("premium_days")?, bill.get("name")?) {
-                (Some(days), _) => Wanted::Premium { days },
-                (None, Some(name)) => Wanted::Name(name),
-                (None, None) => Wanted::InGame,
+            goods: if let Some(days) = bill.get("premium_days")? {
+                Wanted::Premium { days }
+            } else if let Some(name) = bill.get("name")? {
+                Wanted::Name(name)
+            } else if let Some(name) = bill.get("main")? {
+                Wanted::Main(name)
+            } else {
+                Wanted::InGame
             },
         };
         let context = crate::context::Context::of(lua)?;
@@ -59,6 +63,13 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("examine_purchase", |world, (who, line): (Who, u32)| {
         world.order(who.0, Order::Examine { line })
     })?;
+    natives.change("look_at_siblings", |world, who: Who| {
+        world.order(who.0, Order::Siblings)
+    })?;
+    natives.ask("offers_coins", |world, character: u32| {
+        world.offers_coins(character)
+    })?;
+    natives.ask("world_name", |world, (): ()| world.name.to_string())?;
     natives.change(
         "note_purchase",
         |world, (who, mode, currency, amount, description): (Who, u8, u8, i32, String)| {
@@ -120,6 +131,19 @@ pub fn told(lua: &Lua, reply: &Reply) -> mlua::Result<(&'static str, Option<Vec<
                 mlua::Result::Ok(vec![told])
             });
             return Ok(("details", details.transpose()?, *line));
+        }
+        Reply::Siblings(siblings) => {
+            let list = siblings.as_ref().map(|siblings| {
+                let list = siblings.iter().map(|sibling| {
+                    let told = lua.create_table()?;
+                    told.set("name", &*sibling.name)?;
+                    told.set("vocation", sibling.vocation)?;
+                    told.set("level", level_for_experience(sibling.experience))?;
+                    Ok(told)
+                });
+                list.collect::<mlua::Result<_>>()
+            });
+            return Ok(("siblings", list.transpose()?, 0));
         }
         Reply::Page { entries, total } => {
             let lines = entries.iter().map(|entry| {

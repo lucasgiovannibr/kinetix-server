@@ -273,6 +273,7 @@ fn saves(requests: &mut Requests) -> Vec<Vec<CharacterSave>> {
             | Request::Gift { .. }
             | Request::StoreHistory { .. }
             | Request::CoinDetails { .. }
+            | Request::Siblings { .. }
             | Request::NoteInStore { .. } => None,
         })
         .collect()

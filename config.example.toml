@@ -32,7 +32,8 @@ password = "change-me"
 name = "kinetix"
 # The database of the website, with accounts and sessions, on the same
 # server. Besides reading it, the game takes and gives the coins of accounts
-# there, adds premium and renames characters, as the store and the market need,
+# there, adds premium, renames characters and changes the main one of an
+# account, as the store and the market need,
 # adds the premium of welcome_back_after and notes when characters come and go.
 website = "website"
 

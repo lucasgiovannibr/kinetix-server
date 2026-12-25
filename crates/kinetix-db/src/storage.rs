@@ -14,7 +14,7 @@ use std::{
 
 use kinetix_core::{
     CoinDetails, Coins, Data, GuildChange, GuildRecord, GuildWar, HouseState, ItemPlace,
-    MarketChanges, OfferKey, StoreEntry, StoredItem, Tenant,
+    MarketChanges, OfferKey, Sibling, StoreEntry, StoredItem, Tenant,
 };
 use sqlx::{MySql, MySqlConnection, QueryBuilder, Row};
 use thiserror::Error;
@@ -189,6 +189,11 @@ pub enum Request {
         account: u32,
         line: u32,
         reply: oneshot::Sender<Result<Option<CoinDetails>, sqlx::Error>>,
+    },
+    /// The characters of an account that are not its main one.
+    Siblings {
+        account: u32,
+        reply: oneshot::Sender<Result<Vec<Sibling>, sqlx::Error>>,
     },
     /// Adds to that something not paid with coins.
     NoteInStore {
@@ -444,6 +449,16 @@ impl Storage {
         async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
     }
 
+    /// The characters of an account that are not its main one.
+    pub fn siblings(
+        &self,
+        account: u32,
+    ) -> impl Future<Output = Result<Vec<Sibling>, LoadError>> + Send + 'static {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.requests.send(Request::Siblings { account, reply });
+        async move { Ok(answer.await.map_err(|_| LoadError::Closed)??) }
+    }
+
     /// Adds to that something not paid with coins.
     pub fn note_in_store(&self, account: u32, entry: StoreEntry) {
         let _ = self.requests.send(Request::NoteInStore { account, entry });
@@ -597,6 +612,12 @@ impl Worker {
                     let game = self.database.game.clone();
                     tokio::spawn(async move {
                         let _ = reply.send(coin_market::details(&game, account, line).await);
+                    });
+                }
+                Request::Siblings { account, reply } => {
+                    let database = self.database.clone();
+                    tokio::spawn(async move {
+                        let _ = reply.send(purchase::siblings(&database, account).await);
                     });
                 }
                 Request::NoteInStore { account, entry } => {

@@ -9,7 +9,7 @@
 
 use sqlx::{AssertSqlSafe, MySqlConnection, MySqlPool, Row};
 
-use kinetix_core::{Coins, Price, StoreEntry};
+use kinetix_core::{Coins, Price, Sibling, StoreEntry};
 
 use crate::{Database, character::number};
 
@@ -31,6 +31,9 @@ pub enum Goods {
     Premium { days: u16 },
     /// Another name for the character, which the website keeps.
     Name(String),
+    /// Another main character for the account, by its name. The website keeps
+    /// which one it is.
+    Main(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,7 +61,8 @@ pub enum Charge {
     TooFew(Coins),
     /// The new name is of somebody else.
     NameTaken,
-    /// The account or the character do not exist any more.
+    /// The account or the character do not exist any more, or what was bought
+    /// is already so.
     Gone,
 }
 
@@ -248,6 +252,11 @@ pub(crate) async fn charge(
                 return Ok(Charge::Gone);
             }
         }
+        Goods::Main(name) => {
+            if !make_main(&mut transaction, bill.account, name).await? {
+                return Ok(Charge::Gone);
+            }
+        }
     }
     let taken = (-i64::from(regular), -i64::from(transferable));
     change(&mut transaction, bill.account, taken).await?;
@@ -265,7 +274,7 @@ pub(crate) async fn charge(
     };
     let state = match bill.goods {
         Goods::InGame | Goods::Market => PAID,
-        Goods::Premium { .. } | Goods::Name(_) => DELIVERED,
+        Goods::Premium { .. } | Goods::Name(_) | Goods::Main(_) => DELIVERED,
     };
     let query = format!(
         "INSERT INTO {game}.store_purchases (id, account_id, character_id, product, regular, \
@@ -290,6 +299,72 @@ pub(crate) async fn charge(
         coins,
         premium_until,
     })
+}
+
+/// Makes a character the main one of its account, the way the website does.
+/// False if it is not of the account or already is.
+async fn make_main(
+    connection: &mut MySqlConnection,
+    account: u32,
+    name: &str,
+) -> Result<bool, sqlx::Error> {
+    let row = sqlx::query(
+        "SELECT p.id, COALESCE(o.main, 0) AS main FROM players p \
+         LEFT JOIN character_options o ON o.player_id = p.id \
+         WHERE p.name = ? AND p.account_id = ? AND p.deletion = 0 FOR UPDATE",
+    )
+    .bind(name)
+    .bind(account)
+    .fetch_optional(&mut *connection)
+    .await?;
+    let Some(row) = row else { return Ok(false) };
+    let character: u32 = number(&row, "id")?;
+    if number::<i64>(&row, "main")? != 0 {
+        return Ok(false);
+    }
+    sqlx::query("UPDATE character_options SET main = 0 WHERE account_id = ? AND player_id <> ?")
+        .bind(account)
+        .bind(character)
+        .execute(&mut *connection)
+        .await?;
+    sqlx::query(
+        "INSERT INTO character_options (player_id, account_id, main) VALUES (?, ?, 1) \
+         ON DUPLICATE KEY UPDATE account_id = VALUES(account_id), main = 1",
+    )
+    .bind(character)
+    .bind(account)
+    .execute(connection)
+    .await?;
+    Ok(true)
+}
+
+/// The characters of an account, without its main one. Those that already
+/// played here are told as they are now, not as the old database had them.
+pub(crate) async fn siblings(
+    database: &Database,
+    account: u32,
+) -> Result<Vec<Sibling>, sqlx::Error> {
+    let game = &*database.game_name;
+    let query = format!(
+        "SELECT p.name, COALESCE(c.vocation, p.vocation) AS vocation, \
+         COALESCE(c.experience, p.experience) AS experience FROM players p \
+         LEFT JOIN {game}.characters c ON c.id = p.id \
+         LEFT JOIN character_options o ON o.player_id = p.id \
+         WHERE p.account_id = ? AND p.deletion = 0 AND COALESCE(o.main, 0) = 0 \
+         ORDER BY p.name"
+    );
+    let rows = sqlx::query(AssertSqlSafe(query))
+        .bind(account)
+        .fetch_all(&database.website)
+        .await?;
+    let siblings = rows.iter().map(|row| {
+        Ok(Sibling {
+            name: row.try_get("name")?,
+            vocation: number(row, "vocation")?,
+            experience: number(row, "experience")?,
+        })
+    });
+    siblings.collect()
 }
 
 /// Adds days of premium the way the website does. Only those that were bought

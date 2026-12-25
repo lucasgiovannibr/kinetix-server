@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use kinetix_core::{CoinDetails, Coins, Price, StoreEntry};
+use kinetix_core::{CoinDetails, Coins, Price, Sibling, StoreEntry};
 use kinetix_db::{Bill, Charge, Gift, GiftAnswer, Goods, LoadError};
 use kinetix_game::{CoinSale, Creature, CreatureId, Order, Refusal, Reply, Wanted};
 use tokio::{task::JoinError, time::timeout};
@@ -27,6 +27,7 @@ pub enum Answer {
     History(Result<(Vec<StoreEntry>, u32), LoadError>),
     Sale(CoinSale, Result<Charge, LoadError>),
     Details(u32, Result<Option<CoinDetails>, LoadError>),
+    Siblings(Result<Vec<Sibling>, LoadError>),
     /// Coins that were given back.
     Back(Option<Coins>),
 }
@@ -71,6 +72,7 @@ impl Game {
                         Wanted::InGame => Goods::InGame,
                         Wanted::Premium { days } => Goods::Premium { days },
                         Wanted::Name(name) => Goods::Name(name),
+                        Wanted::Main(name) => Goods::Main(name),
                     },
                 });
                 self.orders
@@ -110,6 +112,11 @@ impl Game {
                 self.orders
                     .spawn(async move { (id, Answer::Details(line, details.await)) });
             }
+            Order::Siblings => {
+                let siblings = self.storage.siblings(account);
+                self.orders
+                    .spawn(async move { (id, Answer::Siblings(siblings.await)) });
+            }
             Order::Note(entry) => self.storage.note_in_store(account, entry),
         }
     }
@@ -142,6 +149,13 @@ impl Game {
                     None
                 });
                 Reply::Details { line, details }
+            }
+            Answer::Siblings(siblings) => {
+                self.world.borrow_mut().answer_reading(id);
+                if let Err(problem) = &siblings {
+                    warn!("the characters of an account could not be read: {problem}");
+                }
+                Reply::Siblings(siblings.ok())
             }
             Answer::Back(None) => return,
             Answer::Back(Some(coins)) => {

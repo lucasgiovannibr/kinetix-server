@@ -20,8 +20,9 @@ local TRANSFER, HIRELING_NAME, OPEN, BUY, HISTORY, PAGE, DETAILS = 0xEF, 0xEC, 0
 local REGULAR_LINES, MOST_LINES = 26, 50
 
 -- What each player is waiting for, by its number: a purchase being paid, a
--- gift and a page of the history.
-local paying, giving, reading = {}, {}, {}
+-- gift, a page of the history and who may be its main character. And the names
+-- it was shown to choose from.
+local paying, giving, reading, choosing, shown = {}, {}, {}, {}, {}
 -- The page to be shown now, and the purchase being given now.
 local page, delivery
 
@@ -267,6 +268,7 @@ local function charge(player, offer, bill, deliver)
 		only_transferable = offer.transferableOnly == true,
 		premium_days = bill.premium_days,
 		name = bill.name,
+		main = bill.main,
 	})
 	if not asked then
 		return refuse(player, BUSY)
@@ -411,6 +413,66 @@ local function change_hireling_sex(player, offer)
 	end)
 end
 
+-- Who else of the account may be its main character is asked first.
+local function choose_main(player, offer, price, kind, name)
+	if kind ~= GameStore.PurchaseDataTypes.MAIN_CHARACTER_CHANGE then
+		if not native.look_at_siblings(player) then
+			error({ code = 1, message = BUSY })
+		end
+		choosing[player:getId()] = offer.id
+		return
+	end
+	local names = shown[player:getId()]
+	if not names or not names[name] then
+		error({ code = 1, message = "You cannot choose this character as your main character." }) -- ASSUMED(15.40)
+	end
+	shown[player:getId()] = nil
+	charge(player, offer, { price = price, detail = name, main = name }, function(buyer)
+		-- ASSUMED(15.40): the words are not known.
+		tell_bought(buyer, ("%s is now your main character."):format(name))
+	end)
+end
+
+local function show_siblings(player, offer, siblings)
+	if not siblings then
+		return refuse(player, "The main character cannot be changed on this server.")
+	end
+	local names = {}
+	for _, sibling in ipairs(siblings) do
+		names[sibling.name] = true
+		local vocation = Vocation(sibling.vocation)
+		sibling.vocation = vocation and vocation:getName() or ""
+		sibling.world = native.world_name()
+	end
+	shown[player:getId()] = names
+	local kind = GameStore.PurchaseDataTypes.MAIN_CHARACTER_CHANGE
+	require("gamestore.senders").sendRequestPurchaseData(player:getId(), offer, kind, { characters = siblings })
+end
+
+-- What has to be settled before a character moves, in the order of the window.
+local function hindrances(player)
+	local skull = player:getSkull()
+	return {
+		skull == SKULL_RED,
+		skull == SKULL_BLACK,
+		player:getGuildLevel() == 3,
+		player:getHouse() ~= nil,
+		native.offers_coins(player:getGuid()),
+	}
+end
+
+-- There is no other world to go to yet: the window tells so, along with what
+-- the character would have to settle, and nothing can be paid.
+local function leave_world(player, offer, _, kind)
+	if kind == GameStore.PurchaseDataTypes.WORLD_TRANSFER then
+		error({ code = 1, message = "This game world is not available." }) -- ASSUMED(15.40)
+	end
+	require("gamestore.senders").sendRequestPurchaseData(player:getId(), offer.id, GameStore.PurchaseDataTypes.WORLD_TRANSFER, {
+		worlds = {},
+		hindrances = hindrances(player),
+	})
+end
+
 local function learn_to_ask()
 	local types = GameStore.OfferTypes
 	ask = {
@@ -418,6 +480,8 @@ local function learn_to_ask()
 		[types.OFFER_TYPE_HIRELING] = hire,
 		[types.OFFER_TYPE_HIRELING_NAMECHANGE] = rename_hireling,
 		[types.OFFER_TYPE_HIRELING_SEXCHANGE] = change_hireling_sex,
+		[types.OFFER_TYPE_MAIN_CHARACTER_CHANGE] = choose_main,
+		[types.OFFER_TYPE_WORLD_TRANSFER] = leave_world,
 	}
 end
 
@@ -470,7 +534,7 @@ local function buy(player, message)
 	elseif not question and not deliver then
 		return refuse(player, "This offer is unavailable [2]", GameStore.StoreErrors.STORE_ERROR_INFORMATION)
 	elseif question then
-		local name = (kind == 1 or kind == 3) and message:getString() or ""
+		local name = kind >= 1 and kind <= 4 and message:getString() or ""
 		local sex = kind == 3 and message:getByte() or 0
 		local asked, reason = attempt(question, player, offer, price, kind, name, sex)
 		return asked or refuse(player, reason)
@@ -575,6 +639,10 @@ function kinetix.hooks.store(who, kind, lines, total)
 		local asked = reading[id]
 		reading[id] = nil
 		return asked and show_history(player, asked, lines, total)
+	elseif kind == "siblings" then
+		local offer = choosing[id]
+		choosing[id] = nil
+		return offer and show_siblings(player, offer, lines)
 	elseif kind == "details" then
 		return show_details(player, total, lines and lines[1])
 	end
@@ -595,7 +663,7 @@ end
 
 kinetix.listen("logout", function(who)
 	local id = native.creature(who, "number")
-	paying[id], giving[id], reading[id] = nil, nil, nil
+	paying[id], giving[id], reading[id], choosing[id], shown[id] = nil, nil, nil, nil, nil
 end, function() end)
 
 local answers = {
@@ -621,24 +689,9 @@ local answers = {
 	end,
 }
 
--- Not offered: a character moves to another world and becomes the main one of
--- its account only in the website, which knows both.
-local function withdraw()
-	local types = GameStore.OfferTypes
-	local may_buy = Player.canBuyOffer
-	function Player:canBuyOffer(offer)
-		if offer.type == types.OFFER_TYPE_WORLD_TRANSFER or offer.type == types.OFFER_TYPE_MAIN_CHARACTER_CHANGE then
-			return { disabled = 1, disabledReason = "This service is not available yet." }
-		end
-		return may_buy(self, offer)
-	end
-	classes.own(Player.canBuyOffer)
-end
-
 function purchases.open()
 	learn_to_give()
 	learn_to_ask()
-	withdraw()
 
 	-- What scripts of Canary call to be paid, while something is being given.
 	-- The account was charged before.

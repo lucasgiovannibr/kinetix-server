@@ -107,6 +107,13 @@ impl World {
         });
     }
 
+    /// Whether a character has offers of Tibia Coins.
+    #[must_use]
+    pub fn offers_coins(&self, character: u32) -> bool {
+        self.offers_of(character)
+            .any(|offer| offer.type_id == TIBIA_COIN)
+    }
+
     /// Coins a player could sell, as last heard of.
     pub(super) fn coins_for_sale(&self, id: CreatureId) -> u32 {
         let known = self.types.get(TIBIA_COIN).is_some();
