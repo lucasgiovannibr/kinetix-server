@@ -1,0 +1,93 @@
+KINETIX SERVER
+
+Servidor de MMORPG de código aberto para o protocolo 15.40.
+Ainda em desenvolvimento: serve para experimentar, não para abrir ao público.
+Faça cópia dos seus bancos antes de usar.
+
+
+O QUE VEM NESTE PACOTE
+
+O servidor já compilado e os scripts próprios do Kinetix. Não é preciso
+instalar o Rust.
+
+
+O QUE VOCÊ PRECISA TER
+
+1. MySQL 8 instalado e funcionando.
+2. Um servidor Canary com o banco dele, onde ficam as contas e os
+   personagens:
+   https://github.com/lucasgiovannibr/canary
+   O appearances.dat e o items.xml já vêm com ele, na pasta data/items.
+3. O mapa, otservbr.otbm, com cerca de 185 MB. O Canary o baixa sozinho na
+   primeira vez que é aberto, para data-otservbr-global/world. Você também
+   pode baixar direto e colocar nessa pasta:
+   https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm
+4. A chave RSA (key.pem) que combina com o seu cliente. O Canary traz uma.
+5. O site, que faz o login do cliente:
+   https://github.com/lucasgiovannibr/kinetix-aac
+6. O cliente do jogo:
+   https://github.com/lucasgiovannibr/kinetix-otc
+
+Nada disso vem neste pacote. Cada endereço acima explica como instalar a sua
+parte.
+
+
+COMO USAR
+
+1. No MySQL, crie um banco vazio só para o Kinetix:
+
+       CREATE DATABASE kinetix;
+
+   O servidor cria as tabelas sozinho. Nunca use aqui o banco do Canary.
+
+2. Windows: abra o iniciar.bat. Na primeira vez ele cria o config.toml e o
+   abre para você preencher.
+
+   Linux: copie o exemplo e edite a cópia:
+
+       cp config.example.toml config.toml
+
+3. No config.toml, informe:
+
+   [network]    rsa_key: a chave RSA
+   [database]   usuário e senha do MySQL; name: o banco criado no passo 1;
+                website: o banco do site, com as contas
+   [data]       map, appearances e items: onde estão os seus arquivos
+   [scripts]    canary: a pasta do Canary, para usar também os scripts dele
+
+   Tire o # do começo de uma linha para ativar a opção. No Windows, escreva
+   os caminhos com barra normal: "C:/canary/data-otservbr-global/world/otservbr.otbm"
+
+4. Abra o iniciar.bat de novo, ou no Linux:
+
+       ./kinetix-server
+
+   Quando aparecer "listening on", o servidor está pronto.
+
+5. Para fechar, aperte Ctrl+C e espere "everything is saved". Fechar pelo X
+   da janela pode perder os últimos minutos de jogo.
+
+
+ATUALIZAR
+
+Baixe o pacote novo e extraia por cima. O seu config.toml não vem no pacote,
+então continua como está.
+
+
+PROBLEMAS
+
+- "could not read ...": o arquivo citado não está no caminho informado.
+- "could not open the database": confira se o MySQL está ligado, o usuário, a
+  senha e o nome dos bancos.
+- O Windows pode avisar que o programa é desconhecido, porque ele não tem
+  assinatura digital.
+- Linux: o pacote é para 64 bits, em Ubuntu 24.04, Debian 13 ou mais novos.
+
+Achou um erro? https://github.com/lucasgiovannibr/kinetix-server/issues
+
+
+LICENÇA
+
+GPL-2.0, no arquivo LICENSE. O endereço do código-fonte exato deste pacote
+está em VERSAO.txt. As licenças das bibliotecas usadas estão em
+LICENCAS-DE-TERCEIROS.txt.

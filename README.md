@@ -6,7 +6,8 @@
   <a href="https://lucasgiovannibr.github.io/kinetix-server/"><b>Site</b></a> ·
   <a href="https://lucasgiovannibr.github.io/kinetix-server/funcionalidades.html">Funcionalidades</a> ·
   <a href="https://lucasgiovannibr.github.io/kinetix-server/regras.html">Regras do jogo</a> ·
-  <a href="https://lucasgiovannibr.github.io/kinetix-server/changelog.html">Changelog</a>
+  <a href="https://lucasgiovannibr.github.io/kinetix-server/changelog.html">Changelog</a> ·
+  <a href="https://github.com/lucasgiovannibr/kinetix-server/releases/tag/dev">Baixar</a>
 </p>
 
 <p align="center">
@@ -44,7 +45,21 @@ Medido em 24 de dezembro de 2026, no mesmo computador, com o mesmo mapa e os mes
 
 ## Como executar
 
-Você precisa do [Rust](https://rustup.rs), de um compilador C e de um banco MySQL. O mapa, os arquivos do cliente e o site com as contas não vêm no repositório.
+### Baixar pronto
+
+Pegue o pacote para Windows ou Linux na página de [downloads](https://github.com/lucasgiovannibr/kinetix-server/releases/tag/dev), extraia e siga o `LEIA-ME.txt`. Ele é refeito a cada mudança que passa nos testes.
+
+O pacote traz só o servidor. Para jogar você também precisa de:
+
+- um banco MySQL 8;
+- um servidor [Canary](https://github.com/lucasgiovannibr/canary), com o banco e os arquivos de itens;
+- o [mapa](https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm), com cerca de 185 MB, que o Canary baixa sozinho na primeira vez que é aberto;
+- o [site](https://github.com/lucasgiovannibr/kinetix-aac), que faz o login;
+- o [cliente](https://github.com/lucasgiovannibr/kinetix-otc).
+
+### Compilar
+
+Além da lista acima, você precisa do [Rust](https://rustup.rs) e de um compilador C.
 
 1. Copie `config.example.toml` para `config.toml`.
 2. Informe no arquivo a chave RSA, o mundo, os bancos, o mapa, os arquivos de itens e os scripts. Cada opção tem uma explicação ao lado.

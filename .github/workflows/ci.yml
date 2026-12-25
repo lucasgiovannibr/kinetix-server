@@ -37,3 +37,77 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
+
+  # What people download to try the server without compiling it.
+  package:
+    if: github.event_name == 'push'
+    strategy:
+      matrix:
+        include:
+          # The oldest Linux it runs on is as old as the one it is built on.
+          - os: ubuntu-24.04
+            name: kinetix-server-linux-x64
+          # With the C runtime inside, so that nothing else has to be installed.
+          - os: windows-latest
+            name: kinetix-server-windows-x64
+            rustflags: -C target-feature=+crt-static
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+      CARGO_PROFILE_RELEASE_DEBUG: "false"
+      NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked -p kinetix-server
+      - run: bash packaging/package.sh "$GITHUB_SHA" "$PWD/target/$NAME"
+      - name: Compress
+        working-directory: target
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "$NAME.zip" "$NAME"
+          else
+            tar -czf "$NAME.tar.gz" "$NAME"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            target/${{ matrix.name }}.zip
+            target/${{ matrix.name }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  # One release, "dev", always with the last commit of main that passed.
+  publish:
+    needs: [lint, test, dependencies, package]
+    runs-on: ubuntu-latest
+    concurrency: publish
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Replace the packages of the release
+        run: |
+          # A slow run must not put an older build over a newer one.
+          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "main has moved on; its own run publishes"
+            exit 0
+          fi
+          sed "s/@COMMIT@/$GITHUB_SHA/g" packaging/release.md > notes.md
+          title="Versão de desenvolvimento"
+          if ! gh release view dev > /dev/null 2>&1; then
+            gh release create dev --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
+          fi
+          gh release upload dev packages/* --clobber
+          gh api --method PATCH "repos/$GH_REPO/git/refs/tags/dev" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          gh release edit dev --title "$title" --notes-file notes.md
