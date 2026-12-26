@@ -331,7 +331,7 @@ fn monsters_are_touched_and_leave_dust() {
     // One at a time, up to four, each for an hour.
     for count in [0, 1, 2, 3, 4, 4, 4] {
         assert_eq!(world.fiendish().count(), count);
-        pass(&mut world, if count == 0 { 280 } else { 275 });
+        pass(&mut world, 135);
     }
     let first = world.fiendish().next().unwrap().0;
     pass(&mut world, 3_600);

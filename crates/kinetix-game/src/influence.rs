@@ -12,15 +12,17 @@ use crate::{
 };
 
 /// How often the time of the fiendish ones is looked at.
-const EVERY_MS: u64 = 10_000;
+const EVERY_MS: u64 = 5_000;
 /// Of a thousand monsters, how many are born influenced. There is no limit of
 /// them in a world, as the community manager told (forum post 39253062).
 /// ASSUMED(15.40): the chance, only known to be low.
 const BORN_INFLUENCED: u32 = 10;
-/// How many there may be at once, and how often one appears while there is
-/// room (tibia.com, news 7176).
+/// How many there may be at once (tibia.com, news 7176).
 const MOST_FIENDISH: usize = 4;
-const FIENDISH_EVERY_MS: u64 = 270_000;
+/// How often one appears while there is room. It was 270 seconds, and since
+/// 2024 it is less "until further notice" (tibia.com, news 8025).
+/// ASSUMED(15.40): half of it, as players measured, and still so.
+const FIENDISH_EVERY_MS: u64 = 135_000;
 /// How long a monster stays fiendish (tibia.com, news 6454).
 const FIENDISH_MS: u64 = 3_600_000;
 const FIENDISH_STACKS: u8 = 15;

@@ -319,11 +319,12 @@ impl World {
         u32::try_from(price).unwrap_or(u32::MAX)
     }
 
-    /// Gold for giving all charms back.
+    /// Gold for giving all charms back: more for each level above 100
+    /// (tibia.com, news 8140).
     #[must_use]
     pub fn charm_reset_price(&self, id: CreatureId) -> u64 {
         let level = u64::from(self.level_of(id).map_or(0, |(level, _)| level));
-        let more = if level > 100 { level * 11_000 } else { 0 };
+        let more = level.saturating_sub(100) * 11_000;
         self.charm_price(id, 100_000 + more)
     }
 

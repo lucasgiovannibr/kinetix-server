@@ -1053,6 +1053,23 @@ fn kills_fill_the_bestiary_and_pay_for_charms() {
     assert_eq!(hunts.charm_points().left, 5000);
 }
 
+#[test]
+fn taking_all_charms_back_costs_more_above_level_100() {
+    let mut world = world(&[]);
+    // The examples of the official game.
+    let told = [
+        (20, 100_000),
+        (100, 100_000),
+        (500, 4_500_000),
+        (1000, 10_000_000),
+        (2000, 21_000_000),
+    ];
+    for (number, (level, price)) in (1..).zip(told) {
+        let hero = world.add_creature(knight("Hero", number, level, at(5, 5)));
+        assert_eq!(world.charm_reset_price(hero), price, "level {level}");
+    }
+}
+
 /// The banners shown since the last time.
 fn feats(world: &mut World) -> Vec<Feat> {
     let events = world.take_events().into_iter();
