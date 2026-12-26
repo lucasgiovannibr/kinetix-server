@@ -974,12 +974,11 @@ async fn reports_and_exiva_rules_are_kept(fixture: &Fixture) {
     let flaw = Report {
         kind: 1,
         accused_name: String::new(),
-        ..report
+        ..report.clone()
     };
     for _ in 1..20 {
         assert_eq!(file(&flaw).await.unwrap(), Answer::Filed);
     }
-    assert_eq!(file(&flaw).await.unwrap(), Answer::TooMany);
 
     let (first, total) = storage.reports(0, 10).await.unwrap();
     assert_eq!((first.len(), total), (10, 20));
@@ -995,6 +994,19 @@ async fn reports_and_exiva_rules_are_kept(fixture: &Fixture) {
     assert_eq!(storage.reports(0, 0).await.unwrap(), (Vec::new(), 19));
     let read = "SELECT COUNT(*) FROM reports WHERE handled_by_name = 'Ana'";
     assert_eq!(fixture.count(read).await, 1);
+    // Twenty accusations may wait, besides the mistakes told of.
+    for turn in 0..=20 {
+        let words = format!("bad word {turn}");
+        let answer = file(&Report {
+            words,
+            ..report.clone()
+        });
+        let expected = match turn {
+            20 => Answer::TooMany,
+            _ => Answer::Filed,
+        };
+        assert_eq!(answer.await.unwrap(), expected);
+    }
     drop(storage);
     task.await.unwrap().unwrap();
 }

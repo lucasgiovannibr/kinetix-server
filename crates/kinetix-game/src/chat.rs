@@ -3,10 +3,13 @@
 
 //! Rules of speaking, apart from who hears what.
 
-/// Limits how much a player says.
-/// ASSUMED(15.40): numbers from Canary.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+use std::collections::BTreeMap;
+
+/// Limits how much a player says, by the numbers of the official manual.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Voice {
+    /// Characters it wrote to in private, and when it last did.
+    written_to: Vec<(u32, u64)>,
     /// Messages said recently; one is forgotten at every [`Voice::FORGET`].
     recent: u64,
     counted_at: u64,
@@ -19,9 +22,59 @@ pub struct Voice {
 impl Voice {
     const AT_ONCE: u64 = 4;
     /// All times are in milliseconds.
-    const FORGET: u64 = 1500;
+    const FORGET: u64 = 2500;
     const YELL: u64 = 30_000;
     const OFFER: u64 = 120_000;
+    /// How many characters one may write to in private in [`Voice::LATELY`].
+    const MOST_WRITTEN_TO: usize = 20;
+    const LATELY: u64 = 10 * 60 * 1000;
+    /// How long it counts how often the player was muted.
+    /// ASSUMED(15.40): the manual only speaks of "the last hours".
+    const REMEMBER: u64 = 24 * 60 * 60 * 1000;
+
+    /// Seconds left while the player is muted.
+    #[must_use]
+    pub fn muted_for(&self, now: u64) -> u64 {
+        self.muted_until.saturating_sub(now).div_ceil(1000)
+    }
+
+    fn mute(&mut self, now: u64) -> u64 {
+        if now >= self.muted_until + Self::REMEMBER {
+            self.times_muted = 0;
+        }
+        self.times_muted += 1;
+        let seconds = 5 * self.times_muted * self.times_muted;
+        self.muted_until = now + seconds * 1000;
+        self.recent = 0;
+        self.written_to.clear();
+        seconds
+    }
+
+    /// Whether forgetting all of it would change nothing.
+    fn is_rested(&self, now: u64) -> bool {
+        let written = self.written_to.iter().map(|it| it.1 + Self::LATELY);
+        let muted = match self.times_muted {
+            0 => 0,
+            _ => self.muted_until + Self::REMEMBER,
+        };
+        let said = self.counted_at + self.recent * Self::FORGET;
+        let busy = [muted, said, self.may_yell_at, self.may_offer_at];
+        busy.into_iter().chain(written).all(|until| now >= until)
+    }
+
+    /// Counts a private message to a character.
+    ///
+    /// # Errors
+    /// Fails with the seconds the player is muted for, if it wrote to too many.
+    pub fn write_to(&mut self, character: u32, now: u64) -> Result<(), u64> {
+        self.written_to
+            .retain(|&(known, at)| known != character && now < at + Self::LATELY);
+        if self.written_to.len() >= Self::MOST_WRITTEN_TO {
+            return Err(self.mute(now));
+        }
+        self.written_to.push((character, now));
+        Ok(())
+    }
 
     /// Counts one more message at the time `now`.
     ///
@@ -29,7 +82,7 @@ impl Voice {
     /// Fails with the seconds left while the player is muted.
     pub fn speak(&mut self, now: u64) -> Result<(), u64> {
         if now < self.muted_until {
-            return Err((self.muted_until - now).div_ceil(1000));
+            return Err(self.muted_for(now));
         }
         let forgotten = now.saturating_sub(self.counted_at) / Self::FORGET;
         self.recent = self.recent.saturating_sub(forgotten);
@@ -39,11 +92,7 @@ impl Voice {
             self.counted_at += forgotten * Self::FORGET;
         }
         if self.recent >= Self::AT_ONCE {
-            self.times_muted += 1;
-            let seconds = 5 * self.times_muted * self.times_muted;
-            self.muted_until = now + seconds * 1000;
-            self.recent = 0;
-            return Err(seconds);
+            return Err(self.mute(now));
         }
         self.recent += 1;
         Ok(())
@@ -66,6 +115,28 @@ fn take_turn(next: &mut u64, now: u64, pause: u64) -> bool {
         *next = now + pause;
     }
     ready
+}
+
+/// The voices of those who left and would gain by being forgotten, by
+/// character: coming back does not make a player speak sooner.
+#[derive(Debug, Default)]
+pub(crate) struct Voices(BTreeMap<u32, Voice>);
+
+impl Voices {
+    pub(crate) fn keep(&mut self, character: u32, voice: Voice, now: u64) {
+        if voice.is_rested(now) {
+            return;
+        }
+        // Now and then, those that no longer matter go.
+        if self.0.len() % 256 == 255 {
+            self.0.retain(|_, voice| !voice.is_rested(now));
+        }
+        self.0.insert(character, voice);
+    }
+
+    pub(crate) fn take(&mut self, character: u32) -> Option<Voice> {
+        self.0.remove(&character)
+    }
 }
 
 /// Channels of the chat, with the numbers the client knows.
@@ -147,6 +218,12 @@ impl Channel {
         }
     }
 
+    /// Whether free accounts have to reach some level to speak there.
+    #[must_use]
+    pub fn is_earned(self) -> bool {
+        matches!(self, Self::World | Self::English | Self::Advertising)
+    }
+
     #[must_use]
     pub fn is_for_offers(self) -> bool {
         matches!(self, Self::Advertising | Self::BeginnersAdvertising)
@@ -155,6 +232,7 @@ impl Channel {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
 
     #[test]
@@ -170,6 +248,37 @@ mod tests {
             assert_eq!(voice.speak(6000), Ok(()));
         }
         assert_eq!(voice.speak(6000), Err(20));
+    }
+
+    #[test]
+    fn writing_to_many_mutes_as_well() {
+        let mut voice = Voice::default();
+        for character in 0..20 {
+            assert_eq!(voice.write_to(character, 0), Ok(()));
+        }
+        assert_eq!(voice.write_to(3, 1000), Ok(()), "it is not one more");
+        assert_eq!(voice.write_to(20, 1000), Err(5));
+        assert_eq!(voice.muted_for(1000), 5);
+        assert_eq!(voice.write_to(20, 6000), Ok(()));
+
+        let mut voice = Voice::default();
+        for character in 0..100 {
+            let now = u64::from(character) * Voice::LATELY / 20;
+            assert_eq!(voice.write_to(character, now), Ok(()));
+        }
+    }
+
+    #[test]
+    fn only_a_voice_that_matters_is_kept() {
+        let mut voices = Voices::default();
+        let mut voice = Voice::default();
+        voices.keep(1, voice.clone(), 0);
+        assert!(voices.take(1).is_none());
+        voice.yell(0);
+        voices.keep(1, voice.clone(), 30_000);
+        assert!(voices.take(1).is_none());
+        voices.keep(1, voice, 29_999);
+        assert!(!voices.take(1).unwrap().yell(29_999));
     }
 
     #[test]

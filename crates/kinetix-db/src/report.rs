@@ -8,8 +8,11 @@ use sqlx::{MySqlPool, Row, ValueRef};
 
 use crate::{character::number, legacy};
 
-/// Most reports of one character in an hour.
+/// Most reports of mistakes in the game from one character in an hour.
 const MOST_AN_HOUR: i64 = 20;
+/// Most accusations of one account that wait for the staff, as the official
+/// manual says.
+const MOST_WAITING: i64 = 20;
 /// Kinds from this one on accuse someone.
 const FIRST_ACCUSATION: u8 = 5;
 
@@ -57,17 +60,29 @@ pub(crate) async fn file(
     website: &MySqlPool,
     mut report: Report,
 ) -> Result<Answer, sqlx::Error> {
-    let recent: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM reports WHERE reporter_id = ? \
-         AND created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR",
-    )
-    .bind(report.reporter.0)
-    .fetch_one(game)
-    .await?;
-    if recent >= MOST_AN_HOUR {
+    let accuses = report.kind >= FIRST_ACCUSATION;
+    let (count, most) = match accuses {
+        true => (
+            "SELECT COUNT(*) FROM reports \
+             JOIN characters reporter ON reporter.id = reports.reporter_id \
+             JOIN characters own ON own.account_id = reporter.account_id \
+             WHERE own.id = ? AND reports.handled_at IS NULL AND reports.kind >= 5",
+            MOST_WAITING,
+        ),
+        false => (
+            "SELECT COUNT(*) FROM reports WHERE reporter_id = ? AND kind < 5 \
+             AND created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR",
+            MOST_AN_HOUR,
+        ),
+    };
+    let count: i64 = sqlx::query_scalar(count)
+        .bind(report.reporter.0)
+        .fetch_one(game)
+        .await?;
+    if count >= most {
         return Ok(Answer::TooMany);
     }
-    if report.kind >= FIRST_ACCUSATION {
+    if accuses {
         if report.accused.is_none() && !report.accused_name.is_empty() {
             let known = sqlx::query_scalar("SELECT id FROM characters WHERE name = ?")
                 .bind(&report.accused_name)

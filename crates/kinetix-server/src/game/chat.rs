@@ -3,21 +3,34 @@
 
 //! Who hears what.
 
-use kinetix_game::{Channel, Creature, CreatureId, Silence};
+use kinetix_core::GROUND_FLOOR;
+use kinetix_game::{Channel, Creature, CreatureId, STAFF, Silence};
 use kinetix_protocol::{self as protocol, Heard, Message, Speech};
 
-use super::{Game, view};
+use super::Game;
 
 /// Longest text the client lets a player write.
 const LONGEST: usize = 255;
 /// How far a normal voice goes, in tiles east or west and north or south.
-/// ASSUMED(15.40): all distances and refusals here come from Canary.
+/// ASSUMED(15.40): the manual says whoever sees the speaker hears it and that a
+/// yell goes far; the numbers were measured by players (tibiaqa.com/9115). The
+/// refusals are those of Canary.
 const VOICE: (u16, u16) = (8, 6);
-const YELL: (u16, u16) = (18, 14);
+const YELL: (u16, u16) = (31, 31);
+/// From this level on, free accounts may yell and speak in the channels of
+/// everyone.
+const HEARD_BY_ALL: u32 = 20;
+/// The first level that may write in private.
+const MAY_WRITE: u32 = 3;
+const TOO_LOW_TO_WRITE: &str = "You may not send private messages unless you have reached level 3.";
 /// The first rank that answers for the channel of help.
 const TUTOR: u8 = 2;
 /// Seconds that a tutor silences someone there.
 const SILENT_IN_HELP: u32 = 3 * 60;
+
+fn muted_for(seconds: u64) -> String {
+    format!("You are muted for {seconds} seconds.")
+}
 
 impl Game {
     pub(super) fn talk(&mut self, id: CreatureId, speech: Speech, text: &str) {
@@ -27,7 +40,18 @@ impl Game {
         if text.is_empty() || text.chars().count() > LONGEST {
             return;
         }
-        if self.call_for_reports(id, text) || self.scripts.say(id, text, self.now()) {
+        if self.call_for_reports(id, text) {
+            return;
+        }
+        // Not even spells work, which are said as well.
+        let world = self.world.borrow();
+        let player = world.creature(id).and_then(Creature::player);
+        let muted = player.map_or(0, |player| player.voice.muted_for(self.now()));
+        drop(world);
+        if muted > 0 {
+            return self.notify(id, &muted_for(muted));
+        }
+        if self.scripts.say(id, text, self.now()) {
             return;
         }
         if let Err(reason) = self.try_to_talk(id, speech, text) {
@@ -45,20 +69,20 @@ impl Game {
         let Some(player) = speaker.player() else {
             return Ok(());
         };
-        let (from, level, premium) = (speaker.position(), player.level, player.premium_until != 0);
-        let rank = player.rank;
+        let (from, level, rank) = (speaker.position(), player.level, player.rank);
+        let premium = world.is_premium(id);
         let to_staff = matches!(&speech, Speech::Private(name) if world.has_staff_named(name));
         let silent = world.silent_for(id, Silence::Everywhere);
         if silent > 0 && !to_staff {
-            return Err(format!("You are muted for {silent} seconds."));
+            return Err(muted_for(silent));
         }
         let Some(voice) = world.voice_mut(id) else {
             return Ok(());
         };
-        voice
-            .speak(now)
-            .map_err(|seconds| format!("You are muted for {seconds} seconds."))?;
-        let may_yell = !matches!(speech, Speech::Yell) || level == 1 || voice.yell(now);
+        // The staff has to be able to answer everyone.
+        if rank < STAFF {
+            voice.speak(now).map_err(muted_for)?;
+        }
         drop(world);
         match speech {
             Speech::Say => {
@@ -85,6 +109,14 @@ impl Game {
                 if level == 1 {
                     return Err("You may not yell as long as you are on level 1.".into());
                 }
+                if level < HEARD_BY_ALL && !premium {
+                    return Err("You may not yell unless you have reached level 20 or your \
+                                account has premium status."
+                        .into());
+                }
+                let mut world = self.world.borrow_mut();
+                let may_yell = world.voice_mut(id).is_some_and(|voice| voice.yell(now));
+                drop(world);
                 if !may_yell {
                     return Err(EXHAUSTED.into());
                 }
@@ -94,7 +126,20 @@ impl Game {
                 }
             }
             Speech::Private(name) => {
+                if level < MAY_WRITE && rank < STAFF {
+                    return Err(TOO_LOW_TO_WRITE.into());
+                }
                 let receiver = self.online(id, &name)?;
+                let mut world = self.world.borrow_mut();
+                let character = world.creature(receiver).and_then(Creature::player);
+                let character = character.map(|player| player.character);
+                if rank < STAFF
+                    && let Some(character) = character
+                    && let Some(voice) = world.voice_mut(id)
+                {
+                    voice.write_to(character, now).map_err(muted_for)?;
+                }
+                drop(world);
                 self.tell(id, receiver, Heard::Private, text);
                 let name = self.name_of(receiver);
                 self.notify(id, &format!("Message sent to {name}."));
@@ -126,17 +171,17 @@ impl Game {
                         "You are muted from the Help channel for using it inappropriately.".into(),
                     );
                 }
-                if level == 1 && rank < TUTOR {
+                if level == 1 && rank < TUTOR && !channel.is_private() {
                     return Err(
                         "You may not speak into channels as long as you are on level 1.".into(),
                     );
                 }
+                if channel.is_earned() && level < HEARD_BY_ALL && !premium {
+                    return Err("You may not speak in this channel unless you have reached \
+                                level 20 or your account has premium status."
+                        .into());
+                }
                 if channel.is_for_offers() {
-                    if level < 20 && !premium {
-                        return Err("You may not speak in this channel unless you have reached \
-                                    level 20 or your account has premium status."
-                            .into());
-                    }
                     let mut world = self.world.borrow_mut();
                     if !world.voice_mut(id).is_some_and(|voice| voice.offer(now)) {
                         return Err("You may only place one offer in two minutes.".into());
@@ -207,15 +252,16 @@ impl Game {
         &self,
         speaker: CreatureId,
         (width, height): (u16, u16),
-        other_floors: bool,
+        is_yell: bool,
     ) -> Vec<CreatureId> {
         let world = self.world.borrow();
         let clients = self.clients.get();
         let Some(from) = world.creature(speaker).map(Creature::position) else {
             return Vec::new();
         };
-        let floors = if other_floors {
-            view::floors_seeing(from.z)
+        // Under the ground a yell stays on its floor.
+        let floors = if is_yell && from.z <= GROUND_FLOOR {
+            0..=GROUND_FLOOR
         } else {
             from.z..=from.z
         };
@@ -289,6 +335,13 @@ impl Game {
     }
 
     pub(super) fn open_private(&mut self, id: CreatureId, name: &str) {
+        let world = self.world.borrow();
+        let player = world.creature(id).and_then(Creature::player);
+        let too_low = player.is_some_and(|it| it.level < MAY_WRITE && it.rank < STAFF);
+        drop(world);
+        if too_low {
+            return self.notify(id, TOO_LOW_TO_WRITE);
+        }
         match self.online(id, name) {
             Ok(other) if other == id => {
                 self.notify(

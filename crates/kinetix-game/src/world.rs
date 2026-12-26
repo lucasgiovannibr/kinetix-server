@@ -69,6 +69,7 @@ pub struct World {
     /// The first of each ranking, by character.
     pub(crate) champions: Vec<(crate::Ranking, u32)>,
     pub(crate) own_channels: crate::own_channel::OwnChannels,
+    voices: crate::chat::Voices,
     pub(crate) teams: crate::team::Teams,
     /// Who looks into each tile.
     pub(crate) browsers: std::collections::HashMap<Position, Vec<CreatureId>>,
@@ -235,6 +236,11 @@ impl World {
     /// Puts a creature in the world without telling anyone.
     pub(crate) fn place(&mut self, mut creature: Creature) -> CreatureId {
         creature.pace = creature.speed;
+        if let Some(player) = creature.player_mut()
+            && let Some(voice) = self.voices.take(player.character)
+        {
+            player.voice = voice;
+        }
         let position = creature.position;
         creature.number = match creature.player() {
             Some(player) => number_of(player.character),
@@ -376,6 +382,10 @@ impl World {
         // Another player may already have come for the same character.
         if self.numbers.get(&creature.number) == Some(&id) {
             self.numbers.remove(&creature.number);
+            if let Some(player) = creature.player() {
+                let voice = player.voice.clone();
+                self.voices.keep(player.character, voice, self.now);
+            }
         }
         self.grid.remove(creature.position, id);
         self.events.push(GameEvent::Disappeared {

@@ -152,7 +152,11 @@ pub fn write_basics(session: &mut Session, world: &World, id: CreatureId) {
         return;
     };
     let basics = Basics {
-        premium_until: player.premium_until,
+        // The client takes any time for premium, even one that is over.
+        premium_until: match player.is_premium(world.unix_time()) {
+            true => player.premium_until,
+            false => 0,
+        },
         vocation: client_vocation(player.vocation),
         magic_shield: has_magic_shield(player.vocation),
     };

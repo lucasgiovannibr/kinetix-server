@@ -52,6 +52,15 @@ impl Game {
             SocialRequest::Blocked => Deed::Blocked,
             SocialRequest::Badges => Deed::Badges,
             SocialRequest::Rules => Deed::Rules,
+            // ASSUMED(15.40): the wiki of the official game says so; the words
+            // are ours.
+            SocialRequest::Invite(_) if !self.world.borrow().is_premium(id) => {
+                const FREE: &str = "Only premium accounts can invite friends.";
+                if let Some(session) = self.clients.get().by_player.get_mut(&id) {
+                    session.write(|out| protocol::social_problem(out, SocialProblem::Other(FREE)));
+                }
+                return;
+            }
             SocialRequest::Invite(other) => Deed::Invite(other),
             SocialRequest::Accept(other, group) => Deed::Accept(other, group),
             SocialRequest::Decline(other) => Deed::Decline(other),

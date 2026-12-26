@@ -553,9 +553,11 @@ fn heard(inbox: &mut Receiver<Vec<u8>>, text: &str) -> bool {
 async fn voices_reach_who_should_hear_them() {
     let (mut game, mut requests) = game();
     let mut inboxes = Vec::new();
-    for (id, x) in [(1, 1010), (2, 1012), (3, 1025), (4, 1035)] {
+    for (id, x) in [(1, 1005), (2, 1007), (3, 1036), (4, 1037)] {
+        let mut character = character(id, x);
+        character.premium_until = u32::MAX;
         let both = (&mut game, &mut requests);
-        inboxes.push(enter(both, u64::from(id), character(id, x)).await);
+        inboxes.push(enter(both, u64::from(id), character).await);
     }
     let mut who = |game: &mut Game, speech: Speech, text: &str| {
         for inbox in &mut inboxes {
@@ -581,10 +583,55 @@ async fn voices_reach_who_should_hear_them() {
 }
 
 #[tokio::test]
+async fn free_accounts_and_beginners_speak_to_fewer() {
+    let (mut game, mut requests) = game();
+    let mut beginner = character(2, 1006);
+    beginner.progress.experience = 0;
+    let mut lapsed = character(1, 1005);
+    lapsed.premium_until = 1;
+    let mut free = enter((&mut game, &mut requests), 1, lapsed).await;
+    let mut beginner = enter((&mut game, &mut requests), 2, beginner).await;
+    for channel in [3, 7] {
+        say(&mut game, 1, ClientMessage::OpenChannel(channel));
+    }
+    say(&mut game, 1, talk(Speech::Channel(3), "anyone?"));
+    assert!(heard(&mut free, "level 20"));
+    say(&mut game, 1, talk(Speech::Channel(7), "help me"));
+    assert!(heard(&mut free, "help me"));
+    say(&mut game, 1, talk(Speech::Yell, "hey"));
+    assert!(heard(&mut free, "level 20"));
+    drain(&mut beginner);
+    say(&mut game, 2, talk(Speech::Private("Tester 1".into()), "hi"));
+    assert!(heard(&mut beginner, "level 3") && !heard(&mut free, "hi"));
+    say(&mut game, 2, ClientMessage::OpenPrivate("Tester 1".into()));
+    assert!(heard(&mut beginner, "level 3"));
+}
+
+#[tokio::test]
+async fn leaving_does_not_end_being_muted() {
+    let (mut game, mut requests) = game();
+    let _inbox = enter((&mut game, &mut requests), 1, character(1, 1005)).await;
+    for _ in 0..5 {
+        say(&mut game, 1, talk(Speech::Say, "buy my sword"));
+    }
+    let id = player(&game, 1);
+    let mut world = game.world.borrow_mut();
+    let mut again = world.remove_creature(id).unwrap();
+    again.player_mut().unwrap().voice = kinetix_game::Voice::default();
+    let id = world.add_creature(again);
+    drop(world);
+    let now = game.now();
+    let mut world = game.world.borrow_mut();
+    assert!(world.voice_mut(id).unwrap().muted_for(now) > 0);
+}
+
+#[tokio::test]
 async fn channels_are_for_who_opened_them() {
     let (mut game, mut requests) = game();
     let both = (&mut game, &mut requests);
-    let mut first = enter(both, 1, character(1, 1005)).await;
+    let mut speaker = character(1, 1005);
+    speaker.premium_until = u32::MAX;
+    let mut first = enter(both, 1, speaker).await;
     let mut second = enter((&mut game, &mut requests), 2, character(2, 1035)).await;
     let channel = Speech::Channel(3);
     say(&mut game, 1, ClientMessage::OpenChannel(3));

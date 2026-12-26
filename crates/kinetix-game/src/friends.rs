@@ -7,8 +7,8 @@ use crate::{Creature, CreatureId, GameEvent, MessageKind, World};
 
 /// Groups every account has.
 pub const COMMON_GROUPS: [&str; 3] = ["Enemies", "Friends", "Trading Partners"];
-/// Groups a premium account may add.
-/// ASSUMED(15.40): the limits of groups and of friends are those of Canary.
+/// Groups a premium account may add. This and how many names fit are in the
+/// official manual, and the client lists them among what premium gives.
 const OWN_GROUPS: usize = 5;
 const MOST_FREE: usize = 20;
 const MOST_PREMIUM: usize = 100;
