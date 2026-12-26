@@ -842,6 +842,8 @@ async fn houses_are_kept_along_with_who_lives_there(fixture: &Fixture) {
     assert_eq!(&*records[2].owner.as_ref().unwrap().name, "");
     assert_eq!((&records[3].owner, &*records[3].guests), (&None, ""));
     assert_eq!(estate.funds[&5].bank, 7);
+    assert_eq!(estate.funds[&5].premium_until, Some(1_800_086_400));
+    assert!(estate.funds.contains_key(&bid.by.character));
     assert_eq!(&*estate.leaders[&1].name, "Ana");
     assert!(estate.houses[3].items.is_empty());
 

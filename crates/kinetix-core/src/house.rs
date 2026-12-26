@@ -20,8 +20,8 @@ pub struct HouseOffer {
     pub by: Tenant,
     /// What it costs for now.
     pub price: u64,
-    /// The most that would be paid. This much and the first rent are kept
-    /// apart as soon as the offer is accepted.
+    /// The most that would be paid. This much is kept apart as soon as the
+    /// offer is accepted, in an auction along with the first rent.
     pub limit: u64,
     /// The guild that pays; zero when it is the character.
     pub guild: u32,
@@ -65,4 +65,6 @@ pub struct Funds {
     pub bank: u64,
     /// Zero without a guild.
     pub guild: u32,
+    /// Unix time when premium ends. Nothing if it is not known.
+    pub premium_until: Option<u64>,
 }

@@ -26,9 +26,10 @@ const SLEPT: &str = "beds.slept.";
 /// magic and fist.
 const CHOICES: [u8; 6] = [2, 3, 1, 4, 7, 0];
 
-/// ASSUMED(15.40): 240 points of health and of mana in an hour, only while
-/// there is food, which lasts five times longer, and a point of soul each
-/// quarter of an hour, as a page about sleeping tells without a version.
+/// A point of soul each quarter of an hour, and health and mana slower than
+/// awake, only while there is food (tibia.com, manual, houses).
+/// ASSUMED(15.40): 240 points of them in an hour, and food that lasts five
+/// times longer, as TibiaWiki tells.
 const SECONDS_PER_POINT: u64 = 15;
 const FOOD_LASTS: u64 = 5;
 const SECONDS_PER_SOUL: u64 = 15 * 60;
@@ -113,8 +114,8 @@ impl World {
     ) -> Result<(), Refusal> {
         let half = self.bed_half(at, |half| half.type_id == type_id);
         if let Some(sleeper) = half.and_then(|half| half.sleeper) {
-            // ASSUMED(15.40): only the owner of the house may, as told by the
-            // page about sleeping.
+            // The owner may (tibia.com, support, 152).
+            // ASSUMED(15.40): nobody else, as TibiaWiki tells.
             let house = self.house_at(at).ok_or(Refusal::CannotUse)?;
             if self.house_access(id, house) < HouseAccess::Owner {
                 return Err(Refusal::CannotUse);

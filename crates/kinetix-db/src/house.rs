@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use kinetix_core::{Funds, HouseOffer, HouseRecord, HouseState, Tenant};
-use sqlx::{MySqlConnection, Row, mysql::MySqlRow};
+use sqlx::{MySql, MySqlConnection, MySqlPool, QueryBuilder, Row, mysql::MySqlRow};
 
 use crate::character::number;
 
@@ -16,7 +16,7 @@ pub struct Estate {
     pub houses: Vec<HouseState>,
     /// Accounts that owe a rent, and until when.
     pub debts: Vec<(u32, u64)>,
-    /// What each owner has.
+    /// What each owner has, and who is to be one.
     pub funds: HashMap<u32, Funds>,
     /// Who leads each guild.
     pub leaders: HashMap<u32, Tenant>,
@@ -56,7 +56,8 @@ pub async fn read(connection: &mut MySqlConnection) -> Result<Estate, sqlx::Erro
     let rows = sqlx::query(
         "SELECT h.owner_id, COALESCE(b.balance, 0) AS balance, \
          COALESCE(m.guild_id, 0) AS guild_id \
-         FROM (SELECT DISTINCT owner_id FROM houses WHERE owner_id IS NOT NULL) h \
+         FROM (SELECT owner_id FROM houses WHERE owner_id IS NOT NULL \
+         UNION SELECT offer_by FROM houses WHERE offer_by IS NOT NULL) h \
          LEFT JOIN character_banks b ON b.character_id = h.owner_id \
          LEFT JOIN guild_members m ON m.character_id = h.owner_id",
     )
@@ -67,6 +68,7 @@ pub async fn read(connection: &mut MySqlConnection) -> Result<Estate, sqlx::Erro
         let own = Funds {
             bank: number(row, "balance")?,
             guild: number(row, "guild_id")?,
+            premium_until: None,
         };
         funds.insert(number(row, "owner_id")?, own);
     }
@@ -97,6 +99,41 @@ pub async fn read(connection: &mut MySqlConnection) -> Result<Estate, sqlx::Erro
         funds,
         leaders,
     })
+}
+
+/// Learns until when those who have to do with houses have premium, which the
+/// website keeps. Of an account it does not know, nothing is told.
+pub async fn read_premium(estate: &mut Estate, website: &MySqlPool) -> Result<(), sqlx::Error> {
+    let records = estate.houses.iter().map(|house| &house.record);
+    let tenants = records.flat_map(|record| {
+        let offer = record.offer.as_ref().map(|offer| &offer.by);
+        record.owner.iter().chain(offer)
+    });
+    let accounts: HashMap<u32, u32> = tenants
+        .filter(|tenant| tenant.account != 0)
+        .map(|tenant| (tenant.character, tenant.account))
+        .collect();
+    let mut wanted: Vec<u32> = accounts.values().copied().collect();
+    wanted.sort_unstable();
+    wanted.dedup();
+    let mut ends = HashMap::with_capacity(wanted.len());
+    for some in wanted.chunks(1_000) {
+        let mut query =
+            QueryBuilder::<MySql>::new("SELECT id, lastday FROM accounts WHERE id IN (");
+        let mut list = query.separated(", ");
+        for account in some {
+            list.push_bind(account);
+        }
+        query.push(")");
+        for row in &query.build().fetch_all(website).await? {
+            ends.insert(number::<u32>(row, "id")?, number::<u64>(row, "lastday")?);
+        }
+    }
+    for (character, own) in &mut estate.funds {
+        let account = accounts.get(character);
+        own.premium_until = account.and_then(|account| ends.get(account).copied());
+    }
+    Ok(())
 }
 
 fn record_from(row: &MySqlRow) -> Result<HouseRecord, sqlx::Error> {

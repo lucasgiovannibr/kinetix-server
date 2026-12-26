@@ -326,6 +326,14 @@ fn subowners_invite_guests_only() {
     let may = |world: &World, list| world.may_edit(bia, HOUSE, list);
     assert!(may(&world, HouseList::Guests));
     assert!(!may(&world, HouseList::Subowners) && !may(&world, HouseList::Door(1)));
+    let premium = |world: &mut World, until| {
+        if let CreatureKind::Player(player) = &mut world.creature_mut(bia).unwrap().kind {
+            player.premium_until = until;
+        }
+    };
+    premium(&mut world, 0);
+    assert!(!may(&world, HouseList::Guests));
+    premium(&mut world, u32::MAX);
     // What was shown is worth nothing once the right to change it is gone.
     world
         .show_house_list(bia, HOUSE, HouseList::Guests)
@@ -353,6 +361,10 @@ fn doors_open_for_who_is_on_their_list() {
     assert_eq!(tries(&mut world), [Refusal::CannotUse]);
     world.write_house_list(HOUSE, HouseList::Door(1), "Bia");
     assert_eq!(tries(&mut world), []);
+    // A subowner needs it as well.
+    world.write_house_list(HOUSE, HouseList::Subowners, "Bia");
+    world.write_house_list(HOUSE, HouseList::Door(1), "Caio");
+    assert_eq!(tries(&mut world), [Refusal::CannotUse]);
     // There is no such door.
     world.write_house_list(HOUSE, HouseList::Door(9), "Bia");
     assert_eq!(world.house(HOUSE).unwrap().record().doors.len(), 1);
@@ -688,7 +700,7 @@ fn a_house_is_handed_over_for_a_price() {
     assert_eq!(world.accept_house(ana, 70), AcceptAnswer::NotNewOwner);
     assert_eq!(world.accept_house(bia, 70), AcceptAnswer::Fine);
     assert_eq!(world.accept_house(bia, 70), AcceptAnswer::AlreadyAccepted);
-    assert_eq!(bank(&world, bia), 100_000 - 800);
+    assert_eq!(bank(&world, bia), 100_000 - 700);
     // Either of them may still give up.
     world.reject_house(bia, 70).unwrap();
     assert_eq!(bank(&world, bia), 100_000);
@@ -700,13 +712,30 @@ fn a_house_is_handed_over_for_a_price() {
 
     give(&mut world, ana, to(2, "Bia"), date).unwrap();
     world.accept_house(bia, 70);
+    // A coin of the house, and a chest of the store with a coin in it.
     drop_item(&mut world, COIN, at(13, 13));
+    let chest = drop_item(&mut world, CHEST, at(12, 11));
+    let bought = Some(kinetix_core::Attribute::Number(1));
+    world.set_attribute(chest, kinetix_core::Attributes::STORE_TIME, bought);
+    let inside = world.item_of(chest).unwrap().contents().unwrap();
+    let coin = world.create_item(COIN, 1).unwrap();
+    world.put_inside(inside, coin).unwrap();
+    world.write_house_list(HOUSE, HouseList::Guests, "Caio");
+    world.write_house_list(HOUSE, HouseList::Subowners, "Davi");
+    world.write_house_list(HOUSE, HouseList::Door(1), "Caio");
     let states = world.take_house_changes();
+    let rent = states[0].record.paid_until;
     let mut world = self::world();
     world.set_epoch(date);
     world.furnish_houses(states, Vec::new());
     world.settle_houses(HashMap::new(), &HashMap::new());
-    assert_eq!(world.house(HOUSE).unwrap().owner(), Some(&tenant(2, "Bia")));
+    let house = world.house(HOUSE).unwrap();
+    assert_eq!(house.owner(), Some(&tenant(2, "Bia")));
+    assert_eq!(house.record().paid_until, rent);
+    let lists = [HouseList::Guests, HouseList::Subowners, HouseList::Door(1)];
+    assert_eq!(lists.map(|list| house.list(list)), ["", "", "Caio"]);
+    assert_eq!(found(&world, at(13, 13)), [FLOOR, COIN]);
+    assert_eq!(found(&world, at(12, 11)), [FLOOR, COIN]);
     let payments = world.take_payments();
     assert!(payments.iter().all(|payment| payment.character == 1));
     assert_eq!(
@@ -714,7 +743,34 @@ fn a_house_is_handed_over_for_a_price() {
         700
     );
     let items = payments.iter().flat_map(|payment| &payment.items);
-    assert_eq!(items.map(|item| item.type_id).collect::<Vec<_>>(), [COIN]);
+    assert_eq!(items.map(|item| item.type_id).collect::<Vec<_>>(), [KIT]);
+}
+
+#[test]
+fn a_house_is_lost_with_the_premium() {
+    let (mut world, _, _) = two();
+    drop_item(&mut world, COIN, at(13, 13));
+    let states = world.take_house_changes();
+    let start = |premium_until| {
+        let mut world = self::world();
+        world.furnish_houses(states.clone(), Vec::new());
+        let own = Funds {
+            premium_until,
+            ..Funds::default()
+        };
+        world.settle_houses(HashMap::from([(1, own)]), &HashMap::new());
+        world
+    };
+    // What is not known takes nothing from anyone.
+    for kept in [None, Some(NOW + 1)] {
+        assert!(start(kept).house(HOUSE).unwrap().owner().is_some());
+    }
+    let mut world = start(Some(NOW));
+    assert!(world.house(HOUSE).unwrap().owner().is_none());
+    assert_eq!(world.rent_debt(1), 0);
+    let payments = world.take_payments();
+    assert_eq!(payments[0].character, 1);
+    assert_eq!(payments[0].items[0].type_id, COIN);
 }
 
 #[test]
@@ -738,7 +794,13 @@ fn an_unpaid_rent_costs_the_house_after_a_week_of_letters() {
     let (mut world, _, _) = two();
     let mut states = world.take_house_changes();
     let first = NOW + 30 * DAY;
-    let funds = |bank| HashMap::from([(1, Funds { bank, guild: 0 })]);
+    let funds = |bank| {
+        let own = Funds {
+            bank,
+            ..Funds::default()
+        };
+        HashMap::from([(1, own)])
+    };
     let start = |states: Vec<HouseState>, now, bank| {
         let mut world = self::world();
         world.number_items_from(now);

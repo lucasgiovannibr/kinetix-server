@@ -36,8 +36,9 @@ local GOLD_FOR_ANY, GOLD_FOR_ONE = 15000, 90000
 -- others.
 local ANY_DISH = { 29412, 29413, 29414, 29415, 29416 }
 local BOOSTS = { magic = 29410, melee = 29411, shielding = 29408, distance = 29409 }
--- ASSUMED(15.40): players tell of the dish for 15000 only. The price and the
--- words for a chosen one are from Canary.
+-- The price of a chosen one was told with the update of winter 2023
+-- (tibia.com). ASSUMED(15.40): that of any other, told by players, and the
+-- words, from Canary.
 local DISHES = {
 	{ 29412, "chilli con carniphila", "Oh yes, very spicy chilly combined with delicious minced carniphila meat and a side dish of fine salad!" },
 	{ 29413, "svargrond salmon filet", "Aaah, the northern cuisine! A catch of fresh salmon right from the coast Svargrond is the base of this extraordinary fish dish." },

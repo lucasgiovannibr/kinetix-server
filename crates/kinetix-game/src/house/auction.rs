@@ -295,9 +295,10 @@ impl World {
         }
     }
 
-    /// Gives back what an offer keeps apart.
+    /// Gives back what an offer keeps apart: only in auctions is there a rent.
     pub(super) fn refund(&mut self, house: u32, offer: &HouseOffer) {
-        let rent = self.house(house).map_or(0, |house| house.plan.rent);
+        let house = self.house(house).filter(|house| house.owner().is_none());
+        let rent = house.map_or(0, |house| house.plan.rent);
         if offer.accepted {
             self.reimburse(&offer.by, offer.guild, offer.limit + u64::from(rent));
         }
@@ -499,7 +500,6 @@ impl World {
             true => 0,
             false => self.houses_of_account(account, is_hall),
         };
-        let cost = offer.limit.saturating_add(house.plan.rent.into());
         if offer.by.character != tenant.character {
             AcceptAnswer::NotNewOwner
         } else if offer.accepted {
@@ -520,14 +520,15 @@ impl World {
             AcceptAnswer::HasGuildhall
         } else if !is_hall && owned >= MOST_HOUSES {
             AcceptAnswer::TooManyHouses
-        } else if self.bank(id) < cost {
+        } else if self.bank(id) < offer.limit {
             AcceptAnswer::NotEnoughMoney
         } else {
             AcceptAnswer::Fine
         }
     }
 
-    /// Agrees to get a house, keeping its price and the first rent apart.
+    /// Agrees to get a house, keeping its price apart. The rent is paid when it
+    /// is due, as before.
     pub fn accept_house(&mut self, id: CreatureId, client_id: u32) -> AcceptAnswer {
         let Some(house) = self.house_of_client(client_id) else {
             return AcceptAnswer::Internal;
@@ -536,14 +537,13 @@ impl World {
         if answer != AcceptAnswer::Fine {
             return answer;
         }
-        let rent = u64::from(house.plan.rent);
         let number = house.plan.id;
         let offer = self.houses.all.get_mut(&number);
         let Some(offer) = offer.and_then(|house| house.record.offer.as_mut()) else {
             return AcceptAnswer::Internal;
         };
         offer.accepted = true;
-        let cost = offer.limit + rent;
+        let cost = offer.limit;
         self.houses.changed.insert(number);
         self.charge(id, 0, cost);
         answer
@@ -571,8 +571,9 @@ impl World {
     }
 
     /// Does everything that is due: auctions end, houses are left or handed
-    /// over, and rents are paid. Call it before anyone comes in, with what
-    /// each owner has and who leads each guild.
+    /// over, who has no premium any more loses them, and rents are paid. Call
+    /// it before anyone comes in, with what each owner has and who leads each
+    /// guild.
     pub fn settle_houses(
         &mut self,
         mut funds: HashMap<u32, Funds>,
@@ -591,6 +592,7 @@ impl World {
                 self.hand_house_over(house, owner, offer, &mut funds);
             }
             self.follow_leader(house, leaders);
+            self.evict_without_premium(house, now, &funds);
             self.collect_rent(house, now, &mut funds);
         }
         self.events.clear();
@@ -647,6 +649,19 @@ impl World {
         }
     }
 
+    /// Only accounts with premium keep a house; what is in it goes to the inbox
+    /// (tibia.com, support, 83). Nothing happens if it is not known.
+    /// ASSUMED(15.40): at the next start, after what was agreed for that day, as
+    /// players tell.
+    fn evict_without_premium(&mut self, house: u32, now: u64, funds: &HashMap<u32, Funds>) {
+        let owner = self.house(house).and_then(House::owner);
+        let own = owner.and_then(|owner| funds.get(&owner.character));
+        let until = own.and_then(|own| own.premium_until);
+        if until.is_some_and(|until| until <= now) {
+            self.set_house_owner(house, None);
+        }
+    }
+
     fn hand_house_over(
         &mut self,
         house: u32,
@@ -669,7 +684,11 @@ impl World {
         };
         // The offer was paid already, so it is not given back.
         self.agree(house, 0, None);
-        self.set_house_owner(house, Some(offer.by.clone()));
+        if leaves {
+            self.pass_house_on(house, offer.by.clone());
+        } else {
+            self.set_house_owner(house, Some(offer.by.clone()));
+        }
         let mut earn = |character, gold| {
             if let Some(funds) = funds.get_mut(&character) {
                 funds.bank = funds.bank.saturating_add(gold);
@@ -724,7 +743,9 @@ impl World {
         };
         if paid {
             if let Some(found) = self.houses.all.get_mut(&house) {
-                found.record.paid_until = now + RENT_PERIOD;
+                // From the day it was due, or a late start would move it.
+                let next = found.record.paid_until + RENT_PERIOD;
+                found.record.paid_until = if next > now { next } else { now + RENT_PERIOD };
                 found.record.warnings = 0;
             }
             self.houses.changed.insert(house);

@@ -434,7 +434,8 @@ impl World {
                 return Ok(());
             };
             let listed = house.doors.get(&door);
-            return if access >= HouseAccess::Subowner
+            // Subowners need to be listed as well (tibia.com, manual, houses).
+            return if access >= HouseAccess::Owner
                 || listed.is_some_and(|list| self.is_on_list(id, list))
             {
                 Ok(())
@@ -497,8 +498,11 @@ impl World {
         };
         known
             && match self.house_access(id, house) {
+                // Only with premium (tibia.com, manual, houses).
+                HouseAccess::Owner | HouseAccess::Subowner if list == HouseList::Guests => {
+                    self.is_premium(id)
+                }
                 HouseAccess::Owner => true,
-                HouseAccess::Subowner => list == HouseList::Guests,
                 _ => false,
             }
     }
@@ -545,6 +549,7 @@ impl World {
     }
 
     /// Changes a list. Whoever is not invited any more has to leave.
+    /// ASSUMED(15.40): at once; the manual does not tell when.
     pub fn write_house_list(&mut self, house: u32, list: HouseList, text: &str) {
         let Some(found) = self.houses.all.get_mut(&house) else {
             return;
@@ -672,6 +677,94 @@ impl World {
         self.houses.changed.insert(house);
         self.clear_uninvited(house);
         self.emit(GameEvent::HousesChanged);
+    }
+
+    /// Hands a house over from its owner to another with all there is in it,
+    /// but for what was bought in the store. The lists of the doors stay, and
+    /// so does who sleeps there (tibia.com, manual, houses; support, 152; the
+    /// client).
+    ///
+    /// ASSUMED(15.40): the rent stays due on the same day, as players tell.
+    /// The client speaks only of the guests: those who could invite them are
+    /// forgotten too, for the new owner to be safe.
+    fn pass_house_on(&mut self, house: u32, to: Tenant) {
+        let last = self.house(house).and_then(House::owner);
+        let Some(last) = last.map(|owner| owner.character) else {
+            return;
+        };
+        self.return_bought(house, last);
+        if let Some(found) = self.houses.all.get_mut(&house) {
+            found.record = HouseRecord {
+                id: house,
+                owner: Some(to),
+                paid_until: found.record.paid_until,
+                doors: std::mem::take(&mut found.record.doors),
+                ..HouseRecord::default()
+            };
+            found.guests = GuestList::default();
+            found.subowners = GuestList::default();
+        }
+        self.houses.changed.insert(house);
+        self.clear_uninvited(house);
+        self.emit(GameEvent::HousesChanged);
+    }
+
+    /// Sends what was bought in the store, wherever it is in a house, back to
+    /// who had it. What is in such things and was not bought stays.
+    fn return_bought(&mut self, house: u32, last: u32) {
+        for lamp in self.dismiss_all(house) {
+            self.send_lamp_home(lamp, last);
+        }
+        let tiles = self.house(house).map(|it| it.ground.tiles.clone());
+        let mut found = Vec::new();
+        for tile in tiles.into_iter().flatten() {
+            let place = Place::Ground(tile);
+            let pile = self.piles.get(&tile).into_iter();
+            let own = pile.flat_map(|pile| &pile.entries);
+            found.extend(own.filter_map(|entry| match entry {
+                Entry::Own(Item { id: number, .. }) => {
+                    let number = *number;
+                    Some((ItemHandle { number, place }, tile, false))
+                }
+                Entry::Map(_) => None,
+            }));
+        }
+        let (mut bought, mut spilt) = (Vec::new(), Vec::new());
+        // Whether what an item is in goes away.
+        while let Some((handle, tile, loose)) = found.pop() {
+            let Some(item) = self.item_of(handle) else {
+                continue;
+            };
+            let attributes = item.attributes();
+            let has = |name| attributes.is_some_and(|it| it.get(name).is_some());
+            let goes = !has(Attributes::FIXTURE) && (has(Attributes::STORE_TIME) || has(OWNER));
+            if let Some(inside) = item.contents {
+                found.extend(self.inside(inside).map(|it| (it, tile, goes)));
+            }
+            if goes {
+                let sleeper = attributes.and_then(|it| it.number(Attributes::SLEEPER));
+                bought.push((handle, tile, sleeper));
+            } else if loose {
+                spilt.push((handle, tile));
+            }
+        }
+        for (handle, tile) in spilt {
+            if let Some(item) = self.take(handle.place, handle.number, u16::MAX) {
+                self.put(Place::Ground(tile), item);
+            }
+        }
+        // What is inside goes before what it is in.
+        for (handle, tile, sleeper) in bought.into_iter().rev() {
+            if let Some(sleeper) = sleeper.and_then(|it| u32::try_from(it).ok()) {
+                self.put_out_of_bed(sleeper, tile);
+            }
+            let kind = self.item_of(handle).map(|item| item.type_id);
+            let kind = kind.and_then(|type_id| self.types.get(type_id));
+            if kind.is_some_and(|kind| kind.packs) {
+                self.pack(handle);
+            }
+            self.send_home(handle, last);
+        }
     }
 
     /// Takes everything players put in a house to the inbox of its owner.

@@ -1,29 +1,89 @@
 // Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! Lists of who may come in, as players write them: a name on each line,
-//! `@Guild`, `Rank@Guild` or `*` for everyone. Lines with `#` are notes.
+//! Lists of who may come in, as players write them: a name on each line, or
+//! `Rank@Guild`. In all of them `*` stands for any letters and `?` for one.
+//! Lines with `!` leave out who they match, and those with `#` are notes
+//! (tibia.com, manual, houses).
 
 /// Longest list and longest line. ASSUMED(15.40): as in Canary.
 const MOST_LINES: usize = 100;
 const LONGEST_LINE: usize = 100;
 
+/// All in lowercase.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Entry {
-    Everyone,
-    /// All in lowercase.
     Player(Box<str>),
-    Guild(Box<str>),
-    Rank {
-        rank: Box<str>,
-        guild: Box<str>,
-    },
+    Member { rank: Box<str>, guild: Box<str> },
+}
+
+impl Entry {
+    fn read(line: &str) -> Option<Self> {
+        Some(match line.split_once('@') {
+            Some((rank, guild)) => match (rank.trim(), guild.trim()) {
+                (_, "") => return None,
+                (rank, guild) => Self::Member {
+                    // A guild alone is all of it.
+                    rank: if rank.is_empty() { "*" } else { rank }.into(),
+                    guild: guild.into(),
+                },
+            },
+            None if line.is_empty() => return None,
+            None => Self::Player(line.into()),
+        })
+    }
+
+    /// All that is given is in lowercase.
+    fn is(&self, name: &str, guild: Option<&str>, rank: Option<&str>) -> bool {
+        match self {
+            Self::Player(known) => matches(known, name),
+            Self::Member {
+                rank: known,
+                guild: of,
+            } => {
+                guild.is_some_and(|guild| matches(of, guild))
+                    && matches(known, rank.unwrap_or_default())
+            }
+        }
+    }
+}
+
+/// Whether a text is as a pattern tells.
+fn matches(pattern: &str, text: &str) -> bool {
+    let (mut pattern, mut text) = (pattern.chars(), text.chars());
+    // Where to go on from if the last `*` has to take one letter more.
+    let mut back = None;
+    loop {
+        let there = text.clone();
+        match (pattern.next(), text.next()) {
+            (None, None) => return true,
+            (Some('*'), _) => {
+                back = Some((pattern.clone(), there.clone()));
+                text = there;
+            }
+            (Some('?'), Some(_)) => {}
+            (Some(wanted), Some(found)) if wanted == found => {}
+            _ => {
+                let Some((after, mut from)) = back.take() else {
+                    return false;
+                };
+                if from.next().is_none() {
+                    return false;
+                }
+                (pattern, text) = (after.clone(), from.clone());
+                back = Some((after, from));
+            }
+        }
+    }
 }
 
 /// Names are looked at only when someone comes, so that a list made before a
 /// character existed works too.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct GuestList(Vec<Entry>);
+pub struct GuestList {
+    invited: Vec<Entry>,
+    left_out: Vec<Entry>,
+}
 
 /// Leaves out what could not be shown back, and what goes over the limits.
 pub fn clean(text: &str) -> Box<str> {
@@ -38,46 +98,31 @@ pub fn clean(text: &str) -> Box<str> {
 
 impl GuestList {
     pub fn read(text: &str) -> Self {
-        let lines = text.lines().take(MOST_LINES).filter_map(|line| {
+        let mut list = Self::default();
+        for line in text.lines().take(MOST_LINES) {
             let line = line.trim().to_lowercase();
-            if line.is_empty() || line.starts_with('#') {
-                return None;
+            if line.starts_with('#') {
+                continue;
             }
-            if line == "*" {
-                return Some(Entry::Everyone);
-            }
-            Some(match line.split_once('@') {
-                Some((rank, guild)) => match (rank.trim(), guild.trim()) {
-                    (_, "") => return None,
-                    ("", guild) => Entry::Guild(guild.into()),
-                    (rank, guild) => Entry::Rank {
-                        rank: rank.into(),
-                        guild: guild.into(),
-                    },
-                },
-                None => Entry::Player(line.into()),
-            })
-        });
-        Self(lines.collect())
+            let (entries, line) = match line.strip_prefix('!') {
+                Some(line) => (&mut list.left_out, line.trim()),
+                None => (&mut list.invited, &*line),
+            };
+            entries.extend(Entry::read(line));
+        }
+        list
     }
 
     pub fn has(&self, name: &str, guild: Option<&str>, rank: Option<&str>) -> bool {
-        if self.0.is_empty() {
+        if self.invited.is_empty() {
             return false;
         }
         let name = name.to_lowercase();
-        let is = |known: &str, other: Option<&str>| {
-            other.is_some_and(|other| other.to_lowercase() == known)
-        };
-        self.0.iter().any(|entry| match entry {
-            Entry::Everyone => true,
-            Entry::Player(known) => **known == *name,
-            Entry::Guild(known) => is(known, guild),
-            Entry::Rank {
-                rank: own,
-                guild: of,
-            } => is(of, guild) && is(own, rank),
-        })
+        let [guild, rank] = [guild, rank].map(|it| it.map(str::to_lowercase));
+        let is = |entry: &Entry| entry.is(&name, guild.as_deref(), rank.as_deref());
+        // ASSUMED(15.40): wherever the line is, as the manual tells. Players
+        // tell that it must come before the one that invites.
+        self.invited.iter().any(is) && !self.left_out.iter().any(is)
     }
 }
 
@@ -96,6 +141,23 @@ mod tests {
         assert!(!has("Davi", Some("Red Mages"), Some("Member")));
         assert!(!has("Davi", None, None));
         assert!(GuestList::read(" * ").has("Davi", None, None));
+    }
+
+    #[test]
+    fn signs_stand_for_letters_and_leave_out() {
+        let has = |list: &str, name| GuestList::read(list).has(name, Some("Knights"), Some("Vice"));
+        assert!(has("santor*", "Santorius") && has("santor*", "Santor"));
+        assert!(!has("santor*", "Xantor") && !has("santor", "Santora"));
+        assert!(has("A?ocalypse", "Apocalypse") && !has("Hannibrag?", "Hannibrag"));
+        assert!(has("a*b*a", "Aabaa Aabaa") && !has("a*b*a", "Ana") && !has("a*b", "Abba"));
+        assert!(has("*@Knights", "Ana") && has("V*@Kni?hts", "Ana"));
+        assert!(!has("*@Mages", "Ana") && !has("Leader@Knights", "Ana"));
+        // Whoever is left out stays so, on whatever line it is.
+        for list in ["*\n!Ana", "!Ana\n*@Knights", "Ana\n!*@Knights"] {
+            assert!(!has(list, "Ana"), "{list}");
+        }
+        assert!(has("*\n!Ana", "Bia") && !has("!Ana", "Bia"));
+        assert!(!has(&"*a".repeat(50), &"a".repeat(30)));
     }
 
     #[test]

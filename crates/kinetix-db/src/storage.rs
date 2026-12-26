@@ -1106,6 +1106,7 @@ impl Worker {
         }
         let mut connection = self.database.game.acquire().await?;
         let mut estate = house::read(&mut connection).await?;
+        house::read_premium(&mut estate, &self.database.website).await?;
         let query = format!(
             "SELECT {} FROM items WHERE house_id IS NOT NULL ORDER BY position, id",
             item::COLUMNS

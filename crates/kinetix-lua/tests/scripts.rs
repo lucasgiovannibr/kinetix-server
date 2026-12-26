@@ -417,6 +417,15 @@ fn houses_answer_scripts_of_canary() {
         ..HousePlan::default()
     };
     game.world.borrow_mut().load_houses(vec![plan]);
+    // Only with premium are guests invited.
+    if let Some(player) = game
+        .world
+        .borrow_mut()
+        .creature_mut(game.player)
+        .and_then(Creature::player_mut)
+    {
+        player.premium_until = u32::MAX;
+    }
     let report = game.load(&canary(
         "houses",
         "local word = TalkAction('!house')
