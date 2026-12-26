@@ -123,7 +123,9 @@ impl World {
     }
 
     /// A second of what a player wears. It passes everywhere, in protection
-    /// zones too.
+    /// zones too, and also for who has not the level for it.
+    ///
+    /// ASSUMED(15.40): both are rules of Canary; no other source tells.
     pub(crate) fn wear_out(&mut self, id: CreatureId) {
         for slot in 1..=slot::EXTRA {
             let worn = self.body(id).and_then(|body| body.get(usize::from(slot)));

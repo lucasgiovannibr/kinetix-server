@@ -33,6 +33,8 @@ const DWARVEN: u16 = 14;
 const DWARVEN_WORN: u16 = 15;
 const TORCH: u16 = 16;
 const STUB: u16 = 17;
+const HIGH_AMULET: u16 = 18;
+const TERRA_BOOTS: u16 = 19;
 const BACKPACK: u16 = 20;
 
 const NECKLACE: u8 = 2;
@@ -70,6 +72,9 @@ const ITEMS: &str = r#"<items>
 <item id="15" name="dwarven ring"><attribute key="suppressdrunk" value="1"/>
   <attribute key="duration" value="3600"/><attribute key="decayto" value="0"/></item>
 <item id="16" name="torch"><attribute key="duration" value="60"/><attribute key="decayto" value="17"/></item>
+<item id="18" name="high amulet"><attribute key="absorbpercentearth" value="50"/>
+  <attribute key="charges" value="5"/><attribute key="level" value="50"/></item>
+<item id="19" name="terra boots"><attribute key="absorbpercentearth" value="50"/></item>
 </items>"#;
 
 fn world() -> World {
@@ -104,7 +109,7 @@ fn world() -> World {
     ] {
         types.insert(ring, timed(RING));
     }
-    for boots in [BOOTS, BOOTS_WORN, BOOTS_SPENT] {
+    for boots in [BOOTS, BOOTS_WORN, BOOTS_SPENT, TERRA_BOOTS] {
         types.insert(boots, timed(FEET));
     }
     let amulet = ItemType {
@@ -112,6 +117,7 @@ fn world() -> World {
         ..timed(NECKLACE)
     };
     types.insert(AMULET, amulet);
+    types.insert(HIGH_AMULET, amulet);
     types.insert(TORCH, plain);
     types.insert(STUB, plain);
     let backpack = ItemType {
@@ -128,6 +134,8 @@ fn world() -> World {
                 type_id: GRASS,
                 details: None,
             }],
+            // The first tile is a protection zone.
+            flags: u32::from(n == 0),
             ..RawTile::default()
         })
         .collect();
@@ -395,6 +403,53 @@ fn an_amulet_loses_a_charge_only_for_what_it_stops() {
     let before = health(&world);
     hit(&mut world, me, Element::Physical, 100);
     assert_eq!(health(&world), before - 100);
+}
+
+#[test]
+fn time_passes_in_a_protection_zone_too() {
+    let mut world = world();
+    let me = owner(&mut world, STEALTH);
+    let zone = Position::new(100, 100, 7);
+    world.teleport(me, zone).unwrap();
+    assert!(world.is_safe_zone(zone));
+    press(&mut world, me, STEALTH);
+    pass(&mut world, 5);
+    assert_eq!(things(&world, me), [(STEALTH_WORN, 1, Some(595_000))]);
+}
+
+#[test]
+fn what_is_too_good_for_its_wearer_loses_time_but_no_charges() {
+    let mut world = world();
+    let items = vec![
+        stored(1_002, ItemPlace::Body(NECKLACE), HIGH_AMULET, 3),
+        stored(1_003, ItemPlace::Inside(1_001), ENERGY, 1),
+        stored(1_004, ItemPlace::Body(FEET), TERRA_BOOTS, 1),
+    ];
+    let me = wearer(&mut world, "Ana", items);
+    let left = |world: &World| world.worn(me, NECKLACE).map(|look| look.count);
+    let set_level = |world: &mut World, level| {
+        let creature = world.creature_mut(me).unwrap();
+        creature.player_mut().unwrap().level = level;
+    };
+
+    set_level(&mut world, 9);
+    let before = world.creature(me).unwrap().health();
+    hit(&mut world, me, Element::Earth, 100);
+    assert_eq!(world.creature(me).unwrap().health(), before - 50);
+    assert_eq!(left(&world), Some(3), "it protected from nothing");
+
+    press(&mut world, me, ENERGY);
+    pass(&mut world, 4);
+    assert!(!world.has_condition(me, Ailment::ManaShield));
+    let ring = |it: &(u16, u16, Option<i64>)| it.0 == ENERGY_WORN;
+    let ring = things(&world, me).into_iter().find(ring).unwrap();
+    assert_eq!(ring.2, Some(596_000));
+
+    set_level(&mut world, 50);
+    let before = world.creature(me).unwrap().health();
+    hit(&mut world, me, Element::Earth, 100);
+    assert!(world.creature(me).unwrap().health() > before - 50);
+    assert_eq!(left(&world), Some(2));
 }
 
 #[test]
