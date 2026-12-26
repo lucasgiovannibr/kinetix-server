@@ -246,14 +246,12 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
         player.map_or(0, |player| player.preys.cards)
     })?;
     natives.ask("all_preys_open", |world, who: Who| {
-        world.is_prey_open(who.0, kinetix_game::PREYS - 1)
+        world.prey_for_sale(who.0).is_none()
     })?;
     natives.change("add_prey_cards", |world, (who, amount): (Who, u32)| {
         world.add_prey_cards(who.0, amount);
     })?;
-    natives.change("open_all_preys", |world, who: Who| {
-        world.open_all_preys(who.0)
-    })?;
+    natives.change("buy_prey", |world, who: Who| world.buy_prey(who.0))?;
     natives.ask("monster_loot", |world, name: String| {
         let kind = world.monster_kind(&name);
         let drops = kind.iter().flat_map(|kind| &kind.loot);

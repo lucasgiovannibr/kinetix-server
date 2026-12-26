@@ -125,15 +125,28 @@ fn imbuer(world: &mut World, name: &str, premium: bool, gold: u64) -> CreatureId
     id
 }
 
+/// Puts the boots on, or takes them off, as a key does.
+fn change_boots(world: &mut World, id: CreatureId) {
+    pass(world, 1);
+    world.equip_by_key(id, BOOTS, None);
+}
+
+/// Takes the boots off and chooses them.
 fn choose_boots(world: &mut World, id: CreatureId) {
+    change_boots(world, id);
+    assert!(world.worn_handle(id, 8).is_none());
     world.open_imbuing(id);
-    world.choose_to_imbue(id, (Spot::Body(8), 0, BOOTS));
+    world.choose_to_imbue(id, (Spot::Body(0), 0, BOOTS));
     assert!(matches!(world.imbuing(id), Some(Imbuing::Item(_))));
 }
 
 /// Name and seconds left of what the boots have.
 fn on_boots(world: &World, id: CreatureId) -> Vec<Option<(String, u32)>> {
-    let boots = world.item_of(world.worn_handle(id, 8).unwrap());
+    let chosen = || match world.imbuing(id) {
+        Some(Imbuing::Item(handle)) => Some(handle),
+        _ => None,
+    };
+    let boots = world.item_of(world.worn_handle(id, 8).or_else(chosen).unwrap());
     let there = world.imbued(boots.unwrap());
     let known = there.map(|it| it.map(|(it, seconds)| (it.name.to_string(), seconds)));
     known.collect()
@@ -169,7 +182,6 @@ fn a_player_pays_once_and_gets_it_until_it_ends() {
         on_boots(&world, me),
         [Some(("Powerful Swiftness".into(), 3)), None]
     );
-    assert_eq!(speed(&world), before + 30);
 
     // The same kind twice, or a place that is taken, costs nothing.
     world.set_bank(me, 1_000_000);
@@ -181,7 +193,10 @@ fn a_player_pays_once_and_gets_it_until_it_ends() {
     assert_eq!(world.bank(me), 1_000_000);
     assert_eq!(world.count_carried(me, FEATHER, None), 55);
 
-    // It runs out even without a fight, and its speed goes with it.
+    // It works and runs out only while worn, even without a fight.
+    assert_eq!(speed(&world), before);
+    change_boots(&mut world, me);
+    assert_eq!(speed(&world), before + 30);
     pass(&mut world, 5);
     assert_eq!(on_boots(&world, me), [None, None]);
     assert_eq!(speed(&world), before);
@@ -207,16 +222,27 @@ fn only_what_is_allowed_can_be_put_on() {
     let capacity = world.whole_capacity(free);
     world.imbue(free, 1, 2);
     assert_eq!(world.bank(free), 995_000);
+    change_boots(&mut world, free);
     assert_eq!(world.whole_capacity(free), capacity + capacity / 10);
 
     // Taking it off costs too, and only if it can be paid.
+    choose_boots(&mut world, free);
     world.set_bank(free, 14_999);
     world.take_imbuement(free, 1);
-    assert_eq!(world.whole_capacity(free), capacity + capacity / 10);
+    assert!(on_boots(&world, free)[1].is_some());
     world.set_bank(free, 15_000);
     world.take_imbuement(free, 1);
-    assert_eq!(world.whole_capacity(free), capacity);
+    assert_eq!(on_boots(&world, free), [None, None]);
     assert_eq!(world.bank(free), 0);
+}
+
+#[test]
+fn what_is_worn_cannot_be_chosen() {
+    let mut world = world();
+    let me = imbuer(&mut world, "Ana", true, 200_000);
+    world.open_imbuing(me);
+    world.choose_to_imbue(me, (Spot::Body(8), 0, BOOTS));
+    assert_eq!(world.imbuing(me), Some(Imbuing::Choosing));
 }
 
 #[test]

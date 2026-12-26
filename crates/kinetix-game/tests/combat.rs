@@ -1037,6 +1037,11 @@ fn kills_fill_the_bestiary_and_pay_for_charms() {
     let hunts = world.hunts(hero).unwrap();
     assert_eq!((hunts.charms[0].race, hunts.charms[4].race), (21, 0));
     // Without gold it stays where it is.
+    let hunts = |world: &mut World, was_reset| {
+        let player = world.creature_mut(hero).unwrap().player_mut().unwrap();
+        player.hunts.was_reset = was_reset;
+    };
+    hunts(&mut world, true);
     world.order_charm(hero, CharmOrder::Remove(Charm::Wound));
     world.order_charm(hero, CharmOrder::ResetAll);
     assert_eq!(world.hunts(hero).unwrap().charms[0].race, 21);
@@ -1066,8 +1071,49 @@ fn taking_all_charms_back_costs_more_above_level_100() {
     ];
     for (number, (level, price)) in (1..).zip(told) {
         let hero = world.add_creature(knight("Hero", number, level, at(5, 5)));
+        assert_eq!(world.charm_reset_price(hero), 0, "the first time");
+        world.open_charms(hero);
+        world.order_charm(hero, CharmOrder::ResetAll);
+        let charms = world.hunts(hero).unwrap().charms;
+        assert!(charms.iter().all(|own| own.tier == 0));
         assert_eq!(world.charm_reset_price(hero), price, "level {level}");
     }
+}
+
+#[test]
+fn the_expansion_frees_charms_even_without_premium() {
+    let mut world = world(&[]);
+    let hero = world.add_creature(knight("Hero", 1, 100, at(5, 5)));
+    assert_eq!(world.free_charm_places(hero), Some(2));
+    world.expand_charms(hero);
+    assert_eq!(world.free_charm_places(hero), None);
+}
+
+#[test]
+fn preys_are_bought_one_at_a_time() {
+    let mut world = world(&[]);
+    let hero = world.add_creature(knight("Hero", 1, 100, at(5, 5)));
+    let open = |world: &World| [0, 1, 2].map(|slot| world.is_prey_open(hero, slot));
+    assert_eq!(open(&world), [true, false, false]);
+    world.buy_prey(hero);
+    assert_eq!(open(&world), [true, true, false]);
+    world.buy_prey(hero);
+    world.buy_prey(hero);
+    assert_eq!(open(&world), [true; 3]);
+
+    // Premium time already opens the second, but only while it lasts.
+    let rich = world.add_creature(knight("Rich", 2, 100, at(6, 5)));
+    let premium = |world: &mut World, until| {
+        let player = world.creature_mut(rich).unwrap().player_mut().unwrap();
+        player.premium_until = until;
+    };
+    let open = |world: &World| [0, 1, 2].map(|slot| world.is_prey_open(rich, slot));
+    premium(&mut world, u32::MAX);
+    world.buy_prey(rich);
+    assert_eq!(open(&world), [true; 3]);
+    assert_eq!(world.prey_for_sale(rich), None);
+    premium(&mut world, 0);
+    assert_eq!(open(&world), [true, false, true]);
 }
 
 /// The banners shown since the last time.
@@ -1225,8 +1271,59 @@ fn a_prey_is_chosen_paid_for_and_ends() {
     assert!(prey(&world, 0).any);
     world.order_prey(hero, 0, PreyOrder::ChooseAny(5));
     assert_eq!(prey(&world, 0).race, 5);
-    let player = world.creature(hero).unwrap().player().unwrap();
-    assert_eq!(player.preys.cards, 0);
+    let cards = |world: &World| {
+        let player = world.creature(hero).unwrap().player().unwrap();
+        player.preys.cards
+    };
+    assert_eq!(cards(&world), 0);
+    world.add_prey_cards(hero, 50);
+    world.add_prey_cards(hero, 5);
+    assert_eq!(cards(&world), 52, "no more than that");
+    assert_eq!(world.prey_list_price(hero), 150 * 150);
+}
+
+#[test]
+fn a_prey_that_ended_needs_another_list() {
+    let mut world = world(&[]);
+    for race in 1..=40_u8 {
+        world.define_monster(known_rat(race.into()));
+    }
+    let hero = world.add_creature(knight("Hero", 1, 150, at(5, 5)));
+    let prey = |world: &World| {
+        let player = world.creature(hero).unwrap().player().unwrap();
+        player.preys.slots[0].clone()
+    };
+    world.fill_preys(hero);
+    world.order_prey(hero, 0, PreyOrder::Choose(0));
+    assert!(prey(&world).is_active());
+    let player = world.creature_mut(hero).unwrap().player_mut().unwrap();
+    player.preys.slots[0].seconds = 1;
+    let rat = Spawn {
+        name: "Rat 1".into(),
+        position: at(6, 5),
+        seconds: 30,
+    };
+    assert_eq!(world.populate(&[rat]).0, 1);
+    let rat = world.creatures_at(at(6, 5)).next().unwrap();
+    let parts = [(Element::Physical, 10_000), Default::default()];
+    world.finish_wound(rat, parts, Some(hero), Mark::default());
+    live(&mut world, 1);
+    assert_eq!(prey(&world).race, 0);
+    // Coming back does not give one either.
+    world.fill_preys(hero);
+    assert!(prey(&world).choices.is_empty());
+    world.order_prey(hero, 0, PreyOrder::NewList);
+    assert_eq!(prey(&world).choices.len(), 9);
+    // The free one is spent, and there is no gold for another.
+    let choices = prey(&world).choices;
+    world.order_prey(hero, 0, PreyOrder::NewList);
+    assert_eq!(prey(&world).choices, choices);
+
+    // Who did not choose a vocation yet chooses no prey.
+    let player = world.creature_mut(hero).unwrap().player_mut().unwrap();
+    player.vocation = 0;
+    world.order_prey(hero, 0, PreyOrder::Choose(0));
+    assert!(!prey(&world).is_active());
 }
 
 #[test]

@@ -84,6 +84,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     hunts.points = stored.charm_points;
     hunts.echoes = stored.charm_echoes;
     hunts.expansion = stored.charm_expansion;
+    hunts.was_reset = stored.charms_reset;
     player.boss_places = BossPlaces {
         chosen: stored.bosses,
         removals: stored.boss_removals,
@@ -106,7 +107,7 @@ pub fn creature_from(character: &Character, now: u64) -> Creature {
     player.wheel = wheel_from(&stored.wheel);
     player.masteries = masteries_from(&stored.weapons, &stored.perk_offers);
     player.preys.cards = stored.prey_cards;
-    player.preys.all_open = stored.all_preys;
+    player.preys.bought = stored.bought_preys;
     for (prey, stored) in player.preys.slots.iter_mut().zip(&stored.preys) {
         let (kind, stars) = stored.bonus;
         let kind = PreyBonus::numbered(kind).filter(|_| stars > 0);
@@ -254,7 +255,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             mounts: player.closet.mounts.clone(),
             familiars: player.closet.familiars.clone(),
             prey_cards: player.preys.cards,
-            all_preys: player.preys.all_open,
+            bought_preys: player.preys.bought,
             preys: player.preys.slots.iter().map(stored_prey).collect(),
             bosses: player.boss_places.chosen,
             boss_removals: player.boss_places.removals,
@@ -281,6 +282,7 @@ pub fn save_of(world: &mut World, id: CreatureId, leaving: bool) -> Option<Chara
             charm_points: player.hunts.points,
             charm_echoes: player.hunts.echoes,
             charm_expansion: player.hunts.expansion,
+            charms_reset: player.hunts.was_reset,
             hunts: tallies
                 .map(|(&race, tally)| StoredHunt {
                     race,

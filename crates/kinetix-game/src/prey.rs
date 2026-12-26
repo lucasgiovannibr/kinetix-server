@@ -11,10 +11,14 @@ const CHOICES: usize = 9;
 /// Seconds of hunting that a bonus lasts.
 pub const LASTS: u16 = 2 * 60 * 60;
 const FREE_LIST_EVERY: u64 = 20 * 60 * 60;
-const LIST_PRICE_PER_LEVEL: u32 = 200;
+/// ASSUMED(15.40): CipSoft only told of 200 (tibia.com, news 5264); the wiki of
+/// the official game has the patch of 17 December 2019 that lowered it.
+const LIST_PRICE_PER_LEVEL: u32 = 150;
 /// Cards for another bonus and for choosing any monster.
 pub const BONUS_CARDS: u8 = 1;
 pub const ANY_CARDS: u8 = 5;
+/// The most cards a player gets to have, by the official manual.
+pub const MOST_CARDS: u32 = 52;
 const MOST_STARS: u8 = 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,8 +116,8 @@ pub enum PreyOrder {
 pub struct Preys {
     pub slots: [Prey; PREYS],
     pub cards: u32,
-    /// Whether the last one was bought.
-    pub all_open: bool,
+    /// Whether the second and the third were bought.
+    pub bought: [bool; PREYS - 1],
 }
 
 impl World {
@@ -131,12 +135,19 @@ impl World {
         let Some(player) = self.creature(id).and_then(Creature::player) else {
             return false;
         };
-        match slot {
-            0 => true,
-            1 => player.is_premium(self.unix_time()),
-            2 => player.preys.all_open,
-            _ => false,
+        let bought = |slot| player.preys.bought.get(slot).is_some_and(|&it| it);
+        match slot.checked_sub(1) {
+            None => true,
+            Some(0) => player.is_premium(self.unix_time()) || bought(0),
+            Some(other) => bought(other),
         }
+    }
+
+    /// The prey that buying one opens: who has no premium time buys the
+    /// second and then the third.
+    #[must_use]
+    pub fn prey_for_sale(&self, id: CreatureId) -> Option<usize> {
+        (1..PREYS).find(|&slot| !self.is_prey_open(id, slot))
     }
 
     /// How much a player has of a bonus against a race, in a hundred.
@@ -182,25 +193,36 @@ impl World {
 
     pub fn add_prey_cards(&mut self, id: CreatureId, amount: u32) {
         if let Some(preys) = self.preys_mut(id) {
-            preys.cards = preys.cards.saturating_add(amount);
+            // Who has more from before keeps them.
+            let most = preys.cards.max(MOST_CARDS);
+            preys.cards = preys.cards.saturating_add(amount).min(most);
             self.tell_once(GameEvent::PreysChanged { id });
         }
     }
 
-    pub fn open_all_preys(&mut self, id: CreatureId) {
-        if let Some(preys) = self.preys_mut(id) {
-            preys.all_open = true;
+    /// Opens for good the next prey that is closed.
+    pub fn buy_prey(&mut self, id: CreatureId) {
+        let Some(slot) = self.prey_for_sale(id) else {
+            return;
+        };
+        let place = self
+            .preys_mut(id)
+            .and_then(|preys| preys.bought.get_mut(slot - 1));
+        if let Some(bought) = place {
+            *bought = true;
             self.fill_preys(id);
             self.tell_once(GameEvent::PreysChanged { id });
         }
     }
 
-    /// Gives a list to each open prey that has nothing yet.
+    /// Gives a list to each open prey that never had one. The next ones are
+    /// asked for.
     pub fn fill_preys(&mut self, id: CreatureId) {
         for slot in 0..PREYS {
-            let empty = self
-                .prey_mut(id, slot)
-                .is_some_and(|prey| !prey.is_active() && !prey.any && prey.choices.len() < CHOICES);
+            let empty = self.prey_mut(id, slot).is_some_and(|prey| {
+                let has = prey.is_active() || prey.any || !prey.choices.is_empty();
+                !has && prey.free_at == 0
+            });
             if empty && self.is_prey_open(id, slot) {
                 self.list_prey(id, slot);
             }
@@ -316,6 +338,14 @@ impl World {
         if !self.is_prey_open(id, slot) {
             return Err(Refusal::PreyLocked);
         }
+        // Only who has a vocation left the island where all begin.
+        if self
+            .creature(id)
+            .and_then(Creature::player)
+            .is_none_or(|it| it.vocation == 0)
+        {
+            return Err(Refusal::NoPreyYet);
+        }
         let unix = self.unix_time();
         let prey = self.prey_mut(id, slot).ok_or(Refusal::Impossible)?;
         let active = prey.is_active();
@@ -426,7 +456,10 @@ impl World {
             prey.race = 0;
             prey.bonus = None;
             prey.renewal = PreyRenewal::None;
-            self.list_prey(id, slot);
+            // By the official manual another list is needed now. It was used,
+            // so it is not given one again as a new prey is.
+            prey.choices.clear();
+            prey.free_at = prey.free_at.max(1);
         }
     }
 }

@@ -36,6 +36,8 @@ pub enum Refusal {
     GoDownstairs,
     #[error("To unlock this prey slot first you must buy it on store.")]
     PreyLocked,
+    #[error("Characters who have not reached the main continent cannot select a prey.")]
+    NoPreyYet,
     #[error("You do not have enough prey wildcards.")]
     NotEnoughPreyCards,
     #[error("This creature is already selected on another slot.")]

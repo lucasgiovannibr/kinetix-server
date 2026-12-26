@@ -289,7 +289,7 @@ local function clearBuff(player)
 end
 
 local function wildcardLimit()
-	return GameStore and GameStore.ItemLimit and GameStore.ItemLimit.PREY_WILDCARD or 50
+	return GameStore and GameStore.ItemLimit and GameStore.ItemLimit.PREY_WILDCARD or 52
 end
 
 -- Opens the window of the client, or refreshes it

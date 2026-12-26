@@ -7,8 +7,8 @@ use kinetix_core::{Attribute, Attributes, Element, Position, Spot};
 use kinetix_data::imbuements::Imbuement;
 
 use crate::{
-    Affliction, Ailment, Creature, CreatureId, GameEvent, Item, ItemHandle, MessageKind, Refusal,
-    World, combat::share, inventory::slot,
+    Affliction, Ailment, Creature, CreatureId, GameEvent, Item, ItemHandle, MessageKind, Place,
+    Refusal, World, combat::share, inventory::slot,
 };
 
 /// What scrolls are written on.
@@ -231,6 +231,11 @@ impl World {
             Ok(_) if self.places_to_imbue(type_id) == 0 => {
                 self.answer_imbuing(id, false, "This item is not imbuable.");
             }
+            // By the official manual, nothing worn can be imbued.
+            // ASSUMED(15.40): the text.
+            Ok((Place::Body(..), _)) => {
+                self.answer_imbuing(id, false, "You cannot imbue an equipped item.");
+            }
             Ok((place, number)) => {
                 self.show_imbuing(id, Imbuing::Item(ItemHandle { number, place }));
             }
@@ -288,7 +293,8 @@ impl World {
         known
             .filter(|imbuement| match (what, item) {
                 (Imbuing::Item(_), Some(item)) => self.fits(item, imbuement),
-                // ASSUMED(15.40): the weakest scrolls cannot be made.
+                // The weakest scrolls cannot be made, by the official manual;
+                // echo wardens leave them.
                 (Imbuing::Scrolls, _) => imbuement.scroll != 0 && imbuement.strength > 1,
                 _ => false,
             })

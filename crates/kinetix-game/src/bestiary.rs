@@ -74,6 +74,8 @@ pub struct Hunts {
     pub echoes: u32,
     /// Places for charms without a limit.
     pub expansion: bool,
+    /// Whether it gave all charms back before.
+    pub was_reset: bool,
     /// What a charm cured and keeps away until then.
     pub(crate) cleansed: Option<(Ailment, u64)>,
 }
@@ -293,12 +295,13 @@ impl World {
         self.tell_once(GameEvent::CharmsChanged { id });
     }
 
-    /// How many more charms a player may assign; nothing for no limit.
+    /// How many more charms a player may assign; nothing for no limit. The
+    /// expansion frees even who has no premium time, by the official manual.
     #[must_use]
     pub fn free_charm_places(&self, id: CreatureId) -> Option<u8> {
         let player = self.creature(id).and_then(Creature::player)?;
         let premium = player.is_premium(self.unix_time());
-        if premium && player.hunts.expansion {
+        if player.hunts.expansion {
             return None;
         }
         let used = player.hunts.charms.iter().filter(|own| own.race != 0);
@@ -320,9 +323,12 @@ impl World {
     }
 
     /// Gold for giving all charms back: more for each level above 100
-    /// (tibia.com, news 8140).
+    /// (tibia.com, news 8140). The first time is free, by the official manual.
     #[must_use]
     pub fn charm_reset_price(&self, id: CreatureId) -> u64 {
+        if self.hunts(id).is_some_and(|hunts| !hunts.was_reset) {
+            return 0;
+        }
         let level = u64::from(self.level_of(id).map_or(0, |(level, _)| level));
         let more = level.saturating_sub(100) * 11_000;
         self.charm_price(id, 100_000 + more)
@@ -394,6 +400,7 @@ impl World {
                 }
                 self.pay(id, self.charm_reset_price(id), true)?;
                 if let Some(hunts) = self.hunts_mut(id) {
+                    hunts.was_reset = true;
                     hunts.charms = Default::default();
                 }
             }

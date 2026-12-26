@@ -481,9 +481,11 @@ function Player:addPreyCards(amount)
 	return true
 end
 
+-- Opens the next closed prey, or tells whether all are open. Without premium time
+-- the second is bought before the third.
 function Player:preyThirdSlot(open)
 	if open then
-		native.open_all_preys(self)
+		native.buy_prey(self)
 		return true
 	end
 	return native.all_preys_open(self)

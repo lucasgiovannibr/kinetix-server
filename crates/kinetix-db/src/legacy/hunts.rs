@@ -160,7 +160,7 @@ pub async fn take_preys(
         let stars: u8 = number(row, "bonus_rarity")?;
         let free_at: u64 = number(row, "free_reroll")?;
         let list: Option<Vec<u8>> = row.try_get("monster_list")?;
-        progress.all_preys |= slot == LAST && state != 0;
+        progress.bought_preys[1] |= slot == LAST && state != 0;
         progress
             .preys
             .resize_with(progress.preys.len().max(slot + 1), StoredPrey::default);

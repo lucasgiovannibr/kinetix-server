@@ -363,7 +363,7 @@ fn write_store(session: &mut Session, world: &World, id: CreatureId) {
     let small = |amount| u8::try_from(amount).unwrap_or(u8::MAX);
     let page = StorePage {
         blessings: NAMES.into_iter().zip(player.blessings).collect(),
-        prey_places: player.preys.all_open.into(),
+        prey_places: player.preys.bought.into_iter().map(u8::from).sum(),
         charm_expansion: player.hunts.expansion,
         hirelings: small(world.hirelings(id).len()),
         jobs: (0..)

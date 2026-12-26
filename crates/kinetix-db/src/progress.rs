@@ -63,11 +63,14 @@ pub struct Progress {
     pub charm_points: u32,
     pub charm_echoes: u32,
     pub charm_expansion: bool,
+    /// Whether all charms were given back before.
+    pub charms_reset: bool,
     pub hunts: Vec<StoredHunt>,
     /// Charms with their tier and the race each works against.
     pub charms: Vec<(u8, u8, u16)>,
     pub prey_cards: u32,
-    pub all_preys: bool,
+    /// Whether the second and the third prey were bought.
+    pub bought_preys: [bool; 2],
     /// In the order of their places.
     pub preys: Vec<StoredPrey>,
     /// Bosses in the places of the bosstiary and how often one was taken out.
@@ -145,8 +148,8 @@ pub struct StoredForging {
 pub const COLUMNS: &str = "sex, vocation, virtue, town_id, experience, health, mana, soul, \
     stamina_minutes, offline_training_seconds, x, y, z, look, look_head, look_body, look_legs, \
     look_feet, look_addons, mount, mount_head, mount_body, mount_legs, mount_feet, any_mount, \
-    familiar, charm_points, charm_echoes, charm_expansion, \
-    prey_cards, all_preys, boss_one, boss_two, boss_removals, \
+    familiar, charm_points, charm_echoes, charm_expansion, charms_reset, \
+    prey_cards, second_prey, third_prey, boss_one, boss_two, boss_removals, \
     loot_to_backpack, is_staff, dust, dust_limit, wheel_scrolls, wheel_began, gift_left";
 
 /// Companions of each kind.
@@ -191,8 +194,12 @@ impl Progress {
             charm_points: number(row, "charm_points")?,
             charm_echoes: number(row, "charm_echoes")?,
             charm_expansion: number::<u8>(row, "charm_expansion")? != 0,
+            charms_reset: number::<u8>(row, "charms_reset")? != 0,
             prey_cards: number(row, "prey_cards")?,
-            all_preys: number::<u8>(row, "all_preys")? != 0,
+            bought_preys: [
+                number::<u8>(row, "second_prey")? != 0,
+                number::<u8>(row, "third_prey")? != 0,
+            ],
             bosses: [number(row, "boss_one")?, number(row, "boss_two")?],
             boss_removals: number(row, "boss_removals")?,
             loot_to_backpack: number::<u8>(row, "loot_to_backpack")? != 0,
@@ -210,9 +217,10 @@ impl Progress {
     }
 
     /// The values of [`COLUMNS`], in the same order.
-    pub(crate) fn columns(&self) -> [u64; 41] {
+    pub(crate) fn columns(&self) -> [u64; 43] {
         let [head, body, legs, feet] = self.outfit.colors;
         let [boss_one, boss_two] = self.bosses;
+        let [second_prey, third_prey] = self.bought_preys;
         let [mount_head, mount_body, mount_legs, mount_feet] = self.mount_colors;
         [
             self.sex.into(),
@@ -244,8 +252,10 @@ impl Progress {
             self.charm_points.into(),
             self.charm_echoes.into(),
             self.charm_expansion.into(),
+            self.charms_reset.into(),
             self.prey_cards.into(),
-            self.all_preys.into(),
+            second_prey.into(),
+            third_prey.into(),
             boss_one.into(),
             boss_two.into(),
             self.boss_removals.into(),

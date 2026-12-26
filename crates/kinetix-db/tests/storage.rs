@@ -456,7 +456,10 @@ async fn a_character_is_brought_over_once_and_then_saved(fixture: &Fixture) {
     };
     assert_eq!(ana.progress.weapons, [(3264, known)].into());
     assert!(!ana.data.iter().any(|it| it.0.contains("proficiency")));
-    assert_eq!((ana.progress.prey_cards, ana.progress.all_preys), (7, true));
+    assert_eq!(
+        (ana.progress.prey_cards, ana.progress.bought_preys),
+        (7, [false, true])
+    );
     assert_eq!(
         (ana.progress.bosses, ana.progress.boss_removals),
         ([300, 0], 2)
