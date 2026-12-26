@@ -32,8 +32,8 @@ const HIGHEST_BID: u64 = 10_000_000_000;
 /// ends. ASSUMED(15.40): around the server save.
 const AUCTION_DAYS: u64 = 7;
 const SAVE_TIME: u64 = 9 * 60 * 60;
-/// Days ahead a house can be left or handed over.
-const FARTHEST_DATE: u64 = 31 * DAY;
+/// Days ahead a house can be left or handed over (manual of the game, houses).
+const FARTHEST_DATE: u64 = 30 * DAY;
 const LEADER: u8 = 3;
 const STAMPED_LETTER: u16 = 3506;
 

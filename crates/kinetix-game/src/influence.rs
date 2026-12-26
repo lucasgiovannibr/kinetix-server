@@ -11,18 +11,24 @@ use crate::{
     forge::SLIVER,
 };
 
-/// How often missing ones are replaced.
+/// How often the time of the fiendish ones is looked at.
 const EVERY_MS: u64 = 10_000;
-/// ASSUMED(15.40): how many there are, as Canary has them for a world.
-const MOST_INFLUENCED: usize = 300;
-const MOST_FIENDISH: usize = 3;
-/// How long a monster stays fiendish.
+/// Of a thousand monsters, how many are born influenced. There is no limit of
+/// them in a world, as the community manager told (forum post 39253062).
+/// ASSUMED(15.40): the chance, only known to be low.
+const BORN_INFLUENCED: u32 = 10;
+/// How many there may be at once, and how often one appears while there is
+/// room (tibia.com, news 7176).
+const MOST_FIENDISH: usize = 4;
+const FIENDISH_EVERY_MS: u64 = 270_000;
+/// How long a monster stays fiendish (tibia.com, news 6454).
 const FIENDISH_MS: u64 = 3_600_000;
 const FIENDISH_STACKS: u8 = 15;
 const MOST_STACKS: u32 = 5;
 /// Dust for each stack, up to.
 const MOST_DUST: u32 = 3;
-const SLIVERS: (u32, u32) = (3, 7);
+/// The fewest and the most slivers a monster leaves.
+const SLIVERS: (u8, u8) = (3, 7);
 
 const ICON_KEY: &str = "forge";
 /// List of the client with what changes a monster, and the two in it.
@@ -36,6 +42,8 @@ pub(crate) struct Touched {
     influenced: Vec<CreatureId>,
     /// And until when.
     fiendish: Vec<(CreatureId, u64)>,
+    /// When the next one appears. None before the world opens.
+    next: Option<u64>,
 }
 
 /// The health of a monster made stronger this many times.
@@ -80,13 +88,16 @@ impl World {
         }
     }
 
-    /// Times the experience of a monster is given.
+    /// Hundredths of the experience of a monster that are given: each stack
+    /// adds a tenth (tibia.com, news 7842).
     pub(crate) fn forge_experience(&self, id: CreatureId) -> u64 {
         match self.forge_stacks(id) {
             // The last one of the soulpit gives 2800% more, as players tell.
-            crate::soul::LAST_STACKS.. => 29,
-            10.. => 2,
-            _ => 1,
+            crate::soul::LAST_STACKS.. => 2_900,
+            // ASSUMED(15.40): the news only speak of the forge, not of these.
+            10.. if self.is_soul(id) => 200,
+            _ if self.is_soul(id) => 100,
+            stacks => 100 + 10 * u64::from(stacks),
         }
     }
 
@@ -172,17 +183,35 @@ impl World {
 
     /// From now on the forge touches monsters.
     pub fn start_influence(&mut self) {
+        self.touched.next = Some(self.now + FIENDISH_EVERY_MS);
         self.schedule(self.now + EVERY_MS, Due::Influence);
+        let born: Vec<_> = self.creatures.keys().collect();
+        for id in born {
+            self.touch_newborn(id);
+        }
     }
 
-    /// Puts others in the place of those that died or whose time ended.
+    /// A monster of the map may be born influenced, and stays so until it dies.
+    pub(crate) fn touch_newborn(&mut self, id: CreatureId) {
+        if self.touched.next.is_some()
+            && self.is_wild(id)
+            && self.chance.one_in(BORN_INFLUENCED, 1_000)
+        {
+            self.influence(id, None);
+        }
+    }
+
+    /// Whether the forge may choose a monster by itself: those of raids and of
+    /// scripts are left alone.
+    fn is_wild(&self, id: CreatureId) -> bool {
+        let monster = self.creature(id).and_then(Creature::monster);
+        monster.is_some_and(|monster| monster.spawn.is_some()) && self.is_touchable(id)
+    }
+
+    /// Lets go of the fiendish ones whose time ended and brings others.
     pub(crate) fn renew_influence(&mut self) {
         self.schedule(self.now + EVERY_MS, Due::Influence);
         let now = self.now;
-        let over = self.touched.fiendish.clone();
-        for (id, _) in over.into_iter().filter(|&(_, until)| until <= now) {
-            self.release(id);
-        }
         let creatures = &self.creatures;
         self.touched
             .fiendish
@@ -190,32 +219,38 @@ impl World {
         self.touched
             .influenced
             .retain(|&id| creatures.contains_key(id));
-        let fiendish = MOST_FIENDISH.saturating_sub(self.touched.fiendish.len());
-        let influenced = MOST_INFLUENCED.saturating_sub(self.touched.influenced.len());
-        if fiendish + influenced == 0 {
+        let over = self.touched.fiendish.iter();
+        let over: Vec<_> = over.filter(|it| it.1 <= now).map(|it| it.0).collect();
+        for &id in &over {
+            self.release(id);
+        }
+        let is_time = self.touched.next.is_some_and(|next| next <= now);
+        if is_time || !over.is_empty() {
+            self.touched.next = Some(now + FIENDISH_EVERY_MS);
+        }
+        // ASSUMED(15.40): players tell that one whose time ended is replaced at
+        // once, and that a turn passes when there are enough.
+        let room = MOST_FIENDISH.saturating_sub(self.touched.fiendish.len());
+        let missing = room.min(over.len().max(usize::from(is_time)));
+        if missing == 0 {
             return;
         }
-        let mut free: Vec<_> = self.creatures.keys().collect();
-        free.retain(|&id| self.is_touchable(id));
-        // A small world is not made of strong monsters only.
-        let all = free.len() + self.touched.influenced.len() + self.touched.fiendish.len();
-        let influenced = influenced.min((all / 10).saturating_sub(self.touched.influenced.len()));
-        self.chance.shuffle(&mut free);
-        let mut free = free.into_iter();
-        for id in free.by_ref().take(fiendish) {
+        let mut wild: Vec<_> = self.creatures.keys().collect();
+        wild.retain(|&id| self.is_wild(id) && !over.contains(&id));
+        self.chance.shuffle(&mut wild);
+        for id in wild.into_iter().take(missing) {
             self.make_fiendish(id);
-        }
-        for id in free.take(influenced) {
-            self.influence(id, None);
         }
     }
 
-    /// Slivers a monster leaves in its corpse.
-    pub(crate) fn slivers_of(&mut self, id: CreatureId) -> Option<(u16, u16)> {
-        self.is_fiendish(id).then(|| {
-            let count = self.chance.between(SLIVERS.0, SLIVERS.1);
-            (SLIVER, u16::try_from(count).unwrap_or(1))
-        })
+    /// Slivers a monster leaves in its corpse: the harder it is, the more
+    /// (tibia.com, news 7176).
+    /// ASSUMED(15.40): how many for each star of the bestiary.
+    pub(crate) fn slivers_of(&self, id: CreatureId) -> Option<(u16, u16)> {
+        let monster = self.creature(id)?.monster()?;
+        let stars = monster.kind.beast.as_ref().map_or(0, |beast| beast.stars);
+        let count = stars.saturating_add(2).clamp(SLIVERS.0, SLIVERS.1);
+        self.is_fiendish(id).then_some((SLIVER, count.into()))
     }
 
     /// Dust for who killed a monster and for the party that shares with it.
@@ -233,15 +268,20 @@ impl World {
         if !hunters.contains(&killer) {
             hunters.push(killer);
         }
+        // ASSUMED(15.40): the same for the whole party, as players tell.
+        let amount = self.chance.between(stacks, stacks * MOST_DUST);
+        let amount = u16::try_from(amount).unwrap_or(u16::MAX);
         for id in hunters {
-            let amount = self.chance.between(stacks, stacks * MOST_DUST);
-            self.offer_dust(id, u16::try_from(amount).unwrap_or(u16::MAX));
+            self.offer_dust(id, amount);
         }
     }
 
-    /// Gives a player dust, as much as there is room for, and tells so.
+    /// Gives a player dust, as much as there is room for, and tells so. Only
+    /// those with premium find it in monsters (tibia.com, manual, characters).
+    /// ASSUMED(15.40): others are told nothing, and an echo warden is no
+    /// exception.
     pub(crate) fn offer_dust(&mut self, id: CreatureId, amount: u16) {
-        if self.forge(id).is_none() {
+        if self.forge(id).is_none() || !self.is_premium(id) {
             return;
         }
         let given = self.add_dust(id, amount);

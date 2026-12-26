@@ -682,7 +682,7 @@ fn a_house_is_handed_over_for_a_price() {
     assert_eq!(stranger, Err(TransferAnswer::NotOwner));
     let late = give(&mut world, ana, to(2, "Bia"), NOW);
     assert_eq!(late, Err(TransferAnswer::DateInThePast));
-    let far = give(&mut world, ana, to(2, "Bia"), NOW + 60 * DAY);
+    let far = give(&mut world, ana, to(2, "Bia"), NOW + 30 * DAY + 60);
     assert_eq!(far, Err(TransferAnswer::DateTooFar));
     give(&mut world, ana, to(2, "Bia"), date).unwrap();
     assert_eq!(world.accept_house(ana, 70), AcceptAnswer::NotNewOwner);

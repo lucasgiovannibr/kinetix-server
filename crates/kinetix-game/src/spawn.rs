@@ -325,6 +325,7 @@ impl World {
             monster.home = position;
             monster.spawn = Some(spawn);
         }
+        self.touch_newborn(id);
         if watched {
             self.wake(id);
         }

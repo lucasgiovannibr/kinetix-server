@@ -1846,22 +1846,39 @@ async fn the_forge_shows_works_and_remembers() {
     let entrance = drain(&mut ana);
     assert!(entrance.windows(2).any(|part| part == [0x86, 4]));
     let me = player(&game, 1);
-    // Without the window there is no forge.
-    say(&mut game, 1, ClientMessage::Forge(ForgeRequest::RaiseLimit));
+    // Away from the forge there are no transfers, but dust can be spent.
+    let transfer = ForgeRequest::Transfer {
+        converges: false,
+        from: BLADE,
+        tier: 1,
+        to: BLADE,
+    };
+    say(&mut game, 1, ClientMessage::Forge(transfer));
     assert_eq!(drain(&mut ana), [CLOSED]);
-    game.world.borrow_mut().open_forge(me);
     say(&mut game, 1, ClientMessage::Forge(ForgeRequest::RaiseLimit));
     let shown = drain(&mut ana);
-    // An empty forge, now three steps above the first limit.
-    let empty = [FORGE, 0, 0, 0, 0, 0, 0, 3, 0x86, 4];
+    assert!(shown.windows(2).any(|part| part == [0x86, 4]));
+    assert!(!shown.windows(2).any(|part| part == [FORGE, 0]));
+    {
+        let mut world = game.world.borrow_mut();
+        world.set_dust(me, 100);
+        world.open_forge(me);
+    }
+    // One order at a time.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    drain(&mut ana);
+    say(&mut game, 1, ClientMessage::Forge(ForgeRequest::RaiseLimit));
+    let shown = drain(&mut ana);
+    // An empty forge, now four steps above the first limit.
+    let empty = [FORGE, 0, 0, 0, 0, 0, 0, 4, 0x86, 4];
     assert!(shown.windows(empty.len()).any(|part| part == empty));
     say(&mut game, 1, ClientMessage::AskForgeHistory(9));
     let history = drain(&mut ana);
-    assert_eq!(history[..6], [HISTORY, 0, 0, 1, 0, 1]);
+    assert_eq!(history[..6], [HISTORY, 0, 0, 1, 0, 2]);
     game.save(me, false);
     let saved = saves(&mut requests).pop().unwrap().pop().unwrap();
     let kept = &saved.progress;
-    assert_eq!((kept.dust_limit, kept.forgings.len()), (160, 1));
+    assert_eq!((kept.dust_limit, kept.forgings.len()), (180, 2));
     assert!(kept.dust < 100);
 }
 

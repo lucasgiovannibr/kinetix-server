@@ -46,7 +46,9 @@ fn start() -> Game {
         .set_max_health(game.player, 1_000_000);
     game.world.borrow_mut().set_health(game.player, 1_000_000);
     if let Some(player) = game.world.borrow_mut().creature_mut(game.player) {
-        player.player_mut().unwrap().stamina_minutes = 2_000;
+        let player = player.player_mut().unwrap();
+        player.stamina_minutes = 2_000;
+        player.premium_until = u32::MAX;
     }
     game
 }

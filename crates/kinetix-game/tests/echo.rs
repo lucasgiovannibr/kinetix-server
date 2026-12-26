@@ -89,6 +89,7 @@ fn world() -> World {
 fn player(world: &mut World, position: Position) -> CreatureId {
     let mut creature = Creature::new("Hero", position, 1_000_000);
     let mut player = Player::default();
+    player.premium_until = u32::MAX;
     player.level = 1_000;
     player.experience = kinetix_game::experience_for_level(1_000);
     player.stamina_minutes = 2_000;

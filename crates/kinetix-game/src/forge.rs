@@ -43,7 +43,8 @@ pub(crate) const BEST_TIER: u8 = 10;
 /// What the history keeps.
 const MOST_KEPT: usize = 90;
 /// Tiles a player can be away from where it opened the window.
-/// ASSUMED(15.40): Canary lets it be anywhere.
+/// Without the forge the client only shows fusions and transfers, and tells to
+/// visit it. ASSUMED(15.40): how near is near.
 const REACH: u16 = 1;
 
 /// What getting to a tier costs.
@@ -452,7 +453,12 @@ impl World {
         let is_near = player.forge.opened_at.is_some_and(|at| {
             here.z == at.z && here.x.abs_diff(at.x).max(here.y.abs_diff(at.y)) <= REACH
         });
-        if !is_near {
+        // Since the winter of 2024 these are done anywhere (tibia.com, news 8135).
+        let is_conversion = matches!(
+            order,
+            ForgeOrder::MakeSlivers | ForgeOrder::MakeCore | ForgeOrder::RaiseLimit
+        );
+        if !is_near && !is_conversion {
             player.forge.opened_at = None;
             return self.emit(GameEvent::ForgeClosed { id });
         }
@@ -489,7 +495,12 @@ impl World {
             }
             Err(reason) => self.refuse(id, reason),
         }
-        self.emit(GameEvent::ForgeShown { id });
+        // The window of who is away must not turn into the one of the forge.
+        self.emit(if is_near {
+            GameEvent::ForgeShown { id }
+        } else {
+            GameEvent::ForgeConverted { id }
+        });
     }
 
     /// Whether a player could pay all of this.

@@ -860,9 +860,6 @@ impl World {
             let mitigated = mitigated.round().max(0.0) as u32;
             left = mitigated;
         }
-        if left > 0 {
-            *wards |= self.wards(target, element);
-        }
         left = share(
             left,
             u32::try_from(100 - resistance + pierce.resistance).unwrap_or(0),
@@ -872,6 +869,8 @@ impl World {
         if left == 0 {
             return Err(Block::Armor);
         }
+        // ASSUMED(15.40): what did no harm wears nothing, as players saw.
+        *wards |= self.wards(target, element);
         Ok(left)
     }
 
@@ -889,10 +888,8 @@ impl World {
         let resistance = self.resistance(id, element).min(100);
         let left = share(amount, u32::try_from(100 - resistance).unwrap_or(0));
         let left = self.wheel_guard(id, element, left);
-        if amount > 0 {
-            self.spend_wards(id, self.wards(id, element));
-        }
         if left > 0 {
+            self.spend_wards(id, self.wards(id, element));
             let parts = [(element, left), Default::default()];
             self.wound(id, parts, by, Origin::Condition, Mark::default());
         }

@@ -75,8 +75,9 @@ impl TierPower {
     }
 
     /// Percent of a tier.
-    /// ASSUMED(15.40): the curves are from Canary. Those of onslaught and ruse
-    /// give the numbers players tell of the official game.
+    /// The curves give every number the official game told (tibia.com, news
+    /// 8087, 8140 and 8277), which are those of the test below.
+    /// ASSUMED(15.40): the tiers between and above them.
     #[must_use]
     pub fn percent(self, tier: u8) -> f64 {
         if tier == 0 {
@@ -303,6 +304,18 @@ mod tests {
             [103, 162, 751]
         );
         assert_eq!(of(TierPower::Momentum, 10), 2_405);
+        // Told by the official game.
+        assert_eq!(of(TierPower::Onslaught, 2), 105);
+        assert_eq!(of(TierPower::Ruse, 6), 378);
+        assert_eq!(
+            [2, 5].map(|tier| of(TierPower::Momentum, tier)),
+            [405, 1_080]
+        );
+        assert_eq!(of(TierPower::Transcendence, 3), 44);
+        assert_eq!(
+            [2, 3, 5].map(|tier| of(TierPower::Amplification, tier)),
+            [540, 910, 1_890]
+        );
         assert_eq!(of(TierPower::Transcendence, 1), 13);
         assert_eq!(of(TierPower::Amplification, 10), 5_740);
     }

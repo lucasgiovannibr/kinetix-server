@@ -102,7 +102,7 @@ return {
 	FORGE_CORE_COST = { "forgeCoreCost", 50 },
 	FORGE_COST_ONE_SLIVER = { "forgeCostOneSliver", 20 },
 	FORGE_DUST_LIMIT_STEP = { "forgeDustLimitStep", 20 },
-	FORGE_FIENDISH_CREATURES_LIMIT = { "forgeFiendishLimit", 3 },
+	FORGE_FIENDISH_CREATURES_LIMIT = { "forgeFiendishLimit", 4 },
 	FORGE_FIENDISH_INTERVAL_TIME = { "forgeFiendishIntervalTime", "1" },
 	FORGE_FIENDISH_INTERVAL_TYPE = { "forgeFiendishIntervalType", "hour" },
 	FORGE_FUSION_DUST_COST = { "forgeFusionDustCost", 100 },

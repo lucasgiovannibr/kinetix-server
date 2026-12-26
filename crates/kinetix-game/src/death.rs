@@ -210,7 +210,7 @@ impl World {
             race,
             is_hazardous: self.is_hazardous(id),
         };
-        let experience = kind.experience * self.forge_experience(id);
+        let experience = kind.experience * self.forge_experience(id) / 100;
         let experience = experience * self.echo_experience(id);
         self.praise_for_warden(id, &kind);
         if let Some(worst) = worst {

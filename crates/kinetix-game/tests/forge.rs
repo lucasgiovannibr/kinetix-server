@@ -18,7 +18,7 @@ use kinetix_data::{
 };
 use kinetix_game::{
     Aim, Beast, Blow, Creature, CreatureId, CreatureKind, ForgeOrder, GameEvent, Luck, MonsterKind,
-    Player, Strike, World,
+    Player, Strike, Trigger, World,
 };
 
 const GRASS: u16 = 1;
@@ -103,6 +103,8 @@ fn smith(world: &mut World, has: &[(u16, i64, u16)]) -> CreatureId {
     player.capacity = 1_000_000;
     player.forge.limit = 1_000;
     player.forge.dust = 500;
+    player.stamina_minutes = 2_000;
+    player.premium_until = u32::MAX;
     let mut creature = Creature::new("Ana", Position::new(105, 105, 7), 100);
     creature.kind = CreatureKind::Player(Box::new(player));
     let id = world.add_creature(creature);
@@ -296,10 +298,11 @@ fn monsters_are_touched_and_leave_dust() {
         key: "rat".into(),
         name: "Rat".into(),
         max_health: 200,
-        experience: 10,
+        experience: 100,
         corpse: CHEST,
         beast: Some(Box::new(Beast {
             race: 21,
+            stars: 3,
             ..Beast::default()
         })),
         ..MonsterKind::default()
@@ -315,20 +318,37 @@ fn monsters_are_touched_and_leave_dust() {
     world.populate(&spawns);
     world.start_influence();
     let me = smith(&mut world, &[]);
-    // Several rounds, which must not touch more and more of them.
-    let end = world.now() + 61_000;
-    while let Some(when) = world.next_due_at().filter(|&when| when <= end) {
-        world.take_due(when);
+    // Few are born influenced, and no others become so later.
+    let born: Vec<_> = world.influenced().collect();
+    assert!(born.len() < 10);
+    let pass = |world: &mut World, seconds: u64| {
+        let end = world.now() + seconds * 1_000;
+        while let Some(when) = world.next_due_at().filter(|&when| when <= end) {
+            world.take_due(when);
+        }
+        world.set_time(end);
+    };
+    // One at a time, up to four, each for an hour.
+    for count in [0, 1, 2, 3, 4, 4, 4] {
+        assert_eq!(world.fiendish().count(), count);
+        pass(&mut world, if count == 0 { 280 } else { 275 });
     }
-    world.set_time(end);
-    assert_eq!(world.fiendish().count(), 3);
-    assert_eq!(world.influenced().count(), 10);
+    let first = world.fiendish().next().unwrap().0;
+    pass(&mut world, 3_600);
+    assert_eq!(world.forge_stacks(first), 0);
+    assert_eq!(world.fiendish().count(), 4);
+    assert_eq!(world.influenced().collect::<Vec<_>>(), born);
     let (fiend, left) = world.fiendish().next().unwrap();
-    assert!(left > 3_400_000);
+    assert!(left <= 3_600_000);
     let stronger = world.creature(fiend).unwrap();
     assert_eq!((world.forge_stacks(fiend), stronger.health()), (15, 720));
     assert_eq!(stronger.icons().count(), 1);
-    let weak = world.influenced().next().unwrap();
+    let mut all = (0..100).filter_map(|n| {
+        let place = Position::new(100 + n % 20, 120 + n / 20, 7);
+        world.creatures_at(place).next()
+    });
+    let weak = all.find(|&id| world.forge_stacks(id) == 0).unwrap();
+    assert!(world.influence(weak, None));
     let stacks = u32::from(world.forge_stacks(weak));
     assert!((1..=5).contains(&stacks));
     assert!(!world.influence(weak, None), "only once");
@@ -343,8 +363,93 @@ fn monsters_are_touched_and_leave_dust() {
         blow,
         ..Strike::default()
     };
+    let experience = |world: &World| world.creature(me).unwrap().player().unwrap().experience;
+    let before = experience(&world);
+    world.strike(Some(me), Aim::Creature(weak), &strike);
+    let usual = experience(&world) - before;
     world.strike(Some(me), Aim::Creature(fiend), &strike);
-    while world.take_trigger().is_some() {}
+    // Each of the fifteen stacks adds a tenth.
+    assert_eq!((experience(&world) - before - usual) * 2, usual * 5);
+    let mut slivers = Vec::new();
+    while let Some(trigger) = world.take_trigger() {
+        if let Trigger::Death { id, corpse, .. } = trigger
+            && id == fiend
+        {
+            let inside = world.item_of(corpse.unwrap()).unwrap().contents();
+            let inside = world.container(inside.unwrap()).unwrap();
+            slivers.extend(inside.items().map(|it| (it.type_id(), it.look().count)));
+        }
+    }
+    assert_eq!(slivers, [(SLIVER, 5)]);
     let dust = world.forge(me).unwrap().dust;
     assert!((515..=545).contains(&dust), "{dust}");
+}
+
+#[test]
+fn dust_is_for_premium_and_the_same_for_a_party() {
+    for premium in [true, false] {
+        let mut world = world(5);
+        world.define_monster(MonsterKind {
+            key: "rat".into(),
+            name: "Rat".into(),
+            max_health: 200,
+            corpse: CHEST,
+            beast: Some(Box::new(Beast {
+                race: 21,
+                ..Beast::default()
+            })),
+            ..MonsterKind::default()
+        });
+        let ana = smith(&mut world, &[]);
+        let bia = smith(&mut world, &[]);
+        if !premium {
+            let bia = world.creature_mut(bia).unwrap();
+            bia.player_mut().unwrap().premium_until = 0;
+        }
+        world.invite(ana, bia);
+        world.join_party(bia, ana);
+        world.share_experience(ana, true);
+        let hit = |amount| Strike {
+            blow: Blow {
+                amount: Some((amount, amount)),
+                aggressive: true,
+                ..Blow::default()
+            },
+            ..Strike::default()
+        };
+        let mut all = [500, 500];
+        for n in 0..8 {
+            let place = Position::new(106 + n % 4, 106 + n / 4, 7);
+            let rat = world.create_monster("rat", place, None, true).unwrap();
+            assert!(world.influence(rat, Some(5)));
+            world.strike(Some(bia), Aim::Creature(rat), &hit(1));
+            world.strike(Some(ana), Aim::Creature(rat), &hit(90_000));
+            let now = [ana, bia].map(|id| world.forge(id).unwrap().dust);
+            let given = now[0] - all[0];
+            assert!((5..=15).contains(&given), "{given}");
+            assert_eq!(now[1] - all[1], if premium { given } else { 0 });
+            all = now;
+        }
+    }
+}
+
+#[test]
+fn conversions_are_made_anywhere_but_not_fusions() {
+    let mut world = world(1);
+    let me = smith(&mut world, &[(SWORD, 0, 1), (SWORD, 0, 1)]);
+    world.teleport(me, Position::new(110, 110, 7)).unwrap();
+    world.take_events();
+    world.use_forge(me, ForgeOrder::MakeSlivers);
+    assert_eq!(world.has_at_hand(me, SLIVER), 3);
+    let events = world.take_events();
+    assert!(events.contains(&GameEvent::ForgeConverted { id: me }));
+    assert!(!events.contains(&GameEvent::ForgeShown { id: me }));
+    world.set_time(world.now() + 1_000);
+    world.use_forge(me, fuse(SWORD, SWORD, 0, false, false));
+    assert_eq!(has(&world, me), [(SWORD, 0, 2)]);
+    assert!(
+        world
+            .take_events()
+            .contains(&GameEvent::ForgeClosed { id: me })
+    );
 }

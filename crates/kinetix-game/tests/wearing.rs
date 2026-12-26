@@ -367,6 +367,9 @@ fn an_amulet_loses_a_charge_only_for_what_it_stops() {
     hit(&mut world, me, Element::Physical, 100);
     assert_eq!((left(&world), health(&world)), (Some(2), before - 20));
 
+    hit(&mut world, me, Element::Physical, 1);
+    assert_eq!(left(&world), Some(2), "what does no harm wears nothing");
+
     // Bleeding counts each time, and the last charge ends it.
     let bleeding = Affliction {
         work: Work::Damage {

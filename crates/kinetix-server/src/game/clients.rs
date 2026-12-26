@@ -446,6 +446,12 @@ impl Sessions {
                         forge::write_window(session, world, id);
                     }
                 }
+                GameEvent::ForgeConverted { id } => {
+                    if let Some(session) = self.by_player.get_mut(&id) {
+                        forge::write_parts(session, world, id);
+                        forge::write_prices(session, world, id);
+                    }
+                }
                 GameEvent::ForgeClosed { id } => {
                     if let Some(session) = self.by_player.get_mut(&id) {
                         session.write(protocol::forge_closed);

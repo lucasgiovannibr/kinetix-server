@@ -160,6 +160,10 @@ pub enum GameEvent {
     ForgeShown {
         id: CreatureId,
     },
+    /// Dust, slivers or its limit changed without the window of the forge.
+    ForgeConverted {
+        id: CreatureId,
+    },
     ForgeClosed {
         id: CreatureId,
     },
