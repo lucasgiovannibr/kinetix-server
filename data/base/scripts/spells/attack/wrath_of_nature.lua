@@ -8,8 +8,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_SMALLPLANTS)
 combat:setArea(createCombatArea(AREA_CIRCLE6X6))
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 5) * BASE_POWER_SCALE
-	local max = (level / 5) + (maglevel * 10) * BASE_POWER_SCALE
+	local min = player:calculateFlatDamageHealing() + (maglevel * 5) * BASE_POWER_SCALE
+	local max = player:calculateFlatDamageHealing() + (maglevel * 10) * BASE_POWER_SCALE
 	return -min, -max
 end
 

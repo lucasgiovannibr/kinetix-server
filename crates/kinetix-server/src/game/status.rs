@@ -134,7 +134,7 @@ fn skills_of(world: &World, id: CreatureId, player: &Player) -> Skills {
         capacity: player.capacity,
         flat_bonus: small(flat_bonus(player.level)),
         attack: (
-            small(world.weapon_damage(id)),
+            small(world.attack_value(id)),
             client_element(Element::Physical),
         ),
         converted: (small(converted), client_element(element)),

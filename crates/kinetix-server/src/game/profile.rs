@@ -531,7 +531,7 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
         life_leech: [life.0, life.2, life.3, life.4, 0],
         mana_leech: [mana.0, mana.2, mana.3, mana.4, 0],
         flat_bonus: small(flat_bonus(player.level)),
-        damage: small(world.weapon_damage(id)),
+        damage: small(world.attack_value(id)),
         attack: facts.attack,
         skill: (
             CLIENT_SKILLS.get(skill).copied().unwrap_or(CLIENT_MAGIC),

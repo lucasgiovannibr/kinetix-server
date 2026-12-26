@@ -27,28 +27,19 @@ impl Virtue {
 
 const MOST_HARMONY: u8 = 5;
 
-/// What the level alone adds to damage and healing: a fifth of it at first,
-/// less for each stretch of levels.
+/// What the level alone adds to damage and healing (tibia.com, news 6972): one
+/// for every 5 levels up to 500, for every 6 up to 1100, for every 7 up to 1800
+/// and so on, which makes each stretch worth a hundred.
 #[must_use]
 pub fn flat_bonus(level: u32) -> u32 {
-    /// Far above any level.
-    const HIGHEST: u32 = 1_000_000;
-    let level = level.min(HIGHEST);
-    let (mut from, mut threshold, mut stretch, mut tier) = (0, 500, 600, 5.0);
-    let mut before = 0.0;
-    while level >= threshold {
-        // ASSUMED(15.40): each stretch counts from zero, as Canary has it.
-        before += f64::from(threshold) / tier;
-        from = threshold;
-        tier += 1.0;
-        threshold += stretch;
-        stretch += 100;
+    const EACH: u32 = 100;
+    let (mut left, mut levels, mut bonus) = (level, 5, 0);
+    while left >= levels * EACH {
+        left -= levels * EACH;
+        levels += 1;
+        bonus += EACH;
     }
-    let bonus = (before + f64::from(level - from) / tier).ceil();
-    // Never more than the level by much, so it always fits.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let bonus = bonus as u32;
-    bonus
+    bonus + left / levels
 }
 
 impl World {
@@ -178,11 +169,20 @@ mod tests {
 
     #[test]
     fn levels_are_worth_less_as_they_grow() {
-        assert_eq!(flat_bonus(1), 1);
-        assert_eq!(flat_bonus(100), 20);
-        assert_eq!(flat_bonus(499), 100);
-        assert_eq!(flat_bonus(500), 100);
-        assert_eq!(flat_bonus(1100), 100 + 184);
+        let told = [
+            (4, 0),
+            (100, 20),
+            (499, 99),
+            (500, 100),
+            // The example of the official game.
+            (800, 150),
+            (1100, 200),
+            (1800, 300),
+            (2600, 400),
+        ];
+        for (level, bonus) in told {
+            assert_eq!(flat_bonus(level), bonus, "level {level}");
+        }
         assert!(flat_bonus(u32::MAX) > 0);
     }
 }

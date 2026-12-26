@@ -307,7 +307,7 @@ impl World {
         ]
     }
 
-    /// ASSUMED(15.40): every character has 5% for 10% more.
+    /// What every character has (tibia.com, news 8421).
     const OWN_EDGE: Edge = Edge {
         critical_chance: 500,
         critical_damage: 1_000,
@@ -409,41 +409,37 @@ impl World {
     /// The most a block can stop.
     #[must_use]
     pub fn defense(&self, id: CreatureId) -> u32 {
-        const BARE_HANDS: f64 = 7.0;
+        const BARE_HANDS: u32 = 7;
         if let Some(creature) = self.creature(id)
             && let Some(monster) = creature.monster()
         {
             let defense = crate::combat::share(monster.kind.defense, self.forge_defense(id));
             return defense.saturating_add_signed(creature.extra_defense());
         }
-        let Some(player) = self.creature(id).and_then(Creature::player) else {
+        if self.creature(id).and_then(Creature::player).is_none() {
             return 0;
-        };
+        }
         let weapon = self.weapon(id).map(|(_, _, gear)| gear);
-        let extra = weapon.map_or(0.0, |gear| f64::from(gear.extra_defense));
-        let extra = extra + self.perk_defense(id);
-        let (value, skill, scale) = if let Some(shield) = self.shield(id) {
-            (
-                f64::from(shield.defense) + extra,
-                FightSkill::Shielding,
-                0.16,
-            )
+        // What a weapon adds counts only beside a shield.
+        let (value, skill) = if let Some(shield) = self.shield(id) {
+            let more = weapon.map_or(0, |gear| gear.extra_defense.into());
+            let value = u32::from(shield.defense).saturating_add_signed(more);
+            (value, FightSkill::Shielding)
         } else if let Some(weapon) = weapon {
             let skill = match weapon.arm {
                 Arm::Melee(skill) => skill,
                 Arm::Launcher(_) | Arm::Thrown => FightSkill::Distance,
                 _ => FightSkill::Fist,
             };
-            let scale = if weapon.defense > 0 { 0.146 } else { 0.15 };
-            (f64::from(weapon.defense) + extra, skill, scale)
+            (weapon.defense.into(), skill)
         } else {
-            (BARE_HANDS, FightSkill::Fist, 0.15)
+            (BARE_HANDS, FightSkill::Fist)
         };
-        // Who is busy attacking defends half as well.
-        let attacking = self.now < player.swung_at + crate::swing::EVERY && player.swung_at > 0;
-        let factor = if attacking { 0.5 } else { 1.0 };
+        // ASSUMED(15.40): players worked it out from what the client showed in
+        // the balanced mode (the page of formulas of the wiki); when the modes
+        // ended the shields themselves got better (tibia.com, news 8833).
         let skill = f64::from(self.skill_level(id, skill as usize));
-        let defense = (skill / 4.0 + 2.23) * value * factor * scale;
+        let defense = (f64::from(value) + self.perk_defense(id)) * (skill + 10.0) / 40.0;
         // Small and not negative by construction.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let defense = defense.max(0.0) as u32;

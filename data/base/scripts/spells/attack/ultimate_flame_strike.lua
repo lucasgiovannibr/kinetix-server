@@ -8,8 +8,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_FIREATTACK)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_FIRE)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + ((maglevel * 4.5) + 35) * BASE_POWER_SCALE
-	local max = (level / 5) + ((maglevel * 7.3) + 55) * BASE_POWER_SCALE
+	local min = player:calculateFlatDamageHealing() + ((maglevel * 4.5) + 35) * BASE_POWER_SCALE
+	local max = player:calculateFlatDamageHealing() + ((maglevel * 7.3) + 55) * BASE_POWER_SCALE
 	return -min, -max
 end
 

@@ -15,8 +15,8 @@ combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_ENERGY)
 combat:setParameter(COMBAT_PARAM_CHAIN_EFFECT, CONST_ME_CHAIN_LIGHTNING_ENERGY) -- 303
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 2.2 + 12) * BASE_POWER_SCALE
-	local max = (level / 5) + (maglevel * 3.4 + 21) * BASE_POWER_SCALE
+	local min = player:calculateFlatDamageHealing() + (maglevel * 2.2 + 12) * BASE_POWER_SCALE
+	local max = player:calculateFlatDamageHealing() + (maglevel * 3.4 + 21) * BASE_POWER_SCALE
 	return -min, -max
 end
 

@@ -773,6 +773,14 @@ impl World {
         let mut fervor = self.fervor(by, blow, targets);
         self.perk_fervor(by, blow, &mut fervor);
         let mut edge = self.edge(by);
+        // The common attacks of monsters have 1% (tibia.com, news 8421).
+        // ASSUMED(15.40): for as much more as those of characters.
+        if blow.origin == Origin::Melee
+            && self.creature(by).is_some_and(|it| it.monster().is_some())
+        {
+            edge.critical_chance = edge.critical_chance.saturating_add(100);
+            edge.critical_damage = edge.critical_damage.saturating_add(1_000);
+        }
         let stance = self.creature(by).and_then(|it| it.player()?.stance);
         if blow.natural && stance == Some(blow.element) {
             match blow.element {
@@ -829,12 +837,14 @@ impl World {
             return Err(Block::Immunity);
         }
         let mut left = amount;
-        let blocks = self.creatures.get_mut(target).is_some_and(|creature| {
-            let ready = creature.blocks > 0;
-            creature.blocks -= u8::from(ready);
-            ready
-        });
-        if blocks && defended {
+        // Only what can be blocked takes one of the two blocks of a round.
+        let blocks = defended
+            && self.creatures.get_mut(target).is_some_and(|creature| {
+                let ready = creature.blocks > 0;
+                creature.blocks -= u8::from(ready);
+                ready
+            });
+        if blocks {
             let defense = self.defense(target);
             left = left.saturating_sub(self.chance.between(defense / 2, defense));
             if left == 0 {

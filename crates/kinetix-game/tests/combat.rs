@@ -299,6 +299,34 @@ fn hurt(amount: u32) -> Strike {
 }
 
 #[test]
+fn only_two_blows_are_blocked_in_a_round_and_spells_take_no_block() {
+    let mut world = world(&[]);
+    let hero = world.add_creature(knight("Hero", 1, 100, at(5, 5)));
+    live(&mut world, 3);
+    let health = |world: &World| world.creature(hero).unwrap().health();
+    let mut hit = |defended| {
+        let mut strike = hurt(1);
+        strike.blow.defended = defended;
+        let before = health(&world);
+        world.strike(None, Aim::Creature(hero), &strike);
+        before - health(&world)
+    };
+    let spells = [false; 3].map(&mut hit);
+    let blows = [true; 3].map(&mut hit);
+    assert_eq!((spells, blows), ([1; 3], [0, 0, 1]));
+}
+
+#[test]
+fn bare_hands_attack_and_defend_as_the_client_tells() {
+    let mut world = world(&[]);
+    let hero = world.add_creature(knight("Hero", 1, 800, at(5, 5)));
+    // The level gives 150; the rest is 7 x 64 / 28 and 20% more.
+    assert_eq!(world.weapon_damage(hero), (150, 150 + 2 * 19));
+    assert_eq!(world.attack_value(hero), 169);
+    assert_eq!(world.defense(hero), 7 * 70 / 40);
+}
+
+#[test]
 fn hunting_gives_experience_and_loot_and_the_monster_comes_back() {
     let mut world = world(&[]);
     world.define_monster(rat());

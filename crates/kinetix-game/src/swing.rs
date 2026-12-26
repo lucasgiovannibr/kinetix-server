@@ -10,7 +10,7 @@ use kinetix_data::{
 };
 
 use crate::{
-    Creature, CreatureId, GameEvent, Moment, Refusal, Trigger, World,
+    Creature, CreatureId, GameEvent, Moment, Origin, Refusal, Trigger, World,
     agenda::Due,
     combat::{Aim, Blow, Strike, effect},
     inventory::slot,
@@ -293,11 +293,11 @@ impl World {
     /// What the player would attack with now. `None` if it cannot.
     fn prepare(&self, id: CreatureId, target: CreatureId, distance: u16) -> Option<Attack> {
         let player = self.creature(id)?.player()?;
-        let level = player.level / 5;
+        let level = crate::flat_bonus(player.level);
         let Some((worn, type_id, gear)) = self.weapon(id) else {
-            let most = most_damage(0.085, BARE_HANDS, self.skill_level(id, 0), 0);
+            let skill = self.skill_level(id, 0);
             return Some(Attack {
-                strike: blow(Element::Physical, (0, most), None, 0),
+                strike: common(BARE_HANDS, None, skill, level, 100, Origin::Melee),
                 skill: FightSkill::Fist,
                 range: 1,
                 hit_chance: None,
@@ -318,22 +318,15 @@ impl World {
             let chance = chance.saturating_add(self.perk(id, Gain::HitChance) / 100);
             Some(if sharp { 100 } else { chance })
         };
-        let against_player = self.is_pvp(id, target);
         let number = self.worn_handle(id, worn)?.number;
         let place = Place::Body(id, worn);
         match gear.arm {
             Arm::Melee(skill) => {
                 let known = self.skill_level(id, skill as usize);
-                let part = |attack: u16| match attack {
-                    0 => (0, 0),
-                    attack => (level, most_damage(0.085, attack, known, level)),
-                };
-                let first = halve(part(gear.attack.saturating_add(more)), strength);
-                let second = gear
-                    .element
-                    .map(|(element, attack)| (element, halve(part(attack), strength)));
+                let attack = gear.attack.saturating_add(more);
+                let from = Origin::Melee;
                 Some(Attack {
-                    strike: blow(Element::Physical, first, second, 0),
+                    strike: common(attack, gear.element, known, level, strength, from),
                     skill,
                     range,
                     hit_chance: None,
@@ -353,7 +346,7 @@ impl World {
                     hit_chance(Shot::of(shot.missile), shot.max_hit_chance, skill, distance);
                 let element = shot.element.or(gear.element);
                 Some(Attack {
-                    strike: shoot(attack, element, skill, level, strength, against_player)
+                    strike: common(attack, element, skill, level, strength, Origin::Ranged)
                         .flying(shot.missile),
                     skill: FightSkill::Distance,
                     range,
@@ -369,13 +362,13 @@ impl World {
                 let skill = self.skill_level(id, FightSkill::Distance as usize);
                 let chance = hit_chance(Shot::Thrown, 0, skill, distance);
                 Some(Attack {
-                    strike: shoot(
+                    strike: common(
                         gear.attack.saturating_add(more),
                         gear.element,
                         skill,
                         level,
                         strength,
-                        against_player,
+                        Origin::Ranged,
                     )
                     .flying(gear.missile),
                     skill: FightSkill::Distance,
@@ -455,19 +448,29 @@ impl World {
         }
     }
 
-    /// The most damage a common attack with the weapon does.
+    /// The least and the most damage a common attack with the weapon does to
+    /// what has no defense.
     #[must_use]
-    pub fn weapon_damage(&self, id: CreatureId) -> u32 {
+    pub fn weapon_damage(&self, id: CreatureId) -> (u32, u32) {
+        if let Some((_, _, gear)) = self.weapon(id)
+            && gear.arm == Arm::Wand
+        {
+            return (gear.damage.0.into(), gear.damage.1.into());
+        }
         let facts = self.weapon_facts(id);
         let level = self
             .creature(id)
             .and_then(Creature::player)
-            .map_or(0, |player| player.level / 5);
-        let ranged = self
-            .weapon(id)
-            .is_some_and(|(_, _, gear)| matches!(gear.arm, Arm::Launcher(_) | Arm::Thrown));
-        let factor = if ranged { 0.09 } else { 0.085 };
-        most_damage(factor, facts.attack, facts.skill, level)
+            .map_or(0, |player| crate::flat_bonus(player.level));
+        damage_range(facts.attack, facts.skill, level)
+    }
+
+    /// What the client calls the attack value: the damage of a common attack
+    /// on the average.
+    #[must_use]
+    pub fn attack_value(&self, id: CreatureId) -> u32 {
+        let (least, most) = self.weapon_damage(id);
+        least.midpoint(most)
     }
 
     /// Uses up a charge of the weapon, when it has any.
@@ -624,20 +627,18 @@ fn blow(
     }
 }
 
-/// A shot, whose element takes its part of the damage.
-fn shoot(
+/// A common attack, whose element takes its part of the damage.
+fn common(
     attack: u16,
     element: Option<(Element, u16)>,
     skill: u16,
     level: u32,
     strength: u32,
-    against_player: bool,
+    origin: Origin,
 ) -> Strike {
     let extra = element.map_or(0, |(_, attack)| attack);
     let total = attack.saturating_add(extra);
-    let most = most_damage(0.09, total, skill, level);
-    let least = if against_player { level / 2 } else { level };
-    let whole = halve((least, most), strength);
+    let whole = halve(damage_range(total, skill, level), strength);
     let mut strike = blow(Element::Physical, whole, None, 0);
     if let Some((element, extra)) = element
         && extra > 0
@@ -650,7 +651,7 @@ fn shoot(
         strike.blow.amount = Some((whole.0 - second.0, whole.1 - second.1));
         strike.blow.second = Some((element, second));
     }
-    strike.blow.origin = crate::Origin::Ranged;
+    strike.blow.origin = origin;
     strike
 }
 
@@ -661,12 +662,17 @@ fn halve((least, most): (u32, u32), strength: u32) -> (u32, u32) {
     )
 }
 
-fn most_damage(factor: f64, attack: u16, skill: u16, level: u32) -> u32 {
-    let most = factor * f64::from(attack) * f64::from(skill) + f64::from(level);
-    // Not negative, and the conversion stops at the limits of the type.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let most = most.round() as u32;
-    most
+/// The least and the most a common attack does. What the level gives is always
+/// there; the rest goes from nothing to twice the average.
+///
+/// CipSoft gave every attack 20% more when the fighting modes ended (tibia.com,
+/// news 8833).
+/// ASSUMED(15.40): players worked out the average from what the client shows,
+/// for blows and shots alike (the page of formulas of the wiki), but not how
+/// far from it a blow may go.
+fn damage_range(attack: u16, skill: u16, level: u32) -> (u32, u32) {
+    let average = u32::from(attack) * (u32::from(skill) + 4) * 6 / (28 * 5);
+    (level, level.saturating_add(average.saturating_mul(2)))
 }
 
 /// The most a monster does with this skill and attack.
@@ -740,8 +746,8 @@ mod tests {
     #[test]
     fn damage_follows_the_formula() {
         // A knight of level 100 with sword fighting 90 and an attack of 50.
-        assert_eq!(most_damage(0.085, 50, 90, 20), 403);
-        assert_eq!(most_damage(0.085, 0, 90, 20), 20);
+        assert_eq!(damage_range(50, 90, 20), (20, 20 + 2 * 201));
+        assert_eq!(damage_range(0, 90, 20), (20, 20));
     }
 
     #[test]
@@ -754,12 +760,15 @@ mod tests {
     }
 
     #[test]
-    fn an_element_takes_its_part_of_a_shot() {
-        let strike = shoot(30, Some((Element::Fire, 10)), 100, 20, 100, false);
-        let (_, first) = strike.blow.amount.unwrap();
-        let (element, (_, second)) = strike.blow.second.unwrap();
-        assert_eq!(element, Element::Fire);
-        assert_eq!(first + second, 380);
-        assert_eq!(second, 95);
+    fn an_element_takes_its_part_of_an_attack() {
+        for origin in [Origin::Melee, Origin::Ranged] {
+            let strike = common(30, Some((Element::Fire, 10)), 101, 20, 100, origin);
+            let first = strike.blow.amount.unwrap();
+            let (element, second) = strike.blow.second.unwrap();
+            assert_eq!(element, Element::Fire);
+            // What the level gives counts once.
+            assert_eq!((first.0 + second.0, first.1 + second.1), (20, 380));
+            assert_eq!(second, (5, 95));
+        }
     }
 }

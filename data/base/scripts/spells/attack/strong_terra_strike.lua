@@ -8,8 +8,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_CARNIPHILA)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_SMALLEARTH)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + ((maglevel * 2.8) + 16) * BASE_POWER_SCALE
-	local max = (level / 5) + ((maglevel * 4.4) + 28) * BASE_POWER_SCALE
+	local min = player:calculateFlatDamageHealing() + ((maglevel * 2.8) + 16) * BASE_POWER_SCALE
+	local max = player:calculateFlatDamageHealing() + ((maglevel * 4.4) + 28) * BASE_POWER_SCALE
 	return -min, -max
 end
 

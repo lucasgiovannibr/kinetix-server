@@ -17,7 +17,7 @@ function onTargetCreature(creature, target)
 		end
 	end
 
-	local level = player:getLevel() / 5
+	local level = player:calculateFlatDamageHealing()
 	local magicLevel = player:getMagicLevel()
 	local min, max
 	if target:getId() == creature:getId() then

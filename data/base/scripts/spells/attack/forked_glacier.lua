@@ -7,7 +7,7 @@ combat:setParameter(COMBAT_PARAM_TYPE, COMBAT_ICEDAMAGE)
 combat:setParameter(COMBAT_PARAM_CHAIN_EFFECT, CONST_ME_FORKED_GLACIER)
 
 function onGetFormulaValues(player, level, maglevel)
-	local average = (level / 5) + maglevel * (SPELL_BASE_POWER / 26)
+	local average = player:calculateFlatDamageHealing() + maglevel * (SPELL_BASE_POWER / 26)
 	return -(average * 0.9), -(average * 1.1)
 end
 

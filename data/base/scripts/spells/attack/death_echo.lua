@@ -13,17 +13,17 @@ local AREA_5X5 = {
 	{ 1, 1, 1, 1, 1 },
 }
 
-local function averageDamage(level, maglevel)
-	return (level / 5) + maglevel * (SPELL_BASE_POWER / 26)
+local function averageDamage(player, maglevel)
+	return player:calculateFlatDamageHealing() + maglevel * (SPELL_BASE_POWER / 26)
 end
 
 function onGetDeathEchoFirstValues(player, level, maglevel)
-	local average = averageDamage(level, maglevel)
+	local average = averageDamage(player, maglevel)
 	return -(average * 0.9), -(average * 1.1)
 end
 
 function onGetDeathEchoSecondValues(player, level, maglevel)
-	local average = averageDamage(level, maglevel) * SECOND_IMPACT_FACTOR
+	local average = averageDamage(player, maglevel) * SECOND_IMPACT_FACTOR
 	return -(average * 0.9), -(average * 1.1)
 end
 

@@ -149,7 +149,7 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
         )
     })?;
     natives.ask("damage_of_weapon", |world, who: Who| {
-        world.weapon_damage(who.0)
+        world.weapon_damage(who.0).1
     })?;
     natives.change("wear_charge", |world, who: Who| world.wear_charge(who.0))?;
     natives.change("note_supply", |world, (who, type_id): (Who, u16)| {

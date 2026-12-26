@@ -20,7 +20,7 @@ combat:setArea(createCombatArea({
 
 -- The magic damage model of the new spells: an average of base power / 26 for each magic level.
 function onGetFormulaValues(player, level, maglevel)
-	local average = (level / 5) + maglevel * (SPELL_BASE_POWER / 26)
+	local average = player:calculateFlatDamageHealing() + maglevel * (SPELL_BASE_POWER / 26)
 	return -(average * 0.9), -(average * 1.1)
 end
 
