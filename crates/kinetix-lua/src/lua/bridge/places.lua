@@ -464,6 +464,11 @@ function Game.getLadderIds()
 	return ladders
 end
 
+-- What one trains with, and how well, in percent.
+function Game.getDummies()
+	return native.dummies()
+end
+
 -- Only tiles the map already has.
 function Game.createTile(x, y, z)
 	return Tile(x, y, z) or error("Game.createTile of a new tile does not exist in Kinetix yet", 2)

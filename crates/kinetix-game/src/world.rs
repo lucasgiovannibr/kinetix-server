@@ -446,6 +446,7 @@ impl World {
         };
         let from = std::mem::replace(&mut creature.position, to);
         self.grid.remove(from, id);
+        self.set_training(id, false);
         self.settle_on_tile(id);
         self.events.push(GameEvent::Moved {
             id,

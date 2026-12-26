@@ -73,7 +73,7 @@ pub use frame::{
     Cipher, FrameError, HEADER_LENGTH, MAX_PAYLOAD, Opener, Sealer, body_length, open_plain,
     seal_plain,
 };
-pub use friends::{FriendRequest, FriendView, friend, friend_groups, friend_moved};
+pub use friends::{FriendRequest, FriendStatus, FriendView, friend, friend_groups, friend_moved};
 pub use handling::{
     Assigned, FoundView, Handling, assigned_containers, depot_list, depot_search_closed,
     found_in_depot, looted,

@@ -1,6 +1,8 @@
 // Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 // SPDX-License-Identifier: GPL-2.0-only
 
+use std::collections::HashMap;
+
 use kinetix_core::{Attribute, Attributes, ItemPlace};
 use kinetix_data::{
     gear::{Ammunition, Arm, FightSkill, Gear},
@@ -219,6 +221,10 @@ fn add_types(natives: &Natives<'_>) -> mlua::Result<()> {
         let types = world.item_types();
         let has_role = |&id: &u16| types.get(id).is_some_and(|kind| role(kind.role) == name);
         (0..=u16::MAX).filter(has_role).collect::<Vec<_>>()
+    })?;
+    // How well one trains with each dummy, by type.
+    natives.ask("dummies", |world, ()| {
+        world.item_types().dummies().collect::<HashMap<_, _>>()
     })?;
     // One fact about a type; nothing for a type that does not exist.
     natives.add("type", |lua, (type_id, what): (u16, String)| {

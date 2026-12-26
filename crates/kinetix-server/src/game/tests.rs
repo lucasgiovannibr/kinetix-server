@@ -1413,6 +1413,16 @@ async fn friends_are_found_saved_and_told_when_they_come() {
     let far = character(2, 1035);
     let _bob = enter((&mut game, &mut requests), 2, far).await;
     assert_eq!(drain(&mut ana), [MOVED, 2, 0, 0, 0, 1]);
+    // Training has a state of its own, told only when it changes.
+    let there = game.world.borrow().player_of(2).unwrap();
+    for (trains, status) in [(true, 3), (false, 1)] {
+        for _ in 0..2 {
+            game.world.borrow_mut().set_training(there, trains);
+        }
+        game.scripts.settle(game.now());
+        game.flush();
+        assert_eq!(drain(&mut ana), [MOVED, 2, 0, 0, 0, status]);
+    }
     say(&mut game, 2, ClientMessage::Quit);
     assert_eq!(drain(&mut ana), [MOVED, 2, 0, 0, 0, 0]);
     say(&mut game, 1, ClientMessage::Quit);

@@ -1,4 +1,17 @@
-local exhaustionTime = 10
+-- Counted from the start. ASSUMED(15.40): only players tell of these seconds.
+local exhaustionTime = 30
+
+-- What a charge is worth, against a hit in a fight. ASSUMED(15.40): counted by
+-- players (tibiaplan.com); the weapons they need for each level agree with it.
+local triesPerCharge = {
+	[SKILL_FIST] = 7.2,
+	[SKILL_CLUB] = 7.2,
+	[SKILL_SWORD] = 7.2,
+	[SKILL_AXE] = 7.2,
+	[SKILL_DISTANCE] = 4.32,
+	[SKILL_SHIELD] = 14.4,
+}
+local manaPerCharge = 600
 
 local exerciseWeaponsTable = {
 	-- MELE
@@ -70,7 +83,7 @@ local function exerciseTrainingEvent(playerId, tilePosition, weaponId, dummyId)
 		return false
 	end
 
-	if player:isTraining() == 0 then
+	if not player:isTraining() then
 		player:sendTextMessage(MESSAGE_FAILURE, "You have stopped training.")
 		return leaveExerciseTraining(playerId, targetItem)
 	end
@@ -111,9 +124,14 @@ local function exerciseTrainingEvent(playerId, tilePosition, weaponId, dummyId)
 	local rate = dummies[dummyId] / 100
 	local isMagic = exerciseWeaponsTable[weaponId].skill == SKILL_MAGLEVEL
 	if isMagic then
-		player:addManaSpent(600 * rate)
+		player:addManaSpent(manaPerCharge * rate)
 	else
-		player:addSkillTries(exerciseWeaponsTable[weaponId].skill, 7 * rate)
+		-- What does not make a whole try counts for the next hits.
+		local skill = exerciseWeaponsTable[weaponId].skill
+		local tries = triesPerCharge[skill] * rate + (trainingData.rest or 0)
+		local whole = math.floor(tries + 1e-6)
+		trainingData.rest = tries - whole
+		player:addSkillTries(skill, whole)
 	end
 
 	weapon:setAttribute(ITEM_ATTRIBUTE_CHARGES, (weaponCharges - 1))
@@ -158,6 +176,10 @@ function exerciseTraining.onUse(player, item, fromPosition, target, toPosition, 
 
 	local targetItem = Item(target.uid)
 	if targetItem and isDummy(targetId) then
+		-- What it did since then, such as using this, ended the last training.
+		if _G.OnExerciseTraining[playerId] and not player:isTraining() then
+			leaveExerciseTraining(playerId)
+		end
 		if _G.OnExerciseTraining[playerId] then
 			player:sendTextMessage(MESSAGE_FAILURE, "You are already training!")
 			return true

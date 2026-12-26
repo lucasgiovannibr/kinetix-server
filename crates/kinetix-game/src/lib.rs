@@ -131,7 +131,7 @@ pub use festival::Festivity;
 pub use forge::{
     Forge, ForgeOrder, ForgeStock, Forging, Luck, TierCost, Work as ForgeWork, forge_costs,
 };
-pub use friends::{COMMON_GROUPS, Friend, Friends};
+pub use friends::{COMMON_GROUPS, Friend, Friends, Presence};
 pub use gathering::{Gathering, MOST_LISTED, Purpose};
 pub use growth::{Prized, Rates};
 pub use guild::Emblem;

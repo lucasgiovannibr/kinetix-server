@@ -3,8 +3,8 @@
 
 //! The list of friends of a player and the windows of chat it opens itself.
 
-use kinetix_game::{COMMON_GROUPS, Channel, CreatureId, Friend, World};
-use kinetix_protocol::{self as protocol, FriendRequest, FriendView};
+use kinetix_game::{COMMON_GROUPS, Channel, CreatureId, Friend, Presence, World};
+use kinetix_protocol::{self as protocol, FriendRequest, FriendStatus, FriendView};
 use tracing::warn;
 
 use super::{Game, mail::Sought, session::Session};
@@ -104,15 +104,22 @@ pub fn write_groups(session: &mut Session, world: &World, id: CreatureId) {
     session.write(|writer| protocol::friend_groups(writer, &groups, free));
 }
 
+pub fn status(presence: Presence) -> FriendStatus {
+    match presence {
+        Presence::Away => FriendStatus::Offline,
+        Presence::Here => FriendStatus::Online,
+        Presence::Training => FriendStatus::Training,
+    }
+}
+
 fn write_one(session: &mut Session, world: &World, viewer: CreatureId, friend: &Friend) {
-    let there = world.player_of(friend.character);
     let view = FriendView {
         character: friend.character,
         name: &friend.name,
         description: &friend.description,
         icon: friend.icon,
         notify: friend.notify,
-        is_here: there.is_some_and(|there| !world.hides_from(there, viewer)),
+        status: status(world.presence(friend.character, viewer)),
     };
     session.write(|writer| protocol::friend(writer, view, friend.group_numbers()));
 }

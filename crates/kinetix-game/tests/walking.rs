@@ -10,7 +10,7 @@ use kinetix_data::{
     map::BaseMap,
     otbm::{RawDetails, RawItem, RawTile},
 };
-use kinetix_game::{Creature, CreatureId, GameEvent, World, step_duration};
+use kinetix_game::{Creature, CreatureId, CreatureKind, GameEvent, World, step_duration};
 
 const GRASS: u16 = 1;
 const WALL: u16 = 2;
@@ -293,4 +293,17 @@ fn faster_creatures_and_better_grounds_take_less_time() {
     assert!(step_duration(110, 100) < step_duration(110, 150));
     assert_eq!(step_duration(110, 0), step_duration(110, 150));
     assert!(step_duration(1, u16::MAX) > 0 && step_duration(u16::MAX, 1) == 50);
+}
+
+#[test]
+fn who_moves_stops_training() {
+    let (mut world, _) = world(meadow(7), at(0, 0, 7));
+    let mut creature = Creature::new("Trainee", at(2, 2, 7), 100);
+    creature.kind = CreatureKind::Player(Box::default());
+    let id = world.add_creature(creature);
+    world.set_training(id, true);
+    world.turn(id, Direction::East);
+    assert!(world.is_training(id));
+    world.teleport(id, at(3, 3, 7)).unwrap();
+    assert!(!world.is_training(id));
 }

@@ -410,11 +410,11 @@ pub enum GameEvent {
     FriendGroupsChanged {
         id: CreatureId,
     },
-    /// A friend came into the world or left it.
+    /// A friend came into the world, left it, or began or ended training.
     FriendMoved {
         id: CreatureId,
         character: u32,
-        is_here: bool,
+        presence: crate::Presence,
     },
     /// The message of a guild is another.
     MottoChanged {

@@ -112,6 +112,15 @@ impl World {
                 self.try_quick_loot(id, around, (spot, stack, type_id))
             }
         });
+        // By the news of CipSoft that brought the dummies (tibia.com, 4577),
+        // moving, taking and using things ends training; windows do not.
+        let is_window = matches!(
+            intent,
+            Intent::Offer(..) | Intent::Browse(_) | Intent::OpenPodium(..)
+        );
+        if result.is_ok() && !is_window {
+            self.set_training(id, false);
+        }
         let result = match (result, intent.spot()) {
             (Err(Refusal::TooFarAway), Spot::Tile(target)) if may_walk => {
                 self.approach(id, target, intent, now)

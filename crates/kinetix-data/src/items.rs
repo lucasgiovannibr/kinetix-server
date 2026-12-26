@@ -273,6 +273,8 @@ pub struct ItemTypes {
     /// What mastering a weapon teaches, by its number in the list of those.
     proficiencies: HashMap<u16, u16, FxBuildHasher>,
     beds: HashMap<u16, Bed, FxBuildHasher>,
+    /// How well one trains with each dummy, in percent.
+    dummies: HashMap<u16, u16, FxBuildHasher>,
 }
 
 impl ItemTypes {
@@ -447,6 +449,11 @@ impl ItemTypes {
         self.proficiencies.insert(id, number);
     }
 
+    /// What one can train with, and how well, in percent.
+    pub fn dummies(&self) -> impl Iterator<Item = (u16, u16)> {
+        self.dummies.iter().map(|(&id, &rate)| (id, rate))
+    }
+
     /// What is known about half of a bed.
     #[must_use]
     pub fn bed(&self, id: u16) -> Option<Bed> {
@@ -617,6 +624,15 @@ impl ItemTypes {
                     self.proficiencies.extend(ids);
                 }
                 match key.to_ascii_lowercase().as_str() {
+                    // It comes inside the line that says it is a dummy.
+                    "rate" => {
+                        let rate = parse(&value)?;
+                        for id in ids.clone() {
+                            if self.get(id).is_some_and(|kind| kind.role == Role::Dummy) {
+                                self.dummies.insert(id, rate);
+                            }
+                        }
+                    }
                     "stopduration" if value.trim() == "1" => self.pauses.extend(ids.clone()),
                     "transformequipto" => {
                         let worn = parse(&value)?;
@@ -1010,6 +1026,21 @@ mod tests {
             (Extra::Nothing, Layer::Bottom)
         );
         assert!(items.get(103).is_none());
+    }
+
+    #[test]
+    fn dummies_tell_how_well_one_trains() {
+        let mut items = ItemTypes::default();
+        for id in [10, 11, 12] {
+            items.insert(id, ItemType::default());
+        }
+        let file = br#"<items>
+            <item id="10"><attribute key="type" value="dummy"><attribute key="rate" value="110"/></attribute></item>
+            <item id="11"><attribute key="rate" value="50"/></item>
+            <item id="12"><attribute key="type" value="dummy"/></item>
+        </items>"#;
+        items.apply_xml(file).unwrap();
+        assert_eq!(items.dummies().collect::<Vec<_>>(), [(10, 110)]);
     }
 
     #[test]

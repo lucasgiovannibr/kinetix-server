@@ -177,6 +177,8 @@ impl World {
 
     /// Takes what a spell costs and starts its waits.
     pub fn pay_cast(&mut self, id: CreatureId, rules: &SpellRules) {
+        // So does the news that brought the dummies.
+        self.set_training(id, false);
         let rules = &self.altered(id, rules);
         let cost = self.spell_cost(id, rules);
         // It was checked before casting; a script may have spent it since.

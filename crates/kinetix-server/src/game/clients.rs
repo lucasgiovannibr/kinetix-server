@@ -839,9 +839,10 @@ impl Sessions {
                 GameEvent::FriendMoved {
                     id,
                     character,
-                    is_here,
+                    presence,
                 } => self.tell_self(world, id, |session, _, _| {
-                    session.write(|writer| protocol::friend_moved(writer, character, is_here));
+                    let status = friends::status(presence);
+                    session.write(|writer| protocol::friend_moved(writer, character, status));
                 }),
                 GameEvent::ChannelTaken { id, number } => {
                     // Who is sent away by a player is told of in another way.

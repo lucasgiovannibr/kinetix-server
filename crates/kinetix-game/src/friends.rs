@@ -53,6 +53,24 @@ impl Friends {
     }
 }
 
+/// Whether someone is in the world, as friends see it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presence {
+    Away,
+    Here,
+    /// Uses an exercise weapon on a dummy.
+    Training,
+}
+
+impl Presence {
+    fn of(player: &crate::Player) -> Self {
+        match player.trains {
+            true => Self::Training,
+            false => Self::Here,
+        }
+    }
+}
+
 fn shortened(text: &str, most: usize) -> Box<str> {
     text.chars()
         .filter(|it| !it.is_control())
@@ -76,12 +94,13 @@ impl World {
         player.is_some_and(|player| player.is_premium(self.unix_time()))
     }
 
-    /// Whether a character is in the world.
+    /// What the list of `viewer` shows about a character.
     #[must_use]
-    pub fn is_present(&self, character: u32) -> bool {
-        self.players()
-            .filter_map(|(_, creature)| creature.player())
-            .any(|player| player.character == character)
+    pub fn presence(&self, character: u32, viewer: CreatureId) -> Presence {
+        self.player_of(character)
+            .filter(|&there| !self.hides_from(there, viewer))
+            .and_then(|there| self.creature(there)?.player())
+            .map_or(Presence::Away, Presence::of)
     }
 
     /// Adds a character to the list of a player.
@@ -206,14 +225,16 @@ impl World {
         self.emit(GameEvent::FriendGroupsChanged { id });
     }
 
-    /// Tells whoever has a player as a friend that it came or left.
+    /// Tells whoever has a player as a friend that it came or left, or what it
+    /// does now.
     pub(crate) fn tell_friends(&mut self, of: CreatureId, is_here: bool) {
-        let Some(character) = self
-            .creature(of)
-            .and_then(Creature::player)
-            .map(|player| player.character)
-        else {
+        let Some(player) = self.creature(of).and_then(Creature::player) else {
             return;
+        };
+        let character = player.character;
+        let presence = match is_here {
+            true => Presence::of(player),
+            false => Presence::Away,
         };
         let has_it = |creature: &Creature| {
             creature.player().is_some_and(|player| {
@@ -232,7 +253,7 @@ impl World {
             self.emit(GameEvent::FriendMoved {
                 id,
                 character,
-                is_here,
+                presence,
             });
         }
     }

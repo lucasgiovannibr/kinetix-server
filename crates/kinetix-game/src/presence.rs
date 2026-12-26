@@ -30,8 +30,11 @@ impl World {
 
     /// Whether what it does goes on by itself, as when it trains.
     pub fn set_training(&mut self, id: CreatureId, trains: bool) {
-        if let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) {
-            player.trains = trains;
+        let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) else {
+            return;
+        };
+        if std::mem::replace(&mut player.trains, trains) != trains {
+            self.tell_friends(id, true);
         }
     }
 

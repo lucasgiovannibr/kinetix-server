@@ -60,8 +60,9 @@ impl World {
         } else {
             Err(Refusal::Exhausted)
         };
-        if let Err(reason) = result {
-            self.refuse(id, reason);
+        match result {
+            Ok(()) => self.set_training(id, false),
+            Err(reason) => self.refuse(id, reason),
         }
     }
 

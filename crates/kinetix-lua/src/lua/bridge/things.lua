@@ -612,6 +612,11 @@ end
 
 function Item:hasAttribute(key)
 	local name = attribute(key)
+	if name == "charges" then
+		-- Counted with the item, not kept among its attributes.
+		local kind = native.item(self, "type")
+		return kind ~= nil and (native.type(kind, "charged") or native.type(kind, "charges") > 0)
+	end
 	return name ~= nil and native.attribute(self, name) ~= nil
 end
 

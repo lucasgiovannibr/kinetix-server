@@ -47,6 +47,16 @@ impl FriendRequest {
     }
 }
 
+/// As `BUDDY_STATUS` of the 15.40 client numbers them. It also knows 2, still
+/// to be accepted, and 4 and 5, which it shows as here and away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FriendStatus {
+    Offline = 0,
+    Online = 1,
+    /// Shown as "Exercise Dummy Training".
+    Training = 3,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FriendView<'a> {
     pub character: u32,
@@ -54,14 +64,14 @@ pub struct FriendView<'a> {
     pub description: &'a str,
     pub icon: u8,
     pub notify: bool,
-    pub is_here: bool,
+    pub status: FriendStatus,
 }
 
 pub fn friend(writer: &mut Writer, friend: FriendView<'_>, groups: impl IntoIterator<Item = u8>) {
     writer.u8(0xD2).u32(friend.character);
     writer.text(friend.name).text(friend.description);
     writer.u32(friend.icon.into()).bool(friend.notify);
-    writer.bool(friend.is_here);
+    writer.u8(friend.status as u8);
     let groups: Vec<u8> = groups.into_iter().collect();
     writer.u8(u8::try_from(groups.len()).unwrap_or(u8::MAX));
     for group in groups.into_iter().take(u8::MAX.into()) {
@@ -69,9 +79,9 @@ pub fn friend(writer: &mut Writer, friend: FriendView<'_>, groups: impl IntoIter
     }
 }
 
-/// A friend came into the world or left it.
-pub fn friend_moved(writer: &mut Writer, character: u32, is_here: bool) {
-    writer.u8(0xD3).u32(character).bool(is_here);
+/// A friend came into the world, left it, or began or ended training.
+pub fn friend_moved(writer: &mut Writer, character: u32, status: FriendStatus) {
+    writer.u8(0xD3).u32(character).u8(status as u8);
 }
 
 /// Number, name and whether the player made it; then how many it may add.
@@ -109,17 +119,19 @@ mod tests {
             description: "x",
             icon: 3,
             notify: false,
-            is_here: true,
+            status: FriendStatus::Online,
         };
         friend(&mut writer, view, [2]);
         friend_groups(&mut writer, &[(1, "E", false)], 5);
-        friend_moved(&mut writer, 7, false);
+        friend_moved(&mut writer, 7, FriendStatus::Offline);
+        friend_moved(&mut writer, 7, FriendStatus::Training);
         let expected = [
             &[
                 0xD2, 7, 0, 0, 0, 1, 0, b'A', 1, 0, b'x', 3, 0, 0, 0, 0, 1, 1, 2,
             ][..],
             &[0xD4, 1, 1, 1, 0, b'E', 0, 5],
             &[0xD3, 7, 0, 0, 0, 0],
+            &[0xD3, 7, 0, 0, 0, 3],
         ];
         assert_eq!(writer.into_bytes(), expected.concat());
     }
