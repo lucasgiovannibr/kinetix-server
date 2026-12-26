@@ -175,6 +175,8 @@ pub struct ItemType {
     pub blocks_sight: bool,
     /// High enough to help climbing when piled up.
     pub raised: bool,
+    /// Who looks at it sees what is below.
+    pub overlooked: bool,
     /// Players can carry it.
     pub takeable: bool,
     pub wear: Option<Wear>,
@@ -940,7 +942,7 @@ fn read_flags(id: u16, flags: Fields<'_>) -> Result<ItemType, ItemsError> {
                 });
                 continue;
             }
-            2..=6 | 9 | 12..=16 | 18 | 19 | 37 | 38 | 42 | 43 | 46 | 53..=57 => {}
+            2..=6 | 9 | 12..=16 | 18 | 19 | 33 | 37 | 38 | 42 | 43 | 46 | 53..=57 => {}
             _ => continue,
         }
         if value.number()? == 0 {
@@ -956,6 +958,7 @@ fn read_flags(id: u16, flags: Fields<'_>) -> Result<ItemType, ItemsError> {
             15 => item.blocks_sight = true,
             16 => item.avoided = true,
             18 => item.takeable = true,
+            33 => item.overlooked = true,
             37 | 38 => item.packs = true,
             42 | 43 => item.role = Role::Corpse,
             6 => found(0, Extra::Count),
@@ -1014,6 +1017,7 @@ mod tests {
         file = object(100, &[0x0A, 0x03, 0x08, 0x96, 0x01, 0x68, 0x01]);
         file.extend(object(101, &[0x30, 0x01]));
         file.extend(object(102, &[0x30, 0x00, 0x18, 0x01]));
+        file.extend(object(104, &[0x18, 0x01, 0x88, 0x02, 0x01]));
         let items = ItemTypes::from_appearances(&file).unwrap();
 
         let ground = items.get(100).unwrap();
@@ -1025,6 +1029,8 @@ mod tests {
             (bottom.extra, bottom.layer),
             (Extra::Nothing, Layer::Bottom)
         );
+        assert!(!bottom.overlooked);
+        assert!(items.get(104).unwrap().overlooked);
         assert!(items.get(103).is_none());
     }
 

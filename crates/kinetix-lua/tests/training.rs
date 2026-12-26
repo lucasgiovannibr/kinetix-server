@@ -22,6 +22,7 @@ const GRASS: u16 = 106;
 const SWORD: u16 = 28_552;
 const ROD: u16 = 28_556;
 const DUMMY: u16 = 28_558;
+const CARPET: u16 = 5_589;
 const EXPERT_DUMMY: u16 = 28_559;
 const PROTECTION: u32 = 1;
 const BACK: u8 = 3;
@@ -46,10 +47,15 @@ fn start() -> Game {
                 2 => Some(DUMMY),
                 _ => None,
             };
-            let items = [GRASS].into_iter().chain(dummy).map(|type_id| RawItem {
-                type_id,
-                details: None,
-            });
+            let carpet = (x == 2).then_some(CARPET);
+            let items = [GRASS]
+                .into_iter()
+                .chain(carpet)
+                .chain(dummy)
+                .map(|type_id| RawItem {
+                    type_id,
+                    details: None,
+                });
             RawTile {
                 position: at(x),
                 flags: if x < 4 { PROTECTION } else { 0 },
@@ -155,6 +161,19 @@ fn each_hit_takes_a_charge_and_trains() {
     charges(&game, SWORD, 495);
     // A charge is worth 7.2 hits.
     assert_eq!(tries_of_all(&game), before + 36);
+}
+
+#[test]
+#[ignore = "needs the content of the server"]
+fn a_dummy_on_a_carpet_can_be_used() {
+    let mut game = start();
+    carry(&mut game, SWORD);
+    // The client takes the carpet for what one points at, as in the guild of
+    // the adventurers.
+    train(&mut game, SWORD, 2, CARPET);
+    game.live(100);
+    assert!(game.world.borrow().is_training(game.player));
+    charges(&game, SWORD, 499);
 }
 
 #[test]

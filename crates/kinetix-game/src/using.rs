@@ -346,7 +346,7 @@ impl World {
         let Spot::Tile(position) = spot else {
             return self.point(id, spot, stack, type_id);
         };
-        self.point(id, spot, stack, type_id).or_else(|| {
+        let pointed = self.point(id, spot, stack, type_id).or_else(|| {
             // Whatever is on top, as the client may be a step behind.
             let count = self.stack(position)?.count();
             let below = self.items_below(position);
@@ -356,7 +356,29 @@ impl World {
                 count.checked_sub(1)?
             };
             self.point_at(position, top)
-        })
+        });
+        let pointed = pointed?;
+        let marked = pointed.marks.action_id | pointed.marks.unique_id != 0;
+        if marked || self.layer(pointed.marks.type_id) != Layer::Border {
+            return Some(pointed);
+        }
+        Some(self.standing_over(&pointed).unwrap_or(pointed))
+    }
+
+    /// The uppermost fixed thing over what was pointed at. A client points at
+    /// the ground or its border even when a statue or a wall stands there.
+    /// ASSUMED(15.40): what the official client points at then is not known.
+    pub(crate) fn standing_over(&self, pointed: &Pointed) -> Option<Pointed> {
+        let Source::Tile(position, index) = pointed.source else {
+            return None;
+        };
+        let stands = |type_id| {
+            let kind = self.types.get(type_id);
+            kind.is_some_and(|kind| kind.layer == Layer::Bottom && !kind.overlooked)
+        };
+        let stack = self.stack(position)?.enumerate().skip(index + 1);
+        let over = stack.filter(|(_, item)| stands(item.type_id())).last();
+        self.point_at(position, over?.0)
     }
 
     pub(crate) fn pointed_item(&self, pointed: &Pointed) -> Option<ItemRef<'_>> {

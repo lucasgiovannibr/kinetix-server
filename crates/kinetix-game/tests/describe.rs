@@ -48,6 +48,8 @@ const FILE: &str = r#"<items>
 <item id="16" name="amulet of loss" article="an"><attribute key="showcharges" value="1"/>
   <attribute key="charges" value="5"/><attribute key="absorbpercentdeath" value="-10"/>
   <attribute key="showattributes" value="1"/></item>
+<item id="20" article="a" name="carpet"/><item id="21" article="a" name="statue"/>
+<item id="22" article="a" name="shadow"/>
 </items>"#;
 
 fn at(x: u16, y: u16) -> Position {
@@ -87,13 +89,28 @@ fn world() -> World {
             ..thing
         },
     );
+    for (id, layer) in [
+        (20, Layer::Border),
+        (21, Layer::Bottom),
+        (22, Layer::Bottom),
+    ] {
+        let kind = ItemType {
+            layer,
+            overlooked: id == 22,
+            ..ItemType::default()
+        };
+        types.insert(id, kind);
+    }
     types.apply_xml(FILE.as_bytes()).unwrap();
     let tiles = (0..20 * 20).map(|n| RawTile {
         position: at(n % 20, n / 20),
-        items: vec![RawItem {
-            type_id: 1,
-            details: None,
-        }],
+        items: if n == 0 { &[1, 20, 21, 22][..] } else { &[1] }
+            .iter()
+            .map(|&type_id| RawItem {
+                type_id,
+                details: None,
+            })
+            .collect(),
         ..RawTile::default()
     });
     let map = BaseMap::from_tiles(&tiles.collect::<Vec<_>>(), &types).unwrap();
@@ -189,6 +206,19 @@ fn what_is_inside_or_written_is_told() {
         seen(15, 1, &text, 6),
         "You see a sign.\nYou are too far away to read it."
     );
+}
+
+#[test]
+fn what_stands_on_a_carpet_is_seen_before_it() {
+    let mut world = world();
+    let ana = person(&mut world, "Ana", 5);
+    // Clients point at the floor, or at its border, below fixed things.
+    for (stack, pointed) in [(0, 1), (1, 20), (2, 21)] {
+        world.look(ana, Spot::Tile(at(0, 0)), stack, pointed);
+        assert_eq!(told(&mut world), "You see a statue.");
+    }
+    world.look(ana, Spot::Tile(at(0, 0)), 3, 22);
+    assert_eq!(told(&mut world), "You see a shadow.");
 }
 
 #[test]

@@ -8,7 +8,7 @@ use std::fmt::{Display, Write as _};
 use kinetix_core::{Attribute, Attributes, Element, Position, Spot};
 use kinetix_data::{
     gear::{Ammunition, Arm, FightSkill, Gear},
-    items::{Extra, ItemTypes, Role},
+    items::{Extra, ItemTypes, Layer, Role},
     notes::Notes,
 };
 
@@ -113,6 +113,10 @@ impl World {
             _ => true,
         };
         let pointed = self.aimed_item(id, spot, stack, type_id).filter(|_| sees);
+        let pointed = pointed.map(|pointed| match self.layer(pointed.marks.type_id) {
+            Layer::Ground | Layer::Border => self.standing_over(&pointed).unwrap_or(pointed),
+            _ => pointed,
+        });
         match pointed.and_then(|pointed| self.describe_pointed(id, &pointed)) {
             Some(text) => self.tell(id, MessageKind::Look, &format!("You see {text}")),
             None => self.refuse(id, Refusal::NotPossible),
