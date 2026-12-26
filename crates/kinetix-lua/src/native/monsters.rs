@@ -62,14 +62,14 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
     natives.change("start_raid", |world, name: String| {
         world.start_raid(&name).err().map(|refusal| match refusal {
             RaidRefusal::Unknown => 70,
-            RaidRefusal::AnotherIsRunning => 71,
+            RaidRefusal::AlreadyComing => 71,
         })
     })?;
     // Name, whether it is there now, in how many seconds it comes and whether
     // players are told.
     natives.ask("raids", |world, (): ()| {
         let raids = world.raids().map(|news| {
-            let seconds = news.starts_in.map(|time| (time / 1000).to_string());
+            let seconds = news.starts_in.map(|seconds| seconds.to_string());
             vec![
                 news.raid.name.to_string(),
                 news.is_running.to_string(),
@@ -79,18 +79,24 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
         });
         raids.collect::<Vec<_>>()
     })?;
+    // Seconds from midnight of unix time to the server save.
+    natives.change("set_server_save", |world, seconds: u32| {
+        world.set_server_save(seconds.into());
+    })?;
     // Name and place of the monsters of a raid.
     natives.ask("raid_monsters", |world, name: String| {
         let raid = world.raids().find(|news| *news.raid.name == *name);
         let steps = raid.map_or(&[][..], |news| &news.raid.steps);
         let mut monsters = Vec::new();
         for step in steps {
-            if let Happening::Arrival {
-                area,
+            if let Happening::Wave {
+                areas,
                 monsters: bands,
             } = &step.what
             {
-                let (from, to) = *area;
+                let Some((from, to)) = areas.first() else {
+                    continue;
+                };
                 let middle = [from.x.midpoint(to.x), from.y.midpoint(to.y), from.z.into()];
                 monsters.extend(bands.iter().map(|band| {
                     let place = middle.iter().map(ToString::to_string);

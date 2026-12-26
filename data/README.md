@@ -7,7 +7,7 @@ Tudo o que o servidor usa fica nesta pasta. O `config.toml` só diz onde ela est
 | `scripts/`, `lib/` | Scripts escritos para o Kinetix. Respondem antes dos outros |
 | `base/` | Biblioteca, magias, runas, loja, janelas e comandos |
 | `global/` | Missões, alavancas, chefes e acontecimentos do mundo |
-| `monsters/`, `npcs/`, `raids/` | Monstros, NPCs e invasões |
+| `monsters/`, `npcs/`, `raids/` | Monstros, NPCs e invasões. Como escrever uma invasão: [raids/README.md](raids/README.md) |
 | `items/` | Regras dos itens, roupas, montarias, familiares e imbuements |
 | `world/` | Mapa e o que nasce nele |
 | `settings.lua` | Opções que os scripts de `base` e `global` consultam |
@@ -32,10 +32,11 @@ map = ["otservbr.otbm", "custom/otservbr-custom.otbm", "custom/make-believe.otbm
 
 ## Créditos
 
-`base`, `global`, `monsters`, `npcs`, `raids`, `items` e `world` vêm do [Canary](https://github.com/opentibiabr/canary), da OpenTibiaBR e seus colaboradores, sob GPL-2.0. A cópia foi feita em 25 de dezembro de 2026, a partir de uma versão modificada dele. O que mudou aqui:
+`base`, `global`, `monsters`, `npcs`, `items` e `world` vêm do [Canary](https://github.com/opentibiabr/canary), da OpenTibiaBR e seus colaboradores, sob GPL-2.0. A cópia foi feita em 25 de dezembro de 2026, a partir de uma versão modificada dele. O que mudou aqui:
 
 - as pastas têm outra organização e os scripts apontam para ela;
 - saiu o que o servidor já faz sozinho ou não usa;
-- erros encontrados são corrigidos nesta cópia.
+- erros encontrados são corrigidos nesta cópia;
+- as invasões (`raids/`) foram refeitas para o Kinetix.
 
 Aos poucos, cada parte passa para `scripts/`, na linguagem do Kinetix.

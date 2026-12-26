@@ -71,7 +71,7 @@ return {
 	[68] = "You are not the owner.",
 	[69] = "You can't open this corpse, because you are an Admin.",
 	[70] = "No such raid exists.",
-	[71] = "Another raid is already executing.",
+	[71] = "This raid is still coming.",
 	[72] = "Trade player is too far away.",
 	[73] = "You don't own this house.",
 	[74] = "Trade player already owns a house.",

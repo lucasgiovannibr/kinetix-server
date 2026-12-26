@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Svargrond and Hrodmir. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how many come with him. -->
+	<raid name="Ghazbaran" every="162-174 days" lasts="4:00:00">
+		<warning at="0:00" text="An ancient evil is awakening in the mines beneath Hrodmir." />
+		<warning at="10:00" text="Demonic entities are entering the mortal realm in the Hrodmir mines." />
+		<wave at="10:00">
+			<area from="32194,30986,14" to="32213,31012,14" />
+			<monster name="Deathslicer" amount="12" />
+			<monster name="Juggernaut" amount="5" />
+			<monster name="Fury" amount="8" />
+			<monster name="Demon" amount="6" />
+		</wave>
+		<warning at="20:00" text="The demonic master has revealed itself in the mines of Hrodmir." />
+		<wave at="20:00">
+			<area at="32228,31163,15" />
+			<monster name="Ghazbaran" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Barbarians in Bittermor" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Barbarians are gathering at Bittermor. They seem to be up to something." />
+		<wave at="0:00">
+			<area from="31965,31245,7" to="31995,31280,7" />
+			<monster name="Barbarian Skullhunter" amount="5" />
+			<monster name="Barbarian Bloodwalker" amount="2" />
+		</wave>
+		<warning at="8:20" text="The barbarian pack is roaming around in Bittermor." />
+		<wave at="8:20">
+			<area from="31965,31245,7" to="31995,31280,7" />
+			<monster name="Barbarian Skullhunter" amount="8" />
+			<monster name="Barbarian Bloodwalker" amount="5" />
+			<monster name="Barbarian Brutetamer" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Barbarians in Svargrond" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Scouts report a barbarian army gathering near Svargrond." />
+		<warning at="0:00" text="Some invaders might try to access Svargrond via the ice to the south west." />
+		<warning at="3:00" text="Raiders are attacking Svargrond!" />
+		<wave at="3:00">
+			<area from="32175,31178,7" to="32207,31208,7" />
+			<monster name="Barbarian Skullhunter" amount="5" />
+			<monster name="Barbarian Headsplitter" amount="5" />
+		</wave>
+		<warning at="4:00" text="Raiders are attacking Svargrond!" />
+		<wave at="4:00">
+			<area from="32175,31178,7" to="32207,31208,7" />
+			<monster name="Barbarian Bloodwalker" amount="5" />
+			<monster name="Barbarian Skullhunter" amount="5" />
+			<monster name="Barbarian Headsplitter" amount="5" />
+			<monster name="Barbarian Brutetamer" amount="5" />
+		</wave>
+		<warning at="7:00" text="The barbarians attacks on Svargrond are becoming more and more fierce!" />
+		<wave at="7:00">
+			<area from="32175,31178,7" to="32207,31208,7" />
+			<monster name="Barbarian Bloodwalker" amount="5" />
+			<monster name="Barbarian Skullhunter" amount="5" />
+			<monster name="Barbarian Headsplitter" amount="5" />
+			<monster name="Barbarian Brutetamer" amount="5" />
+		</wave>
+		<warning at="11:00" text="The barbarians are preparing for a final assault on Svargrond. Hide or fight!" />
+		<wave at="11:00">
+			<area from="32175,31178,7" to="32207,31208,7" />
+			<monster name="Barbarian Bloodwalker" amount="5" />
+			<monster name="Barbarian Skullhunter" amount="5" />
+			<monster name="Barbarian Headsplitter" amount="5" />
+			<monster name="Barbarian Brutetamer" amount="5" />
+			<monster name="Ice Witch" amount="5" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Winter Wolves" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Packs of winter wolves have been sighted roaming the area near the barbarian camps in Svargrond!" />
+		<wave at="0:00">
+			<area at="32042,31320,7" radius="20" />
+			<monster name="Winter Wolf" amount="15" />
+		</wave>
+		<warning at="3:40" text="The barbarian camp in Svargrond is being attacked by winter wolves!" />
+		<wave at="3:40">
+			<area at="32042,31320,7" radius="20" />
+			<monster name="Winter Wolf" amount="25" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Ice Golems" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There is a sudden rise in the ice golem population in Formorgar Mines." />
+		<wave at="0:00">
+			<area at="32095,31055,9" radius="50" />
+			<monster name="Ice Golem" amount="15" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how many chakoyas. -->
+	<raid name="Ocyakao" every="16-25 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32353,31052,7" radius="5" />
+			<monster name="Chakoya Toolshaper" amount="2" />
+			<monster name="Chakoya Tribewarden" amount="2" />
+			<monster name="Chakoya Windcaller" amount="1" />
+		</wave>
+		<wave at="0:05">
+			<area at="32353,31052,7" radius="5" />
+			<monster name="Chakoya Toolshaper" amount="2" />
+			<monster name="Chakoya Tribewarden" amount="2" />
+			<monster name="Chakoya Windcaller" amount="1" />
+		</wave>
+		<wave at="0:10">
+			<area at="32353,31052,7" radius="5" />
+			<monster name="Chakoya Toolshaper" amount="2" />
+			<monster name="Chakoya Tribewarden" amount="2" />
+			<monster name="Chakoya Windcaller" amount="1" />
+		</wave>
+		<wave at="0:15">
+			<area at="32353,31052,7" radius="5" />
+			<monster name="Chakoya Toolshaper" amount="2" />
+			<monster name="Chakoya Tribewarden" amount="2" />
+			<monster name="Chakoya Windcaller" amount="1" />
+		</wave>
+		<wave at="0:20">
+			<area at="32353,31052,7" />
+			<monster name="Ocyakao" amount="1" />
+		</wave>
+	</raid>
+	<raid name="Zushuka" every="19-28 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="31941,31388,9" />
+			<monster name="Zushuka" amount="1" />
+		</wave>
+	</raid>
+	<raid name="Hirintror" every="10-29 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32101,31167,9" />
+			<area at="32366,31056,8" radius="3" />
+			<area at="32145,31258,10" radius="3" />
+			<monster name="Hirintror" amount="1" />
+		</wave>
+	</raid>
+	<raid name="Barbaria" every="8-12 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32009,31416,7" radius="4" />
+			<monster name="Barbaria" amount="1" />
+		</wave>
+	</raid>
+</raids>

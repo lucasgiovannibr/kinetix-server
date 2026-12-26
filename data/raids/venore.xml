@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Venore, Plains of Havoc and Shadowthorn. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Elves in Venore" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Elven scouts from Shadowthorn have been spotted near Venore! Beware!" />
+		<wave at="0:00">
+			<area at="32894,32021,7" radius="7" />
+			<monster name="Elf Scout" amount="2" />
+		</wave>
+		<wave at="0:00">
+			<area at="32941,32171,7" radius="7" />
+			<monster name="Elf Scout" amount="2" />
+		</wave>
+		<wave at="0:00">
+			<area at="32851,32127,7" radius="7" />
+			<monster name="Elf Scout" amount="2" />
+		</wave>
+		<wave at="0:00">
+			<area at="32852,32030,7" radius="7" />
+			<monster name="Elf Scout" amount="2" />
+		</wave>
+		<warning at="3:40" text="Venore is under attack!" />
+		<wave at="3:40">
+			<area at="32894,32021,7" radius="7" />
+			<monster name="Elf" amount="3" />
+			<monster name="Elf Scout" amount="1" />
+		</wave>
+		<wave at="3:40">
+			<area at="32941,32171,7" radius="7" />
+			<monster name="Elf" amount="3" />
+			<monster name="Elf Scout" amount="1" />
+		</wave>
+		<wave at="3:40">
+			<area at="32851,32127,7" radius="7" />
+			<monster name="Elf" amount="3" />
+			<monster name="Elf Scout" amount="1" />
+		</wave>
+		<wave at="3:40">
+			<area at="32852,32030,7" radius="7" />
+			<monster name="Elf" amount="3" />
+			<monster name="Elf Scout" amount="1" />
+		</wave>
+		<wave at="5:40">
+			<area at="32894,32021,7" radius="7" />
+			<monster name="Elf" amount="2" />
+			<monster name="Elf Scout" amount="2" />
+			<monster name="Elf Arcanist" amount="1" />
+		</wave>
+		<wave at="5:40">
+			<area at="32941,32171,7" radius="7" />
+			<monster name="Elf" amount="2" />
+			<monster name="Elf Scout" amount="2" />
+			<monster name="Elf Arcanist" amount="1" />
+		</wave>
+		<wave at="5:40">
+			<area at="32851,32127,7" radius="7" />
+			<monster name="Elf" amount="2" />
+			<monster name="Elf Scout" amount="2" />
+			<monster name="Elf Arcanist" amount="1" />
+		</wave>
+		<wave at="5:40">
+			<area at="32852,32030,7" radius="7" />
+			<monster name="Elf" amount="2" />
+			<monster name="Elf Scout" amount="2" />
+			<monster name="Elf Arcanist" amount="1" />
+		</wave>
+		<wave at="7:40">
+			<area at="32894,32021,7" radius="7" />
+			<monster name="Elf" amount="2" />
+			<monster name="Elf Scout" amount="1" />
+			<monster name="Elf Arcanist" amount="2" />
+		</wave>
+		<wave at="7:40">
+			<area at="32941,32171,7" radius="7" />
+			<monster name="Elf" amount="2" />
+			<monster name="Elf Scout" amount="1" />
+			<monster name="Elf Arcanist" amount="2" />
+		</wave>
+		<wave at="7:40">
+			<area at="32851,32127,7" radius="7" />
+			<monster name="Elf" amount="2" />
+			<monster name="Elf Scout" amount="1" />
+			<monster name="Elf Arcanist" amount="2" />
+		</wave>
+		<wave at="7:40">
+			<area at="32852,32030,7" radius="7" />
+			<monster name="Elf" amount="2" />
+			<monster name="Elf Scout" amount="1" />
+			<monster name="Elf Arcanist" amount="2" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Elves on the road" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32991,32213,7" radius="18" />
+			<monster name="Elf" amount="10" />
+			<monster name="Elf Scout" amount="5" />
+			<monster name="Elf Arcanist" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Witches" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Dark energy is concentrating in the Green Claw Swamp. Something is about to happen there." />
+		<wave at="5:00">
+			<area at="32790,31975,7" radius="25" />
+			<monster name="Witch" amount="15" />
+		</wave>
+		<warning at="10:00" text="The wicked witches are invading the Green Claw Swamp! Get out of there! Or help to defeat them!" />
+		<wave at="10:00">
+			<area at="32790,31975,7" radius="25" />
+			<monster name="Witch" amount="15" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Undead Army" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="The dead of the plains of havoc are becoming restless!" />
+		<wave at="0:00">
+			<area at="32767,32343,7" radius="28" />
+			<monster name="Skeleton" amount="15" />
+			<monster name="Ghoul" amount="5" />
+		</wave>
+		<wave at="6:00">
+			<area at="32767,32343,7" radius="28" />
+			<monster name="Skeleton" amount="20" />
+			<monster name="Ghoul" amount="10" />
+		</wave>
+		<warning at="8:00" text="A veritable army of undead is amassing in the plains of havoc, beware!" />
+		<wave at="8:00">
+			<area at="32767,32343,7" radius="28" />
+			<monster name="Ghoul" amount="10" />
+			<monster name="Mummy" amount="10" />
+			<monster name="Demon Skeleton" amount="10" />
+			<monster name="Vampire" amount="5" />
+		</wave>
+		<warning at="10:00" text="The dreaded banshees lead their undead minions to claim the plains of havoc!" />
+		<wave at="10:00">
+			<area at="32767,32343,7" radius="28" />
+			<monster name="Demon Skeleton" amount="10" />
+			<monster name="Vampire" amount="10" />
+			<monster name="Banshee" amount="12" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, how many come, and that The Old Widow comes with half of them. -->
+	<raid name="Giant Spiders" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="The mating season of the giant spiders is at hand. Leave the plains of havoc as fast as you can." />
+		<wave at="0:00">
+			<area from="32760,32285,7" to="32815,32310,7" />
+			<monster name="Giant Spider" amount="10" />
+		</wave>
+		<warning at="9:00" text="Giant spiders have gathered on the plains of havoc for their mating season. Beware!" />
+		<wave at="9:00">
+			<area from="32760,32285,7" to="32815,32310,7" />
+			<monster name="Giant Spider" amount="20" />
+		</wave>
+		<wave at="9:00">
+			<area at="32776,32296,7" />
+			<monster name="The Old Widow" amount="0-1" />
+		</wave>
+	</raid>
+	<raid name="Dharalion" every="6-8 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33038,32176,9" radius="3" />
+			<monster name="Dharalion" amount="1" />
+			<monster name="Elf Scout" amount="2" />
+			<monster name="Elf Arcanist" amount="1" />
+		</wave>
+	</raid>
+	<raid name="Fernfang" every="20-27 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32851,32337,6" radius="4" />
+			<monster name="Fernfang" amount="1" />
+			<monster name="War Wolf" amount="2-4" />
+		</wave>
+		<wave at="0:00">
+			<area at="32851,32337,7" radius="5" />
+			<monster name="War Wolf" amount="4-6" />
+		</wave>
+	</raid>
+	<raid name="Xenia" every="7-13 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32891,31889,8" radius="3" />
+			<monster name="Xenia" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often. -->
+	<raid name="Orc with a backpack" every="5-9 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area from="32964,31735,7" to="32981,31756,7" />
+			<monster name="Orc Sambackpack" amount="1" />
+		</wave>
+	</raid>
+	<raid name="Water Buffaloes" every="4 hours" lasts="4:00:00">
+		<wave at="0:00">
+			<area from="32857,32135,7" to="32865,32142,7" />
+			<monster name="Water Buffalo" amount="1-3" />
+		</wave>
+		<wave at="0:00">
+			<area from="32874,32201,7" to="32882,32207,7" />
+			<monster name="Water Buffalo" amount="1-3" />
+		</wave>
+		<wave at="0:00">
+			<area from="32881,32229,7" to="32885,32233,7" />
+			<monster name="Water Buffalo" amount="1-3" />
+		</wave>
+		<wave at="0:00">
+			<area from="32942,32260,7" to="32951,32266,7" />
+			<monster name="Water Buffalo" amount="1-3" />
+		</wave>
+		<wave at="0:00">
+			<area from="32957,32226,7" to="32965,32236,7" />
+			<monster name="Water Buffalo" amount="1-3" />
+		</wave>
+		<wave at="0:00">
+			<area from="32818,32168,7" to="32825,32173,7" />
+			<monster name="Water Buffalo" amount="1-3" />
+		</wave>
+		<wave at="0:00">
+			<area from="33091,32069,7" to="33095,32073,7" />
+			<monster name="Water Buffalo" amount="1-3" />
+		</wave>
+		<wave at="0:00">
+			<area from="33057,32141,7" to="33062,32148,7" />
+			<monster name="Water Buffalo" amount="1-3" />
+		</wave>
+	</raid>
+</raids>

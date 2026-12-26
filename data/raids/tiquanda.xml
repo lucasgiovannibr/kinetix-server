@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Port Hope and Tiquanda. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Kongras" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There are some kongras congregating south of Banuta." />
+		<wave at="0:00">
+			<area at="32821,32591,7" radius="25" />
+			<monster name="Kongra" amount="12" />
+		</wave>
+		<warning at="5:00" text="More furry primates in Banuta." />
+		<wave at="5:00">
+			<area at="32821,32591,7" radius="25" />
+			<monster name="Kongra" amount="12" />
+		</wave>
+		<warning at="14:10" text="More ape and fur flurry south of Banuta!" />
+		<wave at="14:10">
+			<area at="32821,32591,7" radius="25" />
+			<monster name="Kongra" amount="16" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Serpent Spawns" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Something bad is happening deep, deep down under Banuta." />
+		<warning at="9:00" text="Something is sizzling deep under many sheets of soil in Banuta." />
+		<wave at="9:00">
+			<area from="32748,32599,15" to="32757,32609,15" />
+			<monster name="Serpent Spawn" amount="15" />
+		</wave>
+		<warning at="13:00" text="Hordes of slippery spawns slither in Deeper Banuta!" />
+		<wave at="13:00">
+			<area from="32759,32602,15" to="32769,32607,15" />
+			<monster name="Serpent Spawn" amount="15" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many templars and snakecharmers. -->
+	<raid name="Lizards" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Lizards seem to attack Port Hope from Chor." />
+		<warning at="4:10" text="Lizards are advancing to Port Hope from Chor." />
+		<wave at="10:00">
+			<area at="32722,32763,7" radius="22" />
+			<monster name="Lizard Sentinel" amount="22" />
+			<monster name="Lizard Templar" amount="5" />
+		</wave>
+		<wave at="15:00">
+			<area at="32722,32763,7" radius="22" />
+			<monster name="Lizard Sentinel" amount="23" />
+			<monster name="Lizard Snakecharmer" amount="5" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Lizard Army" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="The lizards of Chor are amassing an army to take over the southern Jungle!" />
+		<wave at="0:00">
+			<area at="32914,32815,7" radius="25" />
+			<monster name="Lizard Sentinel" amount="8" />
+			<monster name="Lizard Templar" amount="6" />
+			<monster name="Lizard Snakecharmer" amount="3" />
+		</wave>
+		<warning at="10:00" text="The army of the lizardmen is growing!" />
+		<wave at="10:00">
+			<area at="32914,32815,7" radius="25" />
+			<monster name="Lizard Sentinel" amount="8" />
+			<monster name="Lizard Templar" amount="6" />
+			<monster name="Lizard Snakecharmer" amount="3" />
+		</wave>
+		<warning at="15:00" text="The lizard army is on its march to Port Hope. The southern jungle is no longer safe!" />
+		<wave at="15:00">
+			<area at="32914,32815,7" radius="25" />
+			<monster name="Lizard Sentinel" amount="8" />
+			<monster name="Lizard Templar" amount="6" />
+			<monster name="Lizard Snakecharmer" amount="3" />
+		</wave>
+		<warning at="20:00" text="The lizard army is marching closer and closer to Port Hope! Beware!" />
+		<wave at="20:00">
+			<area at="32914,32815,7" radius="25" />
+			<monster name="Lizard Sentinel" amount="8" />
+			<monster name="Lizard Templar" amount="6" />
+			<monster name="Lizard Snakecharmer" amount="3" />
+		</wave>
+		<warning at="25:00" text="The army of the lizards is dangerously close to Port Hope! Fight them back for the sake of humanity!" />
+		<wave at="25:00">
+			<area at="32914,32815,7" radius="25" />
+			<monster name="Lizard Sentinel" amount="8" />
+			<monster name="Lizard Templar" amount="6" />
+			<monster name="Lizard Snakecharmer" amount="3" />
+		</wave>
+		<warning at="27:00" text="The serpent god may send one of his children to show his wrath!" />
+		<wave at="27:00">
+			<area at="32914,32815,7" radius="25" />
+			<monster name="Serpent Spawn" amount="3" />
+		</wave>
+		<warning at="30:00" text="Beware of the serpent god's wrath!" />
+		<wave at="30:00">
+			<area at="32914,32815,7" radius="25" />
+			<monster name="Hydra" amount="2" />
+			<monster name="Serpent Spawn" amount="2" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Terror Birds" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Terrorbirds have been sighted in Trapwood south-east of Port Hope!" />
+		<wave at="0:00">
+			<area at="32702,32891,7" radius="25" />
+			<monster name="Terror Bird" amount="30" />
+		</wave>
+	</raid>
+	<raid name="Midnight Panther" every="2-3 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32847,32697,7" />
+			<area at="32871,32717,7" />
+			<area at="32856,32738,7" />
+			<monster name="Midnight Panther" amount="1" />
+		</wave>
+	</raid>
+</raids>

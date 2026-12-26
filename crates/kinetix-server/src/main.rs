@@ -11,6 +11,7 @@ mod guests;
 mod status;
 
 use std::{
+    collections::HashSet,
     env,
     ffi::{OsStr, OsString},
     fs,
@@ -287,8 +288,8 @@ fn load_world(files: &config::Data) -> Result<World> {
     }
     // A server may go without the rest.
     let there = |path: PathBuf| Some(path).filter(|path| path.exists());
-    if let Some(path) = there(files.folder.join("raids/raids.xml")) {
-        world.load_raids(read_raids(&path)?);
+    if let Some(folder) = there(files.folder.join("raids")) {
+        world.load_raids(read_raids(&folder)?);
     }
     if let Some(path) = there(files.item("imbuements.xml")) {
         world.imbuements = imbuements::read(&text(&path)?).with_context(|| invalid(&path))?;
@@ -325,29 +326,35 @@ fn open_houses(world: &mut World, estate: Estate) {
     info!("{} houses, {owned} with an owner", world.houses().count());
 }
 
-/// A raid with a mistake is left out; the others come.
-fn read_raids(path: &Path) -> Result<Vec<Raid>> {
-    let read = |path: &Path| {
-        fs::read_to_string(path).with_context(|| format!("could not read {}", path.display()))
-    };
-    let list = raids::read_list(&read(path)?)
-        .with_context(|| format!("invalid file {}", path.display()))?;
-    let folder = path.parent().unwrap_or(Path::new(""));
-    let mut all = Vec::new();
-    for listed in list {
-        let steps = read(&folder.join(&listed.file))
-            .and_then(|text| raids::read_steps(&text).context("invalid file"));
-        match steps {
-            Ok(steps) => all.push(Raid {
-                name: listed.name,
-                every: listed.every,
-                rest: listed.rest,
-                repeats: listed.repeats,
-                steps,
-            }),
-            Err(error) => warn!("raid {:?} is left out: {error:#}", listed.name),
+/// Reads every file of a folder. One with a mistake is left out; the others
+/// count.
+fn read_raids(folder: &Path) -> Result<Vec<Raid>> {
+    let entries =
+        fs::read_dir(folder).with_context(|| format!("could not read {}", folder.display()))?;
+    let mut paths = Vec::new();
+    for entry in entries {
+        let path = entry?.path();
+        if path.extension().is_some_and(|it| it == "xml") {
+            paths.push(path);
         }
     }
+    paths.sort();
+    let mut all: Vec<Raid> = Vec::new();
+    for path in paths {
+        let read = fs::read_to_string(&path).map_err(anyhow::Error::from);
+        match read.and_then(|text| Ok(raids::read(&text)?)) {
+            Ok(raids) => all.extend(raids),
+            Err(error) => warn!("{} is left out: {error:#}", path.display()),
+        }
+    }
+    let mut names = HashSet::new();
+    all.retain(|raid| {
+        let is_new = names.insert(raid.name.to_lowercase());
+        if !is_new {
+            warn!("there is more than one raid called {:?}", raid.name);
+        }
+        is_new
+    });
     info!("{} raids", all.len());
     Ok(all)
 }

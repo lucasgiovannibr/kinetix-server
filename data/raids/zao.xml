@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Zao. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and when the waves without a warning come. -->
+	<raid name="Lancer Beetles on the steppe" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Lancer beetles troop up in Farmine. Beware!" />
+		<wave at="0:00">
+			<area at="33212,31388,7" radius="30" />
+			<monster name="Lancer Beetle" amount="20" />
+		</wave>
+		<warning at="5:00" text="A pack of lancer beetles heads towards the coast!" />
+		<wave at="5:00">
+			<area at="33212,31388,7" radius="30" />
+			<monster name="Lancer Beetle" amount="30" />
+		</wave>
+		<wave at="8:00">
+			<area at="33212,31388,7" radius="30" />
+			<monster name="Lancer Beetle" amount="25" />
+		</wave>
+		<wave at="11:00">
+			<area at="33212,31388,7" radius="30" />
+			<monster name="Lancer Beetle" amount="25" />
+		</wave>
+		<warning at="14:10" text="The lancer beetles have reached the coast." />
+	</raid>
+	<!-- ASSUMED(15.40): how many. -->
+	<raid name="Orcs in Zzaion" every="7-19 days" lasts="4:00:00">
+		<warning at="0:00" text="A massive orc force is gathering at the gates of Zzaion." />
+		<wave at="0:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc" amount="10" />
+			<monster name="Orc Spearman" amount="6" />
+			<monster name="Orc Warrior" amount="6" />
+		</wave>
+		<warning at="3:00" text="Orc reinforcements have arrived at the gates of Zzaion! The gates are under heavy attack!" />
+		<wave at="3:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc" amount="10" />
+			<monster name="Orc Spearman" amount="6" />
+			<monster name="Orc Warrior" amount="6" />
+		</wave>
+		<wave at="5:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc" amount="10" />
+			<monster name="Orc Spearman" amount="6" />
+			<monster name="Orc Warrior" amount="6" />
+		</wave>
+		<wave at="7:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Warrior" amount="6" />
+			<monster name="Orc Marauder" amount="4" />
+			<monster name="Orc Berserker" amount="3" />
+			<monster name="Orc Shaman" amount="3" />
+		</wave>
+		<warning at="10:00" text="More orc reinforcements have arrived at the gates of Zzaion! The gates are under heavy attack!" />
+		<wave at="10:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Warrior" amount="6" />
+			<monster name="Orc Marauder" amount="4" />
+			<monster name="Orc Berserker" amount="3" />
+			<monster name="Orc Shaman" amount="3" />
+		</wave>
+		<wave at="11:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Warrior" amount="6" />
+			<monster name="Orc Marauder" amount="4" />
+			<monster name="Orc Berserker" amount="3" />
+			<monster name="Orc Shaman" amount="3" />
+		</wave>
+		<wave at="13:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Warrior" amount="6" />
+			<monster name="Orc Marauder" amount="4" />
+			<monster name="Orc Berserker" amount="3" />
+			<monster name="Orc Shaman" amount="3" />
+		</wave>
+		<wave at="15:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Warrior" amount="6" />
+			<monster name="Orc Marauder" amount="4" />
+			<monster name="Orc Berserker" amount="3" />
+			<monster name="Orc Shaman" amount="3" />
+		</wave>
+		<wave at="17:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Warrior" amount="6" />
+			<monster name="Orc Marauder" amount="4" />
+			<monster name="Orc Berserker" amount="3" />
+			<monster name="Orc Shaman" amount="3" />
+		</wave>
+		<wave at="19:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Warrior" amount="6" />
+			<monster name="Orc Marauder" amount="4" />
+			<monster name="Orc Berserker" amount="3" />
+			<monster name="Orc Shaman" amount="3" />
+		</wave>
+		<warning at="20:00" text="The gates to Zzaion have been breached! Orcs are invading the city!" />
+		<wave at="20:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Marauder" amount="6" />
+			<monster name="Orc Berserker" amount="5" />
+			<monster name="Orc Leader" amount="3" />
+			<monster name="Orc Warlord" amount="1" />
+		</wave>
+		<warning at="30:00" text="More orcs have arrived in Zzaion! The city is under attack! Strong lizard leaders have come to defend the city." />
+		<wave at="30:00">
+			<area at="33253,31521,7" radius="20" />
+			<monster name="Orc Marauder" amount="6" />
+			<monster name="Orc Leader" amount="4" />
+			<monster name="Orc Warlord" amount="2" />
+			<monster name="Clubarc The Plunderer" amount="1" />
+		</wave>
+		<wave at="30:00">
+			<area at="33348,31609,1" />
+			<monster name="Zulazza the Corruptor" amount="1" />
+		</wave>
+		<wave at="30:00">
+			<area at="33344,31605,4" />
+			<monster name="Chizzoron the Distorter" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how many. -->
+	<raid name="Orcs on the steppe" every="1-7 days" lasts="4:00:00">
+		<warning at="0:00" text="An orcish horde, ready for murder and plunder, is amassing to begin its travel through the steppes of Zao. Beware!" />
+		<wave at="0:00">
+			<area at="33079,31389,7" radius="20" />
+			<monster name="Orc Spearman" amount="8" />
+			<monster name="Orc Warrior" amount="8" />
+			<monster name="Orc Shaman" amount="3" />
+			<monster name="Orc Rider" amount="5" />
+			<monster name="Orc Marauder" amount="5" />
+		</wave>
+		<wave at="5:00">
+			<area at="33079,31389,7" radius="20" />
+			<monster name="Clubarc The Plunderer" amount="1" />
+		</wave>
+		<warning at="10:00" text="The great march of the orcish horde has begun!" />
+		<wave at="10:00">
+			<area at="33079,31389,7" radius="20" />
+			<monster name="Orc Spearman" amount="8" />
+			<monster name="Orc Warrior" amount="8" />
+			<monster name="Orc Shaman" amount="3" />
+			<monster name="Orc Rider" amount="5" />
+			<monster name="Orc Marauder" amount="5" />
+		</wave>
+		<wave at="12:00">
+			<area at="33235,31430,7" radius="20" />
+			<monster name="Orc Spearman" amount="8" />
+			<monster name="Orc Warrior" amount="8" />
+			<monster name="Orc Shaman" amount="3" />
+			<monster name="Orc Rider" amount="5" />
+			<monster name="Orc Marauder" amount="5" />
+		</wave>
+		<wave at="16:00">
+			<area at="33235,31430,7" radius="20" />
+			<monster name="Orc Spearman" amount="8" />
+			<monster name="Orc Warrior" amount="8" />
+			<monster name="Orc Shaman" amount="3" />
+			<monster name="Orc Rider" amount="5" />
+			<monster name="Orc Marauder" amount="5" />
+		</wave>
+		<wave at="18:00">
+			<area at="33235,31430,7" radius="20" />
+			<monster name="Clubarc The Plunderer" amount="1" />
+		</wave>
+		<wave at="30:00">
+			<area at="33315,31452,7" radius="20" />
+			<monster name="Orc Spearman" amount="8" />
+			<monster name="Orc Warrior" amount="8" />
+			<monster name="Orc Shaman" amount="3" />
+			<monster name="Orc Rider" amount="5" />
+			<monster name="Orc Marauder" amount="5" />
+			<monster name="Clubarc The Plunderer" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Gnarlhounds" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There seems to be a big gnarlhound gang in Zao Steppe." />
+		<wave at="0:00">
+			<area at="33063,31404,7" radius="35" />
+			<monster name="Gnarlhound" amount="10" />
+		</wave>
+		<warning at="5:00" text="The gnarlhounds seem to multiply by the minute." />
+		<wave at="5:00">
+			<area at="33063,31404,7" radius="35" />
+			<monster name="Gnarlhound" amount="15" />
+		</wave>
+		<warning at="11:40" text="The gnarlhounds roam free in the Zao Steppe. Watch out!" />
+		<wave at="11:40">
+			<area at="33063,31404,7" radius="35" />
+			<monster name="Gnarlhound" amount="25" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how many in each wave. -->
+	<raid name="Lancer Beetles in Muggy Plains" every="5-9 days" lasts="4:00:00">
+		<warning at="0:00" text="Like a swarm of locusts the dreaded lancer beetles are pouring over the fertile parts of Zao." />
+		<wave at="0:00">
+			<area at="33208,31198,7" radius="45" />
+			<monster name="Lancer Beetle" amount="150" />
+		</wave>
+		<wave at="15:00">
+			<area at="33208,31198,7" radius="45" />
+			<monster name="Lancer Beetle" amount="150" />
+		</wave>
+		<wave at="30:00">
+			<area at="33208,31198,7" radius="45" />
+			<monster name="Lancer Beetle" amount="100" />
+		</wave>
+		<wave at="30:00">
+			<area at="33302,31155,7" radius="4" />
+			<monster name="The Blightfather" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how many. -->
+	<raid name="Dragons in Muggy Plains" every="5-9 days" lasts="4:00:00">
+		<warning at="0:00" text="The dragons of the Dragonblaze Mountains have descended to Zao to protect the lizardkin!" />
+		<wave at="0:00">
+			<area at="33236,31213,7" radius="45" />
+			<monster name="Dragon" amount="70" />
+		</wave>
+		<wave at="15:00">
+			<area at="33236,31213,7" radius="45" />
+			<monster name="Draptor" amount="3" />
+		</wave>
+		<wave at="20:00">
+			<area at="33236,31213,7" radius="45" />
+			<monster name="Draptor" amount="3" />
+		</wave>
+		<wave at="25:00">
+			<area at="33236,31213,7" radius="45" />
+			<monster name="Draptor" amount="3" />
+		</wave>
+		<wave at="25:00">
+			<area at="33310,31179,7" radius="3" />
+			<monster name="Grand Mother Foulscale" amount="1" />
+		</wave>
+	</raid>
+	<raid name="Battlemaster Zunzu" every="6-8 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33209,31242,7" radius="4" />
+			<area at="33235,31244,7" radius="4" />
+			<area at="33282,31248,7" radius="4" />
+			<monster name="Battlemaster Zunzu" amount="1" />
+		</wave>
+	</raid>
+	<raid name="The Voice of Ruin" every="6-9 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33310,31130,9" radius="3" />
+			<area at="33283,31087,9" radius="3" />
+			<monster name="The Voice of Ruin" amount="1" />
+			<monster name="Lizard Chosen" amount="0-2" />
+		</wave>
+	</raid>
+	<raid name="Fleabringer" every="1-3 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33092,31388,8" radius="3" />
+			<area at="33110,31462,8" radius="3" />
+			<area at="33251,31425,7" radius="3" />
+			<monster name="Fleabringer" amount="1" />
+			<monster name="Insect Swarm" amount="2-5" />
+		</wave>
+	</raid>
+</raids>

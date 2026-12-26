@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kazordoon. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Bats" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There seems to be a bat problem in the Kazordoon mines." />
+		<wave at="0:00">
+			<area at="32647,31925,10" radius="40" />
+			<monster name="Bat" amount="25" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Goblins of Femor Hills" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Goblins are preparing to attack Kazordoon from Femor Hills!" />
+		<wave at="0:00">
+			<area from="32485,31835,7" to="32621,31911,7" />
+			<monster name="Goblin" amount="5" />
+		</wave>
+		<warning at="3:30" text="Goblins attack from Femor Hills!" />
+		<wave at="3:30">
+			<area from="32485,31835,7" to="32621,31911,7" />
+			<monster name="Goblin" amount="10" />
+			<monster name="Goblin Assassin" amount="3" />
+		</wave>
+		<warning at="5:10" text="Goblins attack from Femor Hills!" />
+		<wave at="5:10">
+			<area from="32485,31835,7" to="32621,31911,7" />
+			<monster name="Goblin" amount="5" />
+			<monster name="Goblin Assassin" amount="7" />
+		</wave>
+		<warning at="6:50" text="Danger! Now the goblin leaders attack Kazordoon from Femor Hills!" />
+		<wave at="6:50">
+			<area from="32485,31835,7" to="32621,31911,7" />
+			<monster name="Goblin Leader" amount="10" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Minotaurs in the mines" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Kaplar! Flee before it is too late! Minos in the Kazordoon Mines!" />
+		<wave at="0:00">
+			<area at="32446,31951,9" radius="20" />
+			<monster name="Minotaur Archer" amount="5" />
+		</wave>
+		<wave at="8:00">
+			<area at="32446,31951,9" radius="20" />
+			<monster name="Minotaur Guard" amount="5" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Wyverns of Gnomebase Alpha" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There is a sudden rise in wyvern population in the mushroom gardens beneath Gnomebase Alpha." />
+		<wave at="0:00">
+			<area at="32969,31854,12" radius="25" />
+			<monster name="Wyvern" amount="8" />
+		</wave>
+		<warning at="6:40" text="Be prepared to fight the wyvern threat in the mushroom gardens!" />
+		<wave at="6:40">
+			<area at="32969,31854,12" radius="25" />
+			<monster name="Wyvern" amount="12" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Hunters near Green Claw Swamp" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Hunters on the hunt north of the Green Claw Swamp." />
+		<wave at="0:00">
+			<area at="32760,31883,7" radius="14" />
+			<monster name="Bear" amount="10" />
+			<monster name="Hunter" amount="15" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Hunters near Femor Hills" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32623,31826,7" radius="18" />
+			<monster name="Hunter" amount="8" />
+			<monster name="Wild Warrior" amount="8" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="The Horned Fox" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32463,31954,4" radius="2" />
+			<area at="32427,31950,8" radius="3" />
+			<area at="32455,31975,9" radius="3" />
+			<monster name="The Horned Fox" amount="1" />
+			<monster name="Minotaur Mage" amount="1" />
+		</wave>
+	</raid>
+</raids>

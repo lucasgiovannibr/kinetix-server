@@ -11,14 +11,13 @@ use kinetix_data::{
     items::{Extra, ItemType, ItemTypes, Layer, Role},
     map::BaseMap,
     otbm::{RawItem, RawTile, Town},
-    raids::{Band, Happening, Raid, Step},
     spawns::Spawn,
 };
 use kinetix_game::{
     Act, Affliction, Ailment, Aim, Allegiance, Area, Attack, Beast, Blow, Boss, BossRank, Charm,
     CharmOrder, Creature, CreatureId, CreatureKind, Dose, Drop, Feat, GameEvent, Mark, MessageKind,
-    Moment, MonsterKind, OwnCharm, Player, PreyOrder, RaidRefusal, Refusal, Skill, Skull,
-    SpellRules, Strike, Tactics, Tally, Toll, Trigger, Work, World, slot,
+    Moment, MonsterKind, OwnCharm, Player, PreyOrder, Refusal, Skill, Skull, SpellRules, Strike,
+    Tactics, Tally, Toll, Trigger, Work, World, slot,
 };
 
 const GRASS: u16 = 1;
@@ -963,128 +962,6 @@ fn players_wear_and_ride_only_what_they_have() {
     assert!(world.take_outfit(hero, 138, Some(1)));
     assert!(world.has_outfit(hero, 138, 2) && !world.has_outfit(hero, 138, 3));
     assert!(!world.give_outfit(hero, 999, 0));
-}
-
-#[test]
-fn raids_stay_out_of_protection_zones() {
-    // The first column is a protection zone.
-    let mut world = world(&[]);
-    world.define_monster(rat());
-    let arrival = |area, amount| Step {
-        after: 0,
-        what: Happening::Arrival {
-            area,
-            monsters: vec![Band {
-                name: "Rat".into(),
-                least: amount,
-                most: amount,
-            }],
-        },
-    };
-    world.load_raids(vec![Raid {
-        name: "Rats".into(),
-        every: u32::MAX,
-        rest: 0,
-        repeats: false,
-        // Twice where monsters may not be, and once beside it.
-        steps: vec![
-            arrival((at(0, 3), at(0, 3)), 1),
-            arrival((at(0, 3), at(0, 4)), 5),
-            arrival((at(1, 4), at(1, 4)), 6),
-        ],
-    }]);
-    world.start_raid("Rats").unwrap();
-    while let Some(when) = world.next_due_at().filter(|&when| when < 1000) {
-        world.take_due(when);
-    }
-    let rats: Vec<_> = world.creatures_around(at(1, 4), 5, 7..=7).collect();
-    assert_eq!(rats.len(), 6);
-    for rat in rats {
-        assert!(!world.is_safe_zone(world.creature(rat).unwrap().position()));
-    }
-
-    let region = world.add_region();
-    let marked = world.region_mut(region).unwrap();
-    marked.mark(at(0, 4), at(1, 4), true);
-    assert_eq!(world.places_for_monsters(region, 3), [at(1, 4); 3]);
-    let marked = world.region_mut(region).unwrap();
-    marked.mark(at(1, 4), at(1, 4), false);
-    assert!(world.places_for_monsters(region, 3).is_empty());
-}
-
-#[test]
-fn raids_come_with_a_warning_one_at_a_time() {
-    const MINUTE: u64 = 60_000;
-    let mut world = world(&[]);
-    world.define_monster(rat());
-    let watcher = world.add_creature(knight("Ana", 1, 20, at(1, 1)));
-    let raid = |name: &str, every, steps| Raid {
-        name: name.into(),
-        every,
-        rest: 5,
-        repeats: false,
-        steps,
-    };
-    let rats = |after, least, most| Step {
-        after,
-        what: Happening::Arrival {
-            area: (at(3, 3), at(6, 6)),
-            monsters: vec![Band {
-                name: "Rat".into(),
-                least,
-                most,
-            }],
-        },
-    };
-    let warning = Step {
-        after: 1000,
-        what: Happening::Warning {
-            text: "Rats!".into(),
-            urgent: false,
-        },
-    };
-    let steps = vec![warning, rats(2000, 4, 4), rats(3000, 1, 2)];
-    world.load_raids(vec![
-        raid("Rats", 1, steps.clone()),
-        raid("More Rats", u32::MAX, steps),
-    ]);
-    let count = World::monster_count;
-
-    // It is chosen after its rest and comes an hour later.
-    let step = |world: &mut World, until| {
-        while let Some(when) = world.next_due_at().filter(|&when| when <= until) {
-            world.take_due(when);
-        }
-        world.set_time(until);
-    };
-    step(&mut world, 4 * MINUTE + 1);
-    assert!(world.raids().all(|news| news.starts_in.is_none()));
-    step(&mut world, 5 * MINUTE + 1);
-    let news = world.raids().next().unwrap();
-    assert!(news.starts_in > Some(59 * MINUTE) && !news.is_running);
-    step(&mut world, 65 * MINUTE + 1);
-    assert!(world.raids().next().unwrap().is_running);
-    assert_eq!(
-        world.start_raid("more rats"),
-        Err(RaidRefusal::AnotherIsRunning)
-    );
-    world.take_events();
-    step(&mut world, 65 * MINUTE + 1001);
-    let events = world.take_events();
-    assert_eq!(told(&events, MessageKind::Event), ["Rats!"]);
-    assert_eq!(count(&world), 0);
-    step(&mut world, 65 * MINUTE + 2001);
-    assert_eq!(count(&world), 4);
-    step(&mut world, 65 * MINUTE + 3001);
-    assert!((5..=6).contains(&count(&world)));
-    assert!(world.raids().all(|news| !news.is_running));
-
-    // Once is enough for this one, but it may still be called.
-    step(&mut world, 200 * MINUTE);
-    assert!(world.raids().all(|news| news.starts_in.is_none()));
-    assert_eq!(world.start_raid("nothing"), Err(RaidRefusal::Unknown));
-    assert_eq!(world.start_raid("More Rats"), Ok(()));
-    assert!(world.creature(watcher).is_some());
 }
 
 /// A rat with much health that is known after two kills.

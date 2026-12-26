@@ -511,7 +511,7 @@ function Player:sendBosstiaryCooldownTimer()
 	return message:sendToPlayer(self)
 end
 
--- Nothing comes if it does not exist or while another one is running.
+-- Nothing comes if it does not exist or while not all of it has come yet.
 function Game.startRaid(name)
 	return native.start_raid(tostring(name)) or RETURNVALUE_NOERROR
 end

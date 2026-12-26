@@ -35,15 +35,17 @@ pub(crate) enum Due {
     EchoRaid,
     /// What wardens do to who is near them.
     EchoAura,
-    /// Time to see whether a raid comes.
+    /// Time to see whether raids come.
     Raid,
     /// An item in a container changes.
     FadeInside {
         item: u64,
         inside: crate::ContainerId,
     },
-    /// The next thing that happens in the raid of now.
+    /// The next thing that happens in a raid.
     RaidStep,
+    /// The monsters of a raid have been there for long enough.
+    RaidEnd,
 }
 
 impl World {
@@ -111,6 +113,7 @@ impl World {
             Due::EchoAura => self.glow(),
             Due::Raid => self.raid_clock(),
             Due::RaidStep => self.raid_step(),
+            Due::RaidEnd => self.end_raids(),
             Due::Fade { item, x, y, z } => {
                 self.fade(
                     item,

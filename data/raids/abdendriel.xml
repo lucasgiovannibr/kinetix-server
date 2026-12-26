@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ab'Dendriel, Draconia and Hellgate. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Badgers" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area from="32633,31645,7" to="32715,31708,7" />
+			<monster name="Badger" amount="40" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and when the bears come. -->
+	<raid name="Wasps and Bears" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Forest animals spread out close to Ab'Dendriel!" />
+		<wave at="0:00">
+			<area from="32600,31712,7" to="32634,31739,7" />
+			<monster name="Wasp" amount="30" />
+		</wave>
+		<wave at="1:00">
+			<area from="32600,31712,7" to="32634,31739,7" />
+			<monster name="Bear" amount="30" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="War Wolves" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Many aggressive beasts are roaming south of Ab'Dendriel! Take care!" />
+		<wave at="1:00">
+			<area from="32600,31712,7" to="32634,31739,7" />
+			<monster name="Wolf" amount="24" />
+			<monster name="War Wolf" amount="11" />
+		</wave>
+		<wave at="2:00">
+			<area from="32600,31712,7" to="32634,31739,7" />
+			<monster name="Wolf" amount="23" />
+			<monster name="War Wolf" amount="12" />
+		</wave>
+		<wave at="3:00">
+			<area from="32600,31712,7" to="32634,31739,7" />
+			<monster name="Wolf" amount="23" />
+			<monster name="War Wolf" amount="12" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Dragons in Draconia" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There are dragons rising in Draconia!" />
+		<wave at="0:00">
+			<area from="32780,31581,7" to="32783,31587,7" />
+			<monster name="Dragon" amount="2" />
+			<monster name="Dragon Hatchling" amount="3" />
+		</wave>
+		<wave at="0:00">
+			<area from="32819,31591,7" to="32823,31596,7" />
+			<monster name="Dragon" amount="2" />
+			<monster name="Dragon Hatchling" amount="3" />
+		</wave>
+		<wave at="0:00">
+			<area from="32801,31601,7" to="32809,31608,7" />
+			<monster name="Dragon" amount="2" />
+			<monster name="Dragon Hatchling" amount="3" />
+		</wave>
+		<wave at="0:00">
+			<area from="32776,31598,7" to="32788,31610,7" />
+			<monster name="Dragon" amount="2" />
+			<monster name="Dragon Hatchling" amount="3" />
+		</wave>
+		<wave at="0:00">
+			<area at="32798,31558,6" radius="3" />
+			<monster name="Dragon Lord" amount="2" />
+		</wave>
+		<wave at="0:00">
+			<area at="32798,31558,5" radius="3" />
+			<monster name="Dragon Lord" amount="2" />
+		</wave>
+		<wave at="0:00">
+			<area at="32798,31558,4" radius="3" />
+			<monster name="Dragon Lord" amount="2" />
+		</wave>
+		<wave at="0:00">
+			<area at="32798,31558,3" radius="3" />
+			<monster name="Dragon Lord" amount="2" />
+		</wave>
+	</raid>
+	<raid name="Zevelon Duskbringer" every="6-9 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32754,31578,11" radius="2" />
+			<monster name="Zevelon Duskbringer" amount="1" />
+			<monster name="Vampire" amount="0-3" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): she came only in an anniversary, so she waits to be called. -->
+	<raid name="Chayenne" lasts="4:00:00">
+		<warning at="0:00" text="An immense force is approaching Draconia." />
+		<warning at="0:50" text="Get prepared, mortals: the visit of Chayenne is near." />
+		<warning at="1:00" text="Chayenne has returned to Draconia once more. Be careful there." />
+		<wave at="1:00">
+			<area at="32799,31604,7" />
+			<monster name="Chayenne" amount="1" />
+		</wave>
+	</raid>
+</raids>

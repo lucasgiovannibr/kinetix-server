@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Darashia and Drefia. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how many. -->
+	<raid name="Lions" every="3-8 days" lasts="4:00:00">
+		<warning at="0:00" text="Hungry lions scout the western Darashian desert. Travellers beware!" />
+		<wave at="0:00">
+			<area at="33137,32421,7" radius="30" />
+			<monster name="Lion" amount="10" />
+		</wave>
+		<warning at="4:10" text="Packs of hungry lions stalk Darashia's western desert. Be on your guard!" />
+		<wave at="4:10">
+			<area at="33137,32421,7" radius="30" />
+			<monster name="Lion" amount="10" />
+		</wave>
+		<warning at="5:00" text="Hear the roar of Zomba, king of the lions, roaming the Darashia desert!" />
+		<wave at="5:00">
+			<area at="33137,32421,7" radius="30" />
+			<monster name="Zomba" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Liches below Darashia" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="A necromancer prepares to wake the dead in a crypt below Darashia!" />
+		<wave at="0:00">
+			<area at="33271,32473,10" radius="5" />
+			<monster name="Necromancer" amount="1" />
+		</wave>
+		<wave at="3:00">
+			<area at="33271,32473,10" radius="5" />
+			<monster name="Necromancer" amount="5" />
+		</wave>
+		<warning at="5:00" text="How terrible! Liches have risen from their graves in the Darashian crypts!" />
+		<wave at="5:00">
+			<area at="33271,32470,11" radius="10" />
+			<monster name="Lich" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Pirates near Darashia" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Pillage and plunder! Pirates have been sighted north of Darashia!" />
+		<wave at="0:00">
+			<area from="33216,32262,7" to="33240,32276,7" />
+			<monster name="Pirate Marauder" amount="15" />
+		</wave>
+		<wave at="1:00">
+			<area from="33216,32277,7" to="33240,32290,7" />
+			<monster name="Pirate Marauder" amount="8" />
+		</wave>
+		<wave at="2:00">
+			<area from="33216,32291,7" to="33240,32306,7" />
+			<monster name="Pirate Cutthroat" amount="10" />
+		</wave>
+		<wave at="3:00">
+			<area from="33216,32307,7" to="33240,32325,7" />
+			<monster name="Pirate Buccaneer" amount="10" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Undead of Darashia" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Hordes of undead invade from the west of Darashia!" />
+		<wave at="0:00">
+			<area from="33156,32414,7" to="33182,32458,7" />
+			<monster name="Skeleton" amount="15" />
+		</wave>
+		<wave at="4:00">
+			<area from="33156,32414,7" to="33182,32458,7" />
+			<monster name="Skeleton" amount="15" />
+			<monster name="Ghoul" amount="6" />
+		</wave>
+		<wave at="6:00">
+			<area from="33156,32414,7" to="33182,32458,7" />
+			<monster name="Skeleton" amount="15" />
+			<monster name="Ghoul" amount="15" />
+			<monster name="Crypt Shambler" amount="12" />
+			<monster name="Vampire" amount="3" />
+		</wave>
+		<warning at="8:00" text="The undead are attacking Darashia!" />
+		<wave at="8:00">
+			<area from="33156,32414,7" to="33182,32458,7" />
+			<monster name="Skeleton" amount="10" />
+			<monster name="Ghoul" amount="15" />
+			<monster name="Crypt Shambler" amount="13" />
+			<monster name="Vampire" amount="6" />
+			<monster name="Bonelord" amount="8" />
+			<monster name="Demon Skeleton" amount="10" />
+			<monster name="Necromancer" amount="4" />
+			<monster name="Bonebeast" amount="2" />
+		</wave>
+		<wave at="10:00">
+			<area from="33156,32414,7" to="33182,32458,7" />
+			<monster name="Ghoul" amount="15" />
+			<monster name="Crypt Shambler" amount="13" />
+			<monster name="Mummy" amount="5" />
+			<monster name="Vampire" amount="6" />
+			<monster name="Bonelord" amount="9" />
+			<monster name="Demon Skeleton" amount="10" />
+			<monster name="Necromancer" amount="5" />
+			<monster name="Bonebeast" amount="2" />
+			<monster name="Lich" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Djinns" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There is a sudden rise in Djinn population in Kha'zeel!" />
+		<warning at="5:00" text="Djinnvasion in Ashta'daramai!" />
+		<wave at="5:00">
+			<area at="33132,32528,8" radius="15" />
+			<monster name="Blue Djinn" amount="10" />
+			<monster name="Marid" amount="4" />
+		</wave>
+		<warning at="6:40" text="Djinnvasion in Mal'ouquah!" />
+		<wave at="6:40">
+			<area at="33062,32623,8" radius="15" />
+			<monster name="Green Djinn" amount="10" />
+			<monster name="Efreet" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Minotaurs near Darashia" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Minotaurs call to arms in the north of Darashia!" />
+		<wave at="0:00">
+			<area from="33253,32295,7" to="33294,32329,7" />
+			<monster name="Minotaur" amount="10" />
+		</wave>
+		<warning at="2:00" text="War cries echo from the Minotaurs' retreat in Darashia's north!" />
+		<wave at="2:00">
+			<area from="33253,32295,7" to="33294,32329,7" />
+			<monster name="Minotaur" amount="10" />
+			<monster name="Minotaur Archer" amount="5" />
+		</wave>
+		<warning at="3:40" text="Wrathful Minotaurs swarm the northern desert of Darashia!" />
+		<wave at="3:40">
+			<area from="33253,32295,7" to="33294,32329,7" />
+			<monster name="Minotaur" amount="10" />
+			<monster name="Minotaur Archer" amount="10" />
+			<monster name="Minotaur Guard" amount="5" />
+		</wave>
+		<warning at="4:40" text="Merciless Minotaurs sally forth from their Darashian retreat!" />
+		<wave at="4:40">
+			<area from="33253,32295,7" to="33294,32329,7" />
+			<monster name="Minotaur Archer" amount="10" />
+			<monster name="Minotaur Guard" amount="15" />
+		</wave>
+	</raid>
+	<raid name="The Pale Count" every="16-29 days" lasts="4:00:00">
+		<warning at="0:00" text="The Pale Count has risen from his crypt deep under Drefia. Blood will flow." />
+		<wave at="4:00">
+			<area at="32969,32420,15" />
+			<monster name="The Pale Count" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Liches in Drefia" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Mortals, beware. Liches are being summoned in Drefia's Deeper Vampire Crypts." />
+		<wave at="0:00">
+			<area at="32938,32419,13" radius="35" />
+			<monster name="Lich" amount="12" />
+		</wave>
+		<warning at="5:00" text="Woe and behold! A plague of Liches threatens Drefia's Deeper Vampire Crypts." />
+		<wave at="5:00">
+			<area at="32938,32419,13" radius="35" />
+			<monster name="Lich" amount="13" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Priestesses" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="The priestesses in Drefia call their sisters to wake dark powers. Fight their evil purpose!" />
+		<wave at="0:00">
+			<area at="33022,32365,10" radius="40" />
+			<monster name="Priestess" amount="10" />
+		</wave>
+		<warning at="5:00" text="The priestesses' dark chant in Drefia is almost completed - decimate their numbers to prevent the evils' awakening!" />
+		<wave at="5:00">
+			<area at="33022,32365,10" radius="40" />
+			<monster name="Priestess" amount="15" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Zombies" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="One of the black rituals in Drefia has succeeded. Dead meat is walking the ritual halls." />
+		<wave at="0:00">
+			<area at="33014,32397,11" radius="12" />
+			<monster name="Ghoul" amount="10" />
+		</wave>
+		<wave at="7:00">
+			<area at="33014,32397,11" radius="12" />
+			<monster name="Zombie" amount="10" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Undead of Drefia" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32985,32437,9" radius="25" />
+			<monster name="Ghost" amount="8" />
+			<monster name="Demon Skeleton" amount="5" />
+		</wave>
+		<warning at="5:00" text="Undead spirits stalk the ruins of Drefia." />
+		<wave at="5:00">
+			<area at="32985,32437,9" radius="25" />
+			<monster name="Tarnished Spirit" amount="8" />
+			<monster name="Demon Skeleton" amount="8" />
+		</wave>
+	</raid>
+	<raid name="Arachir the Ancient One" every="6-8 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32964,32400,12" radius="2" />
+			<monster name="Arachir the Ancient One" amount="1" />
+			<monster name="Vampire" amount="0-4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Necropharus" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33044,32401,10" />
+			<monster name="Necropharus" amount="1" />
+		</wave>
+	</raid>
+	<raid name="Tyrn" every="12-28 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33050,32382,14" radius="3" />
+			<area at="32436,32851,9" radius="3" />
+			<monster name="Tyrn" amount="1" />
+		</wave>
+	</raid>
+	<raid name="White Pale" every="15-28 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33269,31870,11" radius="3" />
+			<area at="33131,32430,9" radius="3" />
+			<area at="32224,32760,10" radius="3" />
+			<monster name="White Pale" amount="1" />
+		</wave>
+	</raid>
+</raids>

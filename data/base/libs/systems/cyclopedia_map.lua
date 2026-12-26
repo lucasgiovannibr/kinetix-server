@@ -1002,41 +1002,13 @@ end
 -- The map shows the raids that are running. Who has fully discovered the area is told about its raids of the next hour
 -- and, 15 minutes before, about the exact subarea.
 
--- starts known by other scripts (raids_schedule.lua): { [raid name] = os.time() of the start }
-local scheduledRaids = {}
 -- raids on the map now: { [raid name] = { position, ends } }
 local activeRaids = {}
 -- last numbers sent: { area = { [id] = n }, subarea = { [id] = n } }
 local notices = { area = {}, subarea = {} }
-local raidPlaces = {}
 
 -- raids that a script starts by itself: { [name] = { position, monsters, running, startsAt } }
 CyclopediaMap.eventRaids = {}
-
-function CyclopediaMap.scheduleRaid(name, startTime)
-	scheduledRaids[name] = startTime
-end
-
--- position of a Lua raid: the one of its zone nearest to the centre
-local function zonePosition(zone)
-	local positions = zone and zone:getPositions() or {}
-	if #positions == 0 then
-		return nil
-	end
-	local x, y = 0, 0
-	for _, position in ipairs(positions) do
-		x, y = x + position.x, y + position.y
-	end
-	x, y = x / #positions, y / #positions
-	local best, distance
-	for _, position in ipairs(positions) do
-		local current = (position.x - x) ^ 2 + (position.y - y) ^ 2
-		if not distance or current < distance then
-			best, distance = position, current
-		end
-	end
-	return best
-end
 
 -- every raid: { [name] = { position, subarea, area, monsters, running, startsAt } }
 function CyclopediaMap.getRaids()
@@ -1050,25 +1022,12 @@ function CyclopediaMap.getRaids()
 		info.startsAt = raid.startsIn and now + raid.startsIn
 		raids[raid.name] = info
 	end
-	for name, raid in pairs(Raid.registry) do
-		if raidPlaces[name] == nil then
-			raidPlaces[name] = zonePosition(raid:getZone()) or false
-		end
-		raids[name] = {
-			monsters = raid.monsterNames or {},
-			position = raidPlaces[name] or nil,
-			running = raid.currentStage ~= Encounter.unstarted,
-			startsAt = raid:getPlannedStart(),
-			announced = raid.announced,
-		}
-	end
 	for name, raid in pairs(CyclopediaMap.eventRaids) do
 		-- those of the festivals always give a warning
 		raid.announced = true
 		raids[name] = raid
 	end
-	for name, raid in pairs(raids) do
-		raid.startsAt = raid.startsAt or scheduledRaids[name]
+	for _, raid in pairs(raids) do
 		raid.subarea = raid.position and CyclopediaMap.subareaAt(raid.position)
 		raid.area = raid.subarea and subareas[raid.subarea].parent
 	end

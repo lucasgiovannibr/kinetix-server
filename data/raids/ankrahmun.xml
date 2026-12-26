@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ankrahmun and its tombs. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Skeletons near Ankrahmun" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Some skeletons are assembling north of Ankrahmun!" />
+		<wave at="0:00">
+			<area at="33194,32600,7" radius="20" />
+			<monster name="Skeleton" amount="25" />
+			<monster name="Ghoul" amount="10" />
+			<monster name="Ghost" amount="5" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Terramites" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Something is moving under the surface in the sand north of Ankrahmun!" />
+		<wave at="0:00">
+			<area at="33116,32693,7" radius="25" />
+			<monster name="Terramite" amount="30" />
+		</wave>
+		<warning at="10:00" text="Terramites north of Ankrahmun!" />
+		<wave at="10:00">
+			<area at="33116,32693,7" radius="25" />
+			<monster name="Terramite" amount="35" />
+		</wave>
+		<wave at="10:15">
+			<area at="33116,32693,7" radius="25" />
+			<monster name="Terramite" amount="35" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many larvae and scarabs come. -->
+	<raid name="Scarabs" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Unusual frequent scarab sightings at the gates of Ankrahmun." />
+		<wave at="0:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Larva" amount="20" />
+		</wave>
+		<wave at="2:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Larva" amount="30" />
+		</wave>
+		<wave at="4:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Scarab" amount="20" />
+		</wave>
+		<warning at="6:00" text="Ancient scarabs are leading an attack on Ankrahmun." />
+		<wave at="6:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Scarab" amount="15" />
+			<monster name="Ancient Scarab" amount="7" />
+		</wave>
+		<warning at="8:00" text="Ancient scarabs are leading an attack on Ankrahmun." />
+		<wave at="8:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Scarab" amount="10" />
+			<monster name="Ancient Scarab" amount="5" />
+		</wave>
+		<warning at="10:00" text="Ancient scarabs are leading an attack on Ankrahmun." />
+		<wave at="10:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Scarab" amount="5" />
+			<monster name="Ancient Scarab" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Nomads" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Nomad scouts have been sighted close to the gates to Ankrahmun." />
+		<wave at="0:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Nomad" amount="10" />
+		</wave>
+		<wave at="3:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Nomad" amount="25" />
+		</wave>
+		<wave at="6:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Nomad" amount="25" />
+		</wave>
+		<warning at="8:00" text="The desert nomads are launching a full scale attack on Ankrahmun. Some might even have slipped through the defences!" />
+		<wave at="8:00">
+			<area from="33055,32748,7" to="33125,32790,7" />
+			<monster name="Nomad" amount="40" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Ancient Scarabs" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Something is crawling deep in the Ankrahmun Scarab caves." />
+		<wave at="0:00">
+			<area at="33035,32791,11" radius="25" />
+			<monster name="Ancient Scarab" amount="10" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Gargoyles" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There is something stony moving down in the Ankrahmun Rahemos tombs." />
+		<wave at="0:00">
+			<area at="33187,32659,12" radius="45" />
+			<monster name="Gargoyle" amount="30" />
+		</wave>
+		<warning at="2:30" text="Gargoyle attack in the Ankrahmun Rahemos tombs!" />
+		<wave at="2:30">
+			<area at="33187,32659,12" radius="45" />
+			<monster name="Gargoyle" amount="40" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Slimes" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There is something slimy going on in the Ankrahmun Mahrdis tombs." />
+		<wave at="0:00">
+			<area at="33229,32861,13" radius="40" />
+			<monster name="Slime" amount="10" />
+		</wave>
+		<warning at="5:00" text="Slime attack in the Ankrahmun Mahrdis tombs!" />
+		<wave at="5:00">
+			<area at="33229,32861,13" radius="40" />
+			<monster name="Slime" amount="25" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Vampires in the Shadow Tomb" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Cold bodies with long teeth have lowered the temperature down in the Ankrahmun Mahrdis tombs." />
+		<warning at="5:00" text="Cold bodies with long teeth. Many teeth. Down in the Ankrahmun Mahrdis tombs." />
+		<wave at="5:00">
+			<area at="33254,32896,14" radius="6" />
+			<monster name="Vampire" amount="3" />
+		</wave>
+		<wave at="5:00">
+			<area at="33256,32815,14" radius="6" />
+			<monster name="Vampire" amount="3" />
+		</wave>
+		<wave at="5:00">
+			<area at="33186,32809,14" radius="6" />
+			<monster name="Vampire" amount="3" />
+		</wave>
+		<wave at="5:00">
+			<area at="33265,32846,15" radius="6" />
+			<monster name="Vampire" amount="3" />
+		</wave>
+		<wave at="5:00">
+			<area at="33231,32861,15" radius="6" />
+			<monster name="Vampire" amount="3" />
+		</wave>
+		<wave at="5:00">
+			<area at="33233,32887,15" radius="6" />
+			<monster name="Vampire" amount="3" />
+		</wave>
+		<wave at="5:00">
+			<area at="33233,32903,15" radius="6" />
+			<monster name="Vampire" amount="3" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Bonebeasts" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Bonebeasts are rattling down in the Ankrahmun Dipthrah tombs." />
+		<wave at="0:00">
+			<area at="33084,32587,14" radius="45" />
+			<monster name="Bonebeast" amount="28" />
+		</wave>
+		<warning at="8:20" text="Bonebeasts roaming around in the Ankrahmun Dipthrah tombs." />
+		<wave at="8:20">
+			<area at="33084,32587,14" radius="45" />
+			<monster name="Bonebeast" amount="40" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Necromancers" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Necromancer attack in the Ankrahmun Omruc tombs!" />
+		<wave at="0:00">
+			<area at="33119,32932,14" radius="40" />
+			<monster name="Necromancer" amount="12" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Cobras" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There's something sizzling in the Ankrahmun Dipthrah tombs." />
+		<wave at="0:00">
+			<area at="33023,32586,11" radius="45" />
+			<monster name="Cobra" amount="30" />
+		</wave>
+		<warning at="5:00" text="Even more sizzling in the Ankrahmun Dipthrah tombs." />
+		<wave at="5:00">
+			<area at="33023,32586,11" radius="45" />
+			<monster name="Cobra" amount="15" />
+		</wave>
+		<wave at="5:00">
+			<area at="33023,32586,12" radius="45" />
+			<monster name="Cobra" amount="15" />
+		</wave>
+		<warning at="7:00" text="Poison overflow in the Ankrahmun Dipthrah tombs!" />
+		<wave at="7:00">
+			<area at="33023,32586,11" radius="45" />
+			<monster name="Cobra" amount="20" />
+		</wave>
+		<wave at="7:00">
+			<area at="33023,32586,12" radius="45" />
+			<monster name="Cobra" amount="20" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Vampires in the Tarpit Tomb" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There's a sudden ice cold wind in the Ankrahmun Morguthis tombs!" />
+		<warning at="5:00" text="Some vampires appeared in Ankrahmun Morguthis tombs!" />
+		<wave at="5:00">
+			<area at="33281,32644,13" radius="40" />
+			<monster name="Vampire" amount="20" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Dragon Lair" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33099,32600,6" radius="20" />
+			<monster name="Dragon Hatchling" amount="6" />
+			<monster name="Dragon" amount="3" />
+			<monster name="Dragon Lord" amount="2" />
+		</wave>
+	</raid>
+	<raid name="The Welter" every="16-28 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33026,32660,5" />
+			<monster name="The Welter" amount="1" />
+		</wave>
+		<wave at="0:00">
+			<area at="33026,32660,5" radius="6" />
+			<monster name="Egg" amount="8" />
+		</wave>
+	</raid>
+</raids>

@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Edron. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how many demons. -->
+	<raid name="Orshabaal" every="154-174 days" lasts="4:00:00">
+		<warning at="0:00" text="Orshabaal's minions are working on his return to the World. LEAVE Edron at once, mortals." />
+		<warning at="3:20" text="Orshabaal is about to make his way into the mortal realm. Run for your lives!" />
+		<warning at="6:40" text="Orshabaal has been summoned from hell to plague the lands of mortals again." />
+		<wave at="6:40">
+			<area at="33118,31699,7" />
+			<monster name="Orshabaal" amount="1" />
+		</wave>
+		<wave at="6:40">
+			<area from="33112,31694,7" to="33123,31705,7" />
+			<monster name="Demon" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): officially every 154 to 174 days; he waits to be called because nothing leads into his room yet. -->
+	<raid name="Morshabaal" lasts="24:00:00">
+		<warning at="0:00" text="Beware mortals! Orshabaal's brother, the infamous Morshabaal is out for revenge and will spread fear for his family once again!" />
+		<wave at="0:00">
+			<area at="33075,31665,15" radius="3" />
+			<monster name="Morshabaal" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Monks and Warlocks" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Some monks have gathered at a stone circle northwest of Edron. They seem to be up to something." />
+		<wave at="0:00">
+			<area from="33112,31694,7" to="33123,31705,7" />
+			<monster name="Monk" amount="6" />
+		</wave>
+		<warning at="3:00" text="More monks have gathered at a stone circle northwest of Edron. Something terrible is going to happen!" />
+		<wave at="3:00">
+			<area from="33112,31694,7" to="33123,31705,7" />
+			<monster name="Monk" amount="6" />
+			<monster name="Necromancer" amount="3" />
+			<monster name="Priestess" amount="3" />
+		</wave>
+		<warning at="5:20" text="Run! Warlocks northwest of Edron! There seems to be a very unholy gathering!" />
+		<wave at="5:20">
+			<area from="33112,31694,7" to="33123,31705,7" />
+			<monster name="Warlock" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Goblins near Edron" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Goblins are converging west of Edron." />
+		<wave at="0:00">
+			<area from="33101,31795,7" to="33136,31836,7" />
+			<monster name="Goblin" amount="15" />
+		</wave>
+		<wave at="4:00">
+			<area from="33101,31795,7" to="33136,31836,7" />
+			<monster name="Goblin" amount="15" />
+			<monster name="Goblin Assassin" amount="7" />
+		</wave>
+		<wave at="5:00">
+			<area from="33101,31795,7" to="33136,31836,7" />
+			<monster name="Goblin" amount="10" />
+			<monster name="Goblin Assassin" amount="8" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Hunters near Edron" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Some hunters are roaming the woods north of Edron!" />
+		<wave at="0:00">
+			<area at="33222,31727,7" radius="20" />
+			<monster name="Hunter" amount="8" />
+			<monster name="Wild Warrior" amount="4" />
+		</wave>
+		<warning at="6:00" text="Happy hunting, hunters!" />
+		<wave at="6:00">
+			<area at="33222,31727,7" radius="20" />
+			<monster name="Hunter" amount="8" />
+			<monster name="Wild Warrior" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Wyverns near Edron" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Shriiiiiek! What evil intentions do the wyverns have northwest of Edron?" />
+		<wave at="0:00">
+			<area at="33120,31691,7" radius="18" />
+			<monster name="Wyvern" amount="20" />
+		</wave>
+		<warning at="3:40" text="Wyvern attack the northwest of Edron!" />
+		<wave at="3:40">
+			<area at="33120,31691,7" radius="18" />
+			<monster name="Wyvern" amount="20" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Orc Berserkers" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Deep under Edron, the orc population seems to grow rapidly. Be careful and take a rope with you!" />
+		<wave at="0:00">
+			<area at="33175,31920,11" radius="45" />
+			<monster name="Orc Berserker" amount="10" />
+		</wave>
+		<warning at="11:40" text="Orc berserkers deep under Edron!" />
+		<wave at="11:40">
+			<area at="33175,31920,11" radius="45" />
+			<monster name="Orc Berserker" amount="20" />
+		</wave>
+	</raid>
+	<raid name="Sir Valorcrest" every="5-8 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33264,31768,10" radius="3" />
+			<monster name="Sir Valorcrest" amount="1" />
+			<monster name="Vampire" amount="0-4" />
+		</wave>
+	</raid>
+	<raid name="Weakened Shlorg" every="14-28 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33164,31716,9" />
+			<monster name="Weakened Shlorg" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): the demons. -->
+	<raid name="Furyosa" every="14-28 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area from="33257,31784,14" to="33342,31867,14" />
+			<monster name="Demon" amount="30" />
+		</wave>
+		<wave at="0:00">
+			<area from="33257,31784,15" to="33342,31867,15" />
+			<monster name="Demon" amount="30" />
+		</wave>
+		<wave at="1:00">
+			<area at="33281,31804,15" />
+			<monster name="Furyosa" amount="1" />
+		</wave>
+	</raid>
+</raids>

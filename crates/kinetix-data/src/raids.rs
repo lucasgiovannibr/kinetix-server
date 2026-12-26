@@ -1,8 +1,8 @@
 // Kinetix Server - Copyright (C) 2026 Lucas Giovanni
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! Raids: what comes to a place, when, and with which warnings. One file
-//! lists them and each has a file of its own.
+//! Raids: what comes to a place, how often, for how long and with which
+//! warnings. A file has those of a region.
 
 use std::{collections::HashMap, str::FromStr};
 
@@ -13,6 +13,12 @@ use quick_xml::{
 };
 use thiserror::Error;
 
+const HOUR: u32 = 60 * 60;
+pub const DAY: u32 = 24 * HOUR;
+/// Most monsters of one kind in a wave, against a slip in a file.
+const MOST: u32 = 1000;
+const LONGEST_WAIT: u32 = 366;
+
 #[derive(Debug, Error)]
 #[error("invalid raid file at byte {position}: {reason}")]
 pub struct RaidsError {
@@ -20,28 +26,25 @@ pub struct RaidsError {
     reason: String,
 }
 
-/// A raid as the list knows it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Listed {
-    pub name: Box<str>,
-    /// Relative to the list.
-    pub file: String,
-    /// How many minutes pass, on average, until it is its turn.
-    pub every: u32,
-    /// Fewest minutes after any other raid.
-    pub rest: u32,
-    /// Whether it may come more than once while the server runs.
-    pub repeats: bool,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Raid {
     pub name: Box<str>,
-    pub every: u32,
-    pub rest: u32,
-    pub repeats: bool,
+    pub rhythm: Rhythm,
+    /// Seconds from its start until the monsters still there go away.
+    pub lasts: u32,
     /// The first ones first.
     pub steps: Vec<Step>,
+}
+
+/// How often a raid comes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rhythm {
+    /// Only when someone calls it.
+    Called,
+    /// From this many to this many days after it last came.
+    Days { least: u32, most: u32 },
+    /// Every so many hours, counted from the server save.
+    Hours(u32),
 }
 
 impl Raid {
@@ -56,19 +59,19 @@ impl Raid {
 /// Something that happens in a raid.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
-    /// Milliseconds after the raid starts.
+    /// Seconds after the raid starts.
     pub after: u32,
     pub what: Happening,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Happening {
-    /// Every player is told this, in the middle of the screen if it is
-    /// urgent.
-    Warning { text: Box<str>, urgent: bool },
-    /// Monsters come to this area, from corner to corner.
-    Arrival {
-        area: (Position, Position),
+    /// Every player is told this.
+    Warning(Box<str>),
+    /// Monsters come together to one of the areas, which go from corner to
+    /// corner.
+    Wave {
+        areas: Vec<(Position, Position)>,
         monsters: Vec<Band>,
     },
 }
@@ -81,110 +84,146 @@ pub struct Band {
     pub most: u32,
 }
 
-/// Most monsters of one kind in a step, against a slip in a file.
-const MOST: u32 = 1000;
-
-/// Reads the list of raids.
+/// Reads the raids of a file.
 ///
 /// # Errors
-/// Fails on malformed XML or on a raid without a name, a file or a frequency.
-pub fn read_list(text: &str) -> Result<Vec<Listed>, RaidsError> {
-    let mut raids = Vec::new();
+/// Fails on malformed XML, on what the server does not know and on a missing
+/// or impossible value.
+pub fn read(text: &str) -> Result<Vec<Raid>, RaidsError> {
+    let mut raids: Vec<Raid> = Vec::new();
+    // Whether the tags read now are inside of a raid, and of a wave.
+    let (mut in_raid, mut in_wave) = (false, false);
     visit(text, |tag| {
-        let Tag::Open(tag) = tag else { return Ok(()) };
-        if tag.name().as_ref() != "raid" {
+        let tag = match tag {
+            Tag::Open(tag) => tag,
+            Tag::Close("raid") => {
+                in_raid = false;
+                return raids.last_mut().map_or(Ok(()), finish);
+            }
+            Tag::Close(name) => {
+                in_wave &= name != "wave";
+                return Ok(());
+            }
+        };
+        let values = values(tag)?;
+        let name = tag.name();
+        if name.as_ref() == "raids" && !in_raid {
             return Ok(());
         }
-        let values = values(tag)?;
-        raids.push(Listed {
-            name: needed(&values, "name")?.as_str().into(),
-            file: needed(&values, "file")?.clone(),
-            every: number::<u32>(&values, "interval2")?.max(1),
-            rest: optional(&values, "margin")?.unwrap_or(0),
-            repeats: values
-                .get("repeat")
-                .is_some_and(|text| matches!(text.as_str(), "true" | "yes" | "1")),
-        });
+        if name.as_ref() == "raid" && !in_raid {
+            in_raid = true;
+            raids.push(raid(&values)?);
+            return Ok(());
+        }
+        let unknown = || format!("{:?} has no place here", name.as_ref());
+        let raid = raids.last_mut().filter(|_| in_raid).ok_or_else(unknown)?;
+        match (name.as_ref(), in_wave) {
+            ("warning", false) => raid.steps.push(Step {
+                after: time(needed(&values, "at")?)?,
+                what: Happening::Warning(needed(&values, "text")?.as_str().into()),
+            }),
+            ("wave", false) => {
+                in_wave = true;
+                raid.steps.push(Step {
+                    after: time(needed(&values, "at")?)?,
+                    what: Happening::Wave {
+                        areas: Vec::new(),
+                        monsters: Vec::new(),
+                    },
+                });
+            }
+            (inside @ ("area" | "monster"), true) => {
+                if let Some(Happening::Wave { areas, monsters }) =
+                    raid.steps.last_mut().map(|step| &mut step.what)
+                {
+                    match inside {
+                        "area" => areas.push(area(&values)?),
+                        _ => monsters.push(band(&values)?),
+                    }
+                }
+            }
+            _ => return Err(unknown()),
+        }
         Ok(())
     })?;
     Ok(raids)
 }
 
-/// Reads what happens in a raid.
-///
-/// # Errors
-/// Fails on malformed XML, on a step the server does not know and on a
-/// missing or impossible value.
-pub fn read_steps(text: &str) -> Result<Vec<Step>, RaidsError> {
-    let mut steps: Vec<Step> = Vec::new();
-    // Whether the tags read now are inside of an arrival.
-    let mut arriving = false;
-    visit(text, |tag| {
-        let tag = match tag {
-            Tag::Open(tag) => tag,
-            Tag::Close(name) => {
-                arriving &= name != "areaspawn";
-                return Ok(());
-            }
-        };
-        let values = values(tag)?;
-        let what = match tag.name().as_ref() {
-            "announce" => Happening::Warning {
-                text: needed(&values, "message")?.as_str().into(),
-                urgent: values
-                    .get("type")
-                    .is_some_and(|kind| kind.eq_ignore_ascii_case("warning")),
-            },
-            "singlespawn" => {
-                let place = place(&values, "")?;
-                Happening::Arrival {
-                    area: (place, place),
-                    monsters: vec![Band {
-                        name: needed(&values, "name")?.as_str().into(),
-                        least: 1,
-                        most: 1,
-                    }],
-                }
-            }
-            "areaspawn" => {
-                arriving = true;
-                Happening::Arrival {
-                    area: area(&values)?,
-                    monsters: Vec::new(),
-                }
-            }
-            "monster" if arriving => {
-                if let Some(Step {
-                    what: Happening::Arrival { monsters, .. },
-                    ..
-                }) = steps.last_mut()
-                {
-                    monsters.push(band(&values)?);
-                }
-                return Ok(());
-            }
-            "raid" => return Ok(()),
-            other => return Err(format!("unknown step {other:?}")),
-        };
-        steps.push(Step {
-            after: number(&values, "delay")?,
-            what,
-        });
-        Ok(())
-    })?;
-    // Those at the same time stay as they were written.
-    steps.sort_by_key(|step| step.after);
-    Ok(steps)
+fn raid(values: &HashMap<String, String>) -> Result<Raid, String> {
+    let rhythm = values.get("every").map_or(Ok(Rhythm::Called), |text| {
+        rhythm(text).ok_or_else(|| format!("every is like \"15-30 days\" or \"3 hours\": {text:?}"))
+    });
+    let name = needed(values, "name")?;
+    if name.is_empty() {
+        return Err("a raid needs a name".into());
+    }
+    Ok(Raid {
+        name: name.as_str().into(),
+        rhythm: rhythm?,
+        lasts: time(needed(values, "lasts")?)?,
+        steps: Vec::new(),
+    })
 }
 
+/// Checks a raid that was read to the end.
+fn finish(raid: &mut Raid) -> Result<(), String> {
+    // Those at the same time stay as they were written.
+    raid.steps.sort_by_key(|step| step.after);
+    let is_empty = |step: &Step| {
+        matches!(&step.what, Happening::Wave { areas, monsters }
+            if areas.is_empty() || monsters.is_empty())
+    };
+    if raid.steps.iter().any(is_empty) {
+        return Err(format!("{}: a wave needs an area and monsters", raid.name));
+    }
+    match raid.steps.last() {
+        Some(last) if last.after < raid.lasts => Ok(()),
+        Some(_) => Err(format!("{}: it ends before its last step", raid.name)),
+        None => Err(format!("{}: nothing happens in it", raid.name)),
+    }
+}
+
+fn rhythm(text: &str) -> Option<Rhythm> {
+    let (amount, unit) = text.trim().split_once(' ')?;
+    match unit {
+        "days" => {
+            let (least, most) = amount.split_once('-').unwrap_or((amount, amount));
+            let (least, most) = (least.parse().ok()?, most.parse().ok()?);
+            (1 <= least && least <= most && most <= LONGEST_WAIT)
+                .then_some(Rhythm::Days { least, most })
+        }
+        "hours" => {
+            let hours = amount.parse().ok()?;
+            (1..=24).contains(&hours).then_some(Rhythm::Hours(hours))
+        }
+        _ => None,
+    }
+}
+
+/// Reads "minutes:seconds" or "hours:minutes:seconds".
+fn time(text: &str) -> Result<u32, String> {
+    let parts: Option<Vec<u32>> = text.split(':').map(|part| part.parse().ok()).collect();
+    let seconds = match parts.as_deref() {
+        Some(&[minutes, seconds @ 0..60]) => minutes.checked_mul(60).map(|it| it + seconds),
+        Some(&[hours @ 0..=48, minutes @ 0..60, seconds @ 0..60]) => {
+            Some(hours * HOUR + minutes * 60 + seconds)
+        }
+        _ => None,
+    };
+    seconds
+        .filter(|&seconds| seconds <= 2 * DAY)
+        .ok_or_else(|| format!("invalid time {text:?}"))
+}
+
+/// An amount is "5" or "2-5".
 fn band(values: &HashMap<String, String>) -> Result<Band, String> {
-    let exactly = optional(values, "amount")?;
-    let least: Option<u32> = optional(values, "minamount")?;
-    let most: Option<u32> = optional(values, "maxamount")?;
-    let most = most.or(exactly).ok_or("amount is missing")?;
-    let least = least.or(exactly).unwrap_or(most);
+    let amount = needed(values, "amount")?;
+    let (least, most) = amount.split_once('-').unwrap_or((amount, amount));
+    let (Ok(least), Ok(most)) = (least.parse(), most.parse()) else {
+        return Err(format!("invalid amount: {amount:?}"));
+    };
     if least > most || most > MOST {
-        return Err(format!("impossible amount: from {least} to {most}"));
+        return Err(format!("impossible amount: {amount:?}"));
     }
     Ok(Band {
         name: needed(values, "name")?.as_str().into(),
@@ -193,15 +232,20 @@ fn band(values: &HashMap<String, String>) -> Result<Band, String> {
     })
 }
 
+/// Either one place, or all from one corner to another, or all around a place.
 fn area(values: &HashMap<String, String>) -> Result<(Position, Position), String> {
-    let Some(radius) = optional::<u16>(values, "radius")? else {
+    if values.contains_key("from") {
         let (from, to) = (place(values, "from")?, place(values, "to")?);
         return Ok((
             Position::new(from.x.min(to.x), from.y.min(to.y), from.z.min(to.z)),
             Position::new(from.x.max(to.x), from.y.max(to.y), from.z.max(to.z)),
         ));
+    }
+    let center = place(values, "at")?;
+    let radius: u16 = match values.get("radius") {
+        Some(text) => number(text)?,
+        None => 0,
     };
-    let center = place(values, "center")?;
     let near = |side: u16| side.saturating_sub(radius);
     let far = |side: u16| side.saturating_add(radius);
     Ok((
@@ -210,16 +254,25 @@ fn area(values: &HashMap<String, String>) -> Result<(Position, Position), String
     ))
 }
 
-fn place(values: &HashMap<String, String>, of: &str) -> Result<Position, String> {
-    let z: u8 = number(values, &format!("{of}z"))?;
-    if z > MAX_FLOOR {
-        return Err("a place outside of the world".into());
+fn place(values: &HashMap<String, String>, key: &str) -> Result<Position, String> {
+    let text = needed(values, key)?;
+    let mut parts = text.split(',');
+    let mut next = || {
+        parts
+            .next()
+            .ok_or_else(|| format!("invalid place {text:?}"))
+    };
+    let (x, y, z) = (number(next()?)?, number(next()?)?, number(next()?)?);
+    if z > MAX_FLOOR || parts.next().is_some() {
+        return Err(format!("a place outside of the world: {text:?}"));
     }
-    Ok(Position::new(
-        number(values, &format!("{of}x"))?,
-        number(values, &format!("{of}y"))?,
-        z,
-    ))
+    Ok(Position::new(x, y, z))
+}
+
+fn number<T: FromStr>(text: &str) -> Result<T, String> {
+    text.trim()
+        .parse()
+        .map_err(|_| format!("invalid number: {text:?}"))
 }
 
 enum Tag<'a> {
@@ -270,89 +323,110 @@ fn needed<'a>(values: &'a HashMap<String, String>, key: &str) -> Result<&'a Stri
     values.get(key).ok_or_else(|| format!("{key} is missing"))
 }
 
-fn number<T: FromStr>(values: &HashMap<String, String>, key: &str) -> Result<T, String> {
-    let text = needed(values, key)?;
-    text.trim()
-        .parse()
-        .map_err(|_| format!("invalid {key}: {text:?}"))
-}
-
-fn optional<T: FromStr>(values: &HashMap<String, String>, key: &str) -> Result<Option<T>, String> {
-    match values.contains_key(key) {
-        true => number(values, key).map(Some),
-        false => Ok(None),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_list_and_the_steps() {
-        let list = r#"<raids><!-- North --><raid name="Rats" file="a/rats.xml"
-            interval2="500" margin="60" repeat="yes" /></raids>"#;
-        let expected = Listed {
-            name: "Rats".into(),
-            file: "a/rats.xml".into(),
-            every: 500,
-            rest: 60,
-            repeats: true,
-        };
-        assert_eq!(read_list(list).unwrap(), [expected]);
-
-        let steps = r#"<raid>
-            <singlespawn delay="3000" name="Rat King" x="100" y="200" z="7" />
-            <announce delay="1000" type="Event" message="Rats aren&apos;t nice." />
-            <areaspawn delay="2000" centerx="5" centery="50" centerz="7" radius="10">
-                <monster name="Rat" amount="5" />
-                <monster name="Cave Rat" minamount="1" maxamount="3" />
-            </areaspawn>
-        </raid>"#;
+    fn reads_raids() {
+        let text = r#"<raids><!-- North -->
+            <raid name="Rats" every="15-30 days" lasts="2:00:00">
+                <wave at="3:00"><area at="100,200,7" /><monster name="Rat King" amount="1" /></wave>
+                <warning at="0:00" text="Rats aren&apos;t nice." />
+                <wave at="1:30">
+                    <area at="5,50,7" radius="10" />
+                    <area from="9,9,8" to="3,20,7" />
+                    <monster name="Rat" amount="5" />
+                    <monster name="Cave Rat" amount="1-3" />
+                </wave>
+            </raid>
+            <raid name="Horses" every="3 hours" lasts="0:10">
+                <wave at="0:00"><area at="1,2,3" /><monster name="Horse" amount="1" /></wave>
+            </raid>
+            <raid name="Old" lasts="1:00"><warning at="0:59" text="Hi" /></raid>
+        </raids>"#;
         let band = |name: &str, least, most| Band {
             name: name.into(),
             least,
             most,
         };
-        let steps = read_steps(steps).unwrap();
-        let when: Vec<_> = steps.iter().map(|step| step.after).collect();
-        assert_eq!(when, [1000, 2000, 3000]);
-        let what: Vec<_> = steps.into_iter().map(|step| step.what).collect();
-        let king = Position::new(100, 200, 7);
+        let raids = read(text).unwrap();
+        let rhythms: Vec<_> = raids.iter().map(|it| (it.rhythm, it.lasts)).collect();
         assert_eq!(
-            what,
+            rhythms,
             [
-                Happening::Warning {
-                    text: "Rats aren't nice.".into(),
-                    urgent: false
-                },
-                Happening::Arrival {
-                    area: (Position::new(0, 40, 7), Position::new(15, 60, 7)),
-                    monsters: vec![band("Rat", 5, 5), band("Cave Rat", 1, 3)],
-                },
-                Happening::Arrival {
-                    area: (king, king),
-                    monsters: vec![band("Rat King", 1, 1)],
-                },
+                (
+                    Rhythm::Days {
+                        least: 15,
+                        most: 30
+                    },
+                    2 * HOUR
+                ),
+                (Rhythm::Hours(3), 10),
+                (Rhythm::Called, 60),
+            ]
+        );
+        assert!(raids[0].is_announced() && !raids[1].is_announced());
+        let king = Position::new(100, 200, 7);
+        let step = |after, what| Step { after, what };
+        assert_eq!(
+            raids[0].steps,
+            [
+                step(0, Happening::Warning("Rats aren't nice.".into())),
+                step(
+                    90,
+                    Happening::Wave {
+                        areas: vec![
+                            (Position::new(0, 40, 7), Position::new(15, 60, 7)),
+                            (Position::new(3, 9, 7), Position::new(9, 20, 8)),
+                        ],
+                        monsters: vec![band("Rat", 5, 5), band("Cave Rat", 1, 3)],
+                    }
+                ),
+                step(
+                    180,
+                    Happening::Wave {
+                        areas: vec![(king, king)],
+                        monsters: vec![band("Rat King", 1, 1)],
+                    }
+                ),
             ]
         );
     }
 
     #[test]
     fn refuses_what_it_does_not_understand() {
-        for step in [
-            r#"<dance delay="1" />"#,
-            r#"<announce delay="1" />"#,
-            r#"<announce message="hi" />"#,
-            r#"<singlespawn delay="1" name="Rat" x="1" y="2" z="70" />"#,
-            r#"<areaspawn delay="1" centerx="1" centery="1" centerz="7" radius="1"><monster name="Rat" /></areaspawn>"#,
-            r#"<areaspawn delay="1" centerx="1" centery="1" centerz="7" radius="1"><monster name="Rat" amount="1000000" /></areaspawn>"#,
+        let area = r#"<area at="1,1,7" />"#;
+        let rat = r#"<monster name="Rat" amount="1" />"#;
+        let raid = |step: &str| format!(r#"<raid name="A" lasts="9:00">{step}</raid>"#);
+        let wave = |inside: &str| raid(&format!(r#"<wave at="0:01">{inside}</wave>"#));
+        assert!(read(&wave(&format!("{area}{rat}"))).is_ok());
+        for text in [
+            raid(""),
+            raid("<dance />"),
+            raid(area),
+            raid(r#"<warning at="0:01" />"#),
+            raid(r#"<warning text="hi" />"#),
+            raid(r#"<warning at="1:60" text="hi" />"#),
+            raid(r#"<warning at="9:00" text="too late" />"#),
+            raid(r#"<warning at="99999999999" text="hi" />"#),
+            wave(area),
+            wave(rat),
+            wave(&format!(r#"<area at="1,2,70" />{rat}"#)),
+            wave(&format!(r#"<area at="1,2" />{rat}"#)),
+            wave(&format!(r#"{area}<monster name="Rat" amount="1000000" />"#)),
+            wave(&format!(r#"{area}<monster name="Rat" amount="3-2" />"#)),
+            r#"<warning at="0:01" text="hi" />"#.into(),
         ] {
-            assert!(
-                read_steps(&format!("<raid>{step}</raid>")).is_err(),
-                "{step}"
-            );
+            assert!(read(&text).is_err(), "{text}");
         }
-        assert!(read_list(r#"<raids><raid name="Rats" file="a" /></raids>"#).is_err());
+        for every in [
+            "", "days", "0-3 days", "9-3 days", "999 days", "0 hours", "3 weeks",
+        ] {
+            let text = format!(
+                r#"<raid name="A" every="{every}" lasts="9:00"><warning at="0:00" text="hi" /></raid>"#
+            );
+            assert!(read(&text).is_err(), "{text}");
+        }
     }
 }

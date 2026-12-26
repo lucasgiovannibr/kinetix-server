@@ -8,7 +8,7 @@
 
 mod common;
 
-use std::{fs, fs::File};
+use std::{collections::HashSet, fs, fs::File};
 
 use common::Game;
 use kinetix_core::Position;
@@ -18,21 +18,18 @@ use kinetix_data::{
     map::BaseMap,
     raids::{self, Happening, Raid},
 };
-use kinetix_game::World;
+use kinetix_game::{GameEvent, World};
 use kinetix_lua::Folders;
 
 const TEMPLE: Position = Position::new(32_369, 32_241, 7);
 
-fn listed_raids() -> Vec<Raid> {
-    let folder = common::content().join("raids");
-    let read = |file: &str| fs::read_to_string(folder.join(file)).unwrap();
-    let list = raids::read_list(&read("raids.xml")).unwrap();
-    let raids = list.into_iter().map(|listed| Raid {
-        steps: raids::read_steps(&read(&listed.file)).unwrap(),
-        name: listed.name,
-        every: listed.every,
-        rest: listed.rest,
-        repeats: listed.repeats,
+fn raids_of_each_file() -> Vec<Raid> {
+    let files = fs::read_dir(common::content().join("raids")).unwrap();
+    let paths = files.map(|file| file.unwrap().path());
+    let paths = paths.filter(|path| path.extension().is_some_and(|it| it == "xml"));
+    let raids = paths.flat_map(|path| {
+        let read = raids::read(&fs::read_to_string(&path).unwrap());
+        read.unwrap_or_else(|error| panic!("{}: {error}", path.display()))
     });
     raids.collect()
 }
@@ -48,7 +45,7 @@ fn start() -> Game {
     world.load_houses(houses::read(&plans).unwrap());
     world.number_items_from(1_000);
     world.choose_luck(5);
-    world.load_raids(listed_raids());
+    world.load_raids(raids_of_each_file());
     let game = Game::new(world, TEMPLE);
     let folders = Folders {
         own: common::own_scripts(),
@@ -97,7 +94,7 @@ fn rats_do_not_come_to_the_temple_nor_to_houses() {
             .filter(|&at| world.house_at(at).is_some());
         assert!(houses.count() > 100, "there are houses to stay out of");
     }
-    game.old("assert(Raid.registry['thais.rats']:tryStart(true))");
+    game.old("assert(Game.startRaid('Rats in Thais') == RETURNVALUE_NOERROR)");
     let (mut most, mut warnings) = (0, Vec::new());
     // Until after its last wave.
     for _ in 0..34 * 6 {
@@ -128,23 +125,74 @@ fn rats_do_not_come_to_the_temple_nor_to_houses() {
 #[test]
 #[ignore = "needs the content and the map"]
 fn the_map_tells_only_about_raids_with_a_warning() {
-    let game = start();
+    let mut game = start();
     game.old(
         r#"
         local raids = CyclopediaMap.getRaids()
-        assert(raids["thais.rats"].announced and raids["Orc Backpack"])
-        assert(raids["OrcsThais"].announced and not raids["darashia.tyrn"].announced)
-        local marks = {}
+        assert(raids["Rats in Thais"].announced and not raids["Tyrn"].announced)
+        assert(raids["Rats in Thais"].area and raids["Rats in Thais"].subarea)
+        marks = {}
         CyclopediaMap.sendActiveRaid = function(_, position)
             marks[#marks + 1] = position
         end
-        Raid.registry["darashia.tyrn"]:tryStart(true)
+        Game.startRaid("Tyrn")
         CyclopediaMap.updateRaids()
         assert(#marks == 0)
-        Raid.registry["thais.rats"]:tryStart(true)
+        Game.startRaid("Rats in Thais")
         CyclopediaMap.updateRaids()
         assert(#marks == 1)
         "#,
+    );
+    // By now it is known when each one comes, but for those only called.
+    game.live(61_000);
+    game.old(
+        r#"
+        local called = { Chayenne = true, Morshabaal = true }
+        for _, raid in ipairs(Game.getRaids()) do
+            assert((raid.startsIn == nil) == (called[raid.name] == true), raid.name)
+        end
+        "#,
+    );
+}
+
+#[test]
+#[ignore = "needs the content and the map"]
+fn the_staff_calls_raids_and_sees_when_they_come() {
+    let mut game = start();
+    game.live(61_000);
+    if let Some(tester) = game.world.borrow_mut().creature_mut(game.player) {
+        tester.player_mut().unwrap().rank = 6;
+    }
+    let say = |text: &str| {
+        game.events();
+        assert!(game.engine.say(game.player, text, game.now), "{text}");
+        game.engine.settle(game.now);
+        game.events()
+    };
+    let told = |events: &[GameEvent], what: &str| {
+        let mut events = events.iter();
+        events.any(|event| matches!(event, GameEvent::Told { text, .. } if text.contains(what)))
+    };
+    let page = |events: &[GameEvent]| {
+        let page = events.iter().find_map(|event| match event {
+            GameEvent::PageShown { page, .. } => Some(page.text.to_string()),
+            _ => None,
+        });
+        page.unwrap()
+    };
+    assert!(told(&say("/raid nothing"), "No such raid exists."));
+    assert!(told(&say("/raid rats in thais"), "Raid started."));
+    assert!(told(
+        &say("/raid Rats in Thais"),
+        "This raid is still coming."
+    ));
+    let all = page(&say("/listraid"));
+    assert_eq!(all.lines().count(), raids_of_each_file().len());
+    assert!(all.contains("Rats in Thais: now") && all.contains("Chayenne: only when called"));
+    let some = page(&say("/listraid ferumbras"));
+    assert!(
+        some.starts_with("Ferumbras: 20") && some.lines().count() == 1,
+        "{some}"
     );
 }
 
@@ -152,15 +200,29 @@ fn the_map_tells_only_about_raids_with_a_warning() {
 #[ignore = "needs the content and the map"]
 fn every_raid_has_room_outside_of_protection_zones() {
     let game = start();
-    let mut wrong = Vec::new();
-    for raid in listed_raids() {
+    let world = game.world.borrow();
+    let raids = raids_of_each_file();
+    assert!(raids.len() > 100);
+    let (mut wrong, mut names) = (Vec::new(), HashSet::new());
+    for raid in &raids {
+        if !names.insert(raid.name.to_lowercase()) {
+            wrong.push(format!("{}: twice", raid.name));
+        }
         for step in &raid.steps {
-            let Happening::Arrival { area, monsters } = &step.what else {
+            let Happening::Wave { areas, monsters } = &step.what else {
                 continue;
             };
-            let world = game.world.borrow();
-            if open_places(&world, *area) == 0 {
-                wrong.push(format!("{}: no room at {area:?}", raid.name));
+            let amount: u32 = monsters.iter().map(|band| band.most).sum();
+            for &area in areas {
+                // Whoever is called to one place finds another beside it.
+                let needed = if area.0 == area.1 { 1 } else { amount as usize };
+                let places = open_places(&world, area);
+                if places < needed {
+                    wrong.push(format!(
+                        "{}: {places} places for {amount} at {area:?}",
+                        raid.name
+                    ));
+                }
             }
             for band in monsters {
                 if world.monster_kind(&band.name).is_none() {
@@ -170,34 +232,36 @@ fn every_raid_has_room_outside_of_protection_zones() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
-    game.old(
-        r#"
-        local wrong, seen = {}, 0
-        local spawn = Encounter.spawnMonsters
-        for name, raid in pairs(Raid.registry) do
-            seen = seen + 1
-            local zone = raid:getSpawnZone()
-            Encounter.spawnMonsters = function(_, config)
-                if not MonsterType(config.name) then
-                    wrong[#wrong + 1] = name .. ": no monster " .. config.name
-                end
-                local at = config.position
-                local tile = at and Tile(at)
-                if at and not (tile and tile:isWalkable(true, false, false, false, true)) then
-                    wrong[#wrong + 1] = name .. ": " .. config.name .. " cannot be at its place"
-                elseif not at and #zone:monsterPlaces(config.amount) < config.amount then
-                    wrong[#wrong + 1] = name .. ": no room for " .. config.name
-                end
-            end
-            raid.timeToSpawnMonsters = 0
-            for _, stage in ipairs(raid.stages) do
-                raid.addEvent = function() end
-                stage.start()
-            end
-        end
-        Encounter.spawnMonsters = spawn
-        assert(seen > 15, seen)
-        assert(#wrong == 0, table.concat(wrong, "\n"))
-        "#,
-    );
+}
+
+#[test]
+#[ignore = "needs the content and the map"]
+fn all_monsters_of_each_raid_come() {
+    let mut game = start();
+    let mut wrong = Vec::new();
+    for mut raid in raids_of_each_file() {
+        // All at once, so that nothing has time to happen to them.
+        raid.steps.iter_mut().for_each(|step| step.after = 0);
+        let (name, mut least) = (raid.name.clone(), 0);
+        for step in &raid.steps {
+            if let Happening::Wave { monsters, .. } = &step.what {
+                least += monsters
+                    .iter()
+                    .map(|band| band.least as usize)
+                    .sum::<usize>();
+            }
+        }
+        let before = {
+            let mut world = game.world.borrow_mut();
+            world.load_raids(vec![raid]);
+            world.start_raid(&name).unwrap();
+            world.monster_count()
+        };
+        game.live(1);
+        let came = game.world.borrow().monster_count() - before;
+        if came < least {
+            wrong.push(format!("{name}: {came} of {least}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

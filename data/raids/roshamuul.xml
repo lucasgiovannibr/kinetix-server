@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Roshamuul. How to write a raid: README.md of this folder. -->
+<raids>
+	<raid name="Gaz'haragoth" every="14-27 days" lasts="24:00:00">
+		<warning at="0:00" text="Gaz'haragoth will shatter your dreams in a barrage of nightmares!" />
+		<wave at="0:00">
+			<area at="33538,32381,12" />
+			<monster name="Gaz'haragoth" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): that he comes without a warning. -->
+	<raid name="Omrafir" every="14-27 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="33587,32378,12" />
+			<monster name="Omrafir" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often; officially he may come every ten minutes, by an unknown chance. -->
+	<raid name="Mawhawk" every="1-2 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area from="33702,32460,7" to="33704,32462,7" />
+			<monster name="Mawhawk" amount="1" />
+		</wave>
+	</raid>
+</raids>

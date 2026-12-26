@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Liberty Bay and the islands around it. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how many demons. -->
+	<raid name="Ferumbras" every="162-174 days" lasts="4:00:00">
+		<warning at="0:00" text="The seals on Ferumbras' old citadel are glowing. Prepare for HIS return, mortals." />
+		<warning at="10:00" text="Ferumbras' return is at hand. The Edron Academy calls for heroes to fight that evil." />
+		<warning at="20:00" text="Ferumbras has returned to his citadel once more. Stop him before it is too late." />
+		<wave at="20:00">
+			<area at="32124,32687,4" />
+			<monster name="Ferumbras" amount="1" />
+		</wave>
+		<wave at="20:00">
+			<area at="32124,32687,4" radius="5" />
+			<monster name="Demon" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how many demons. -->
+	<raid name="Morgaroth" every="168-174 days" lasts="4:00:00">
+		<warning at="0:00" text="The ancient volcano on Goroma slowly becomes active once again." />
+		<warning at="6:00" text="There is an evil presence at the volcano of Goroma." />
+		<warning at="12:00" text="Evil Cultists have called an ancient evil into the volcano on Goroma. Beware of its power mortals." />
+		<wave at="12:00">
+			<area at="32063,32612,14" />
+			<monster name="Morgaroth" amount="1" />
+		</wave>
+		<wave at="12:00">
+			<area at="32063,32612,14" radius="6" />
+			<monster name="Demon" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Pirate Captains" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Pirates are launching a surprise attack on Liberty Bay! Take care, they seem to be everywhere." />
+		<wave at="0:00">
+			<area at="32190,32783,7" radius="25" />
+			<monster name="Smuggler" amount="6" />
+			<monster name="Pirate Marauder" amount="6" />
+		</wave>
+		<wave at="5:00">
+			<area at="32190,32783,7" radius="25" />
+			<monster name="Pirate Marauder" amount="4" />
+			<monster name="Pirate Cutthroat" amount="4" />
+			<monster name="Pirate Buccaneer" amount="3" />
+		</wave>
+		<wave at="9:00">
+			<area at="32190,32783,7" radius="25" />
+			<monster name="Pirate Marauder" amount="4" />
+			<monster name="Pirate Cutthroat" amount="4" />
+			<monster name="Pirate Buccaneer" amount="3" />
+			<monster name="Pirate Corsair" amount="3" />
+		</wave>
+		<warning at="10:00" text="Pirates have invaded the fortress." />
+		<wave at="10:00">
+			<area at="32190,32783,7" radius="25" />
+			<monster name="Pirate Corsair" amount="5" />
+			<monster name="Ron the Ripper" amount="0-1" />
+			<monster name="Lethal Lissy" amount="0-1" />
+			<monster name="Brutus Bloodbeard" amount="0-1" />
+			<monster name="Deadeye Devious" amount="0-1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Pirates in Liberty Bay" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Unknown ships are sighted north of Liberty Bay." />
+		<warning at="4:00" text="The ships that approach Liberty Bay from the north have raised the pirate flag! Hide or grab your weapons to fight." />
+		<warning at="8:00" text="Pirates are launching an attack on Liberty Bay! Hide or fight." />
+		<wave at="8:00">
+			<area at="32347,32709,7" radius="20" />
+			<monster name="Smuggler" amount="6" />
+			<monster name="Pirate Marauder" amount="6" />
+		</wave>
+		<wave at="12:00">
+			<area at="32347,32709,7" radius="20" />
+			<monster name="Pirate Marauder" amount="4" />
+			<monster name="Pirate Cutthroat" amount="4" />
+			<monster name="Pirate Buccaneer" amount="3" />
+		</wave>
+		<wave at="16:00">
+			<area at="32347,32709,7" radius="20" />
+			<monster name="Pirate Marauder" amount="4" />
+			<monster name="Pirate Cutthroat" amount="4" />
+			<monster name="Pirate Buccaneer" amount="3" />
+		</wave>
+		<wave at="20:00">
+			<area at="32347,32709,7" radius="20" />
+			<monster name="Pirate Marauder" amount="4" />
+			<monster name="Pirate Cutthroat" amount="4" />
+			<monster name="Pirate Buccaneer" amount="3" />
+		</wave>
+		<wave at="24:00">
+			<area at="32347,32709,7" radius="20" />
+			<monster name="Pirate Buccaneer" amount="5" />
+			<monster name="Pirate Corsair" amount="3" />
+		</wave>
+		<wave at="26:00">
+			<area at="32347,32709,7" radius="20" />
+			<monster name="Pirate Buccaneer" amount="5" />
+			<monster name="Pirate Corsair" amount="3" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Pirates on the plantations" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Sails sighted northwest of Liberty Bay." />
+		<warning at="5:00" text="Pirates are attacking the plantations of Liberty Bay." />
+		<wave at="5:00">
+			<area at="32239,32694,7" radius="22" />
+			<monster name="Smuggler" amount="6" />
+			<monster name="Pirate Marauder" amount="6" />
+		</wave>
+		<wave at="6:00">
+			<area at="32239,32694,7" radius="22" />
+			<monster name="Pirate Marauder" amount="4" />
+			<monster name="Pirate Cutthroat" amount="4" />
+			<monster name="Pirate Buccaneer" amount="3" />
+		</wave>
+		<wave at="7:00">
+			<area at="32239,32694,7" radius="22" />
+			<monster name="Pirate Buccaneer" amount="5" />
+			<monster name="Pirate Corsair" amount="3" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Quaras in Liberty Bay" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Something is moving in the depths of the sea around Liberty Bay." />
+		<warning at="1:00" text="Quaras emerged from the sea to attack Liberty Bay." />
+		<wave at="1:00">
+			<area from="32306,32705,7" to="32319,32731,7" />
+			<monster name="Quara Mantassin Scout" amount="6" />
+			<monster name="Quara Constrictor Scout" amount="6" />
+			<monster name="Quara Hydromancer Scout" amount="6" />
+			<monster name="Quara Pincher Scout" amount="6" />
+			<monster name="Quara Predator Scout" amount="5" />
+		</wave>
+		<wave at="5:00">
+			<area from="32306,32705,7" to="32319,32731,7" />
+			<monster name="Quara Mantassin Scout" amount="6" />
+			<monster name="Quara Constrictor Scout" amount="6" />
+			<monster name="Quara Hydromancer Scout" amount="6" />
+			<monster name="Quara Pincher Scout" amount="6" />
+			<monster name="Quara Predator Scout" amount="5" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Quaras on the plantations" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Numerous Quara fins have been sighted in the seas around Liberty Bay." />
+		<wave at="0:00">
+			<area at="32227,32870,7" radius="18" />
+			<area at="32195,32734,7" radius="18" />
+			<area at="32256,32693,7" radius="18" />
+			<monster name="Quara Mantassin Scout" amount="5" />
+			<monster name="Quara Constrictor Scout" amount="5" />
+			<monster name="Quara Hydromancer Scout" amount="5" />
+			<monster name="Quara Pincher Scout" amount="5" />
+			<monster name="Quara Predator Scout" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Flamingos" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There has been an unnatural rise in Flamingo population on the Laguna Islands." />
+		<wave at="0:00">
+			<area at="32379,32896,7" radius="45" />
+			<monster name="Flamingo" amount="15" />
+		</wave>
+		<warning at="10:00" text="Flamingocalypse on the Laguna Islands!" />
+		<wave at="10:00">
+			<area at="32379,32896,7" radius="45" />
+			<monster name="Flamingo" amount="30" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Tigers" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Majestic creatures with stripes roam the small desert at Meriana." />
+		<wave at="0:00">
+			<area from="32287,32530,7" to="32386,32618,7" />
+			<monster name="Tiger" amount="15" />
+		</wave>
+		<wave at="5:00">
+			<area from="32287,32530,7" to="32386,32618,7" />
+			<monster name="Tiger" amount="15" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Tortoises" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Slowly but steadily, the population of tortoises grows on Treasure Island." />
+		<wave at="0:00">
+			<area at="32113,32917,7" radius="15" />
+			<monster name="Tortoise" amount="10" />
+		</wave>
+		<wave at="5:00">
+			<area from="32080,32890,7" to="32125,32945,7" />
+			<monster name="Tortoise" amount="10" />
+		</wave>
+		<wave at="9:00">
+			<area from="32126,32885,7" to="32170,32950,7" />
+			<monster name="Tortoise" amount="20" />
+			<monster name="Thornback Tortoise" amount="5" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Crustacea Gigantica" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32182,32937,9" />
+			<area at="32107,32787,12" />
+			<area at="32096,32738,12" />
+			<area at="33556,31788,14" />
+			<area at="33502,31629,15" />
+			<monster name="Crustacea Gigantica" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Thul" every="15-30 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32082,32782,13" radius="4" />
+			<monster name="Thul" amount="1" />
+			<monster name="Quara Hydromancer" amount="2" />
+			<monster name="Quara Mantassin" amount="2" />
+		</wave>
+	</raid>
+	<raid name="Grandfather Tridian" every="6-8 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32423,32779,11" radius="3" />
+			<monster name="Grandfather Tridian" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how many banshees. -->
+	<raid name="Diblis the Fair" every="10-15 days" lasts="4:00:00">
+		<wave at="0:00">
+			<area at="32009,32795,10" radius="2" />
+			<monster name="Diblis The Fair" amount="1" />
+			<monster name="Banshee" amount="0-2" />
+		</wave>
+	</raid>
+	<raid name="Undead Cavebears" every="2-3 days" lasts="14:00:00">
+		<wave at="0:00">
+			<area at="31980,32576,10" radius="5" />
+			<monster name="Undead Cavebear" amount="1" />
+		</wave>
+		<wave at="5:00:00">
+			<area at="31964,32591,10" radius="5" />
+			<monster name="Undead Cavebear" amount="2" />
+		</wave>
+		<wave at="10:00:00">
+			<area at="31913,32559,10" radius="5" />
+			<monster name="Undead Cavebear" amount="3" />
+		</wave>
+	</raid>
+</raids>

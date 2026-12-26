@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Carlin, Folda and the Ghostlands. How to write a raid: README.md of this folder. -->
+<raids>
+	<!-- ASSUMED(15.40): how often is the usual for raids. -->
+	<raid name="Trolls" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Trolls trolling north-west of Carlin!" />
+		<wave at="0:00">
+			<area at="32275,31658,7" radius="20" />
+			<monster name="Troll" amount="20" />
+		</wave>
+		<warning at="2:00" text="Even more Trolls north-west of Carlin!" />
+		<wave at="2:00">
+			<area at="32275,31658,7" radius="20" />
+			<monster name="Troll Guard" amount="22" />
+		</wave>
+		<warning at="3:00" text="Beware! Troll Champions north-west of Carlin!" />
+		<wave at="3:00">
+			<area at="32275,31658,7" radius="20" />
+			<monster name="Troll Champion" amount="7" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how many. -->
+	<raid name="Wasps near Carlin" every="5-9 days" lasts="4:00:00">
+		<warning at="0:00" text="Some wasps have been found north of Carlin. There is some loud buzzing in the air." />
+		<wave at="0:00">
+			<area at="32347,31706,7" radius="20" />
+			<monster name="Wasp" amount="8" />
+		</wave>
+		<wave at="2:00">
+			<area at="32347,31706,7" radius="20" />
+			<monster name="Wasp" amount="8" />
+		</wave>
+		<warning at="4:10" text="Buzzing madness north of Carlin! Be careful if you're allergic!" />
+		<wave at="4:10">
+			<area at="32347,31706,7" radius="20" />
+			<monster name="Wasp" amount="12" />
+		</wave>
+		<warning at="5:00" text="Willi Wasp the Wicked has arrived!" />
+		<wave at="5:00">
+			<area at="32347,31706,7" radius="20" />
+			<monster name="Willi Wasp" amount="1" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Lesser Undead" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="There is a slight uneven energy in the ghostlands west of Carlin. Something is going to happen soon." />
+		<warning at="3:00" text="Skeletons appeared in the ghostlands. Something is wrong there!" />
+		<wave at="3:00">
+			<area at="32205,31831,7" radius="20" />
+			<monster name="Skeleton" amount="25" />
+		</wave>
+		<warning at="4:40" text="Now the ghostlands are full of ghouls! Seems like there is a massive outburst of negative energy there!" />
+		<wave at="4:40">
+			<area at="32205,31831,7" radius="20" />
+			<monster name="Ghoul" amount="25" />
+		</wave>
+		<wave at="10:00">
+			<area at="32180,31821,7" radius="6" />
+			<monster name="Ghost" amount="4" />
+		</wave>
+		<wave at="10:00">
+			<area at="32201,31817,7" radius="6" />
+			<monster name="Ghost" amount="4" />
+		</wave>
+		<wave at="10:00">
+			<area at="32206,31834,7" radius="6" />
+			<monster name="Ghost" amount="4" />
+		</wave>
+		<wave at="12:00">
+			<area at="32180,31821,7" radius="6" />
+			<monster name="Demon Skeleton" amount="4" />
+		</wave>
+		<wave at="12:00">
+			<area at="32201,31817,7" radius="6" />
+			<monster name="Demon Skeleton" amount="4" />
+		</wave>
+		<wave at="12:00">
+			<area at="32206,31834,7" radius="6" />
+			<monster name="Demon Skeleton" amount="4" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Undead of the Ghostlands" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="A disturbance in the ether stirs up the undead of the Ghostlands." />
+		<wave at="0:00">
+			<area at="32200,31824,7" radius="20" />
+			<monster name="Ghoul" amount="20" />
+			<monster name="Ghost" amount="8" />
+		</wave>
+		<warning at="7:00" text="The undead are reclaiming the Ghostlands once more!" />
+		<wave at="7:00">
+			<area at="32200,31824,7" radius="20" />
+			<monster name="Stalker" amount="10" />
+			<monster name="Mummy" amount="10" />
+			<monster name="Demon Skeleton" amount="10" />
+		</wave>
+		<warning at="15:00" text="The dreaded Banshees and their undead retinue are unleashed in the Ghostland." />
+		<wave at="15:00">
+			<area at="32200,31824,7" radius="20" />
+			<monster name="Banshee" amount="5" />
+			<monster name="Demon Skeleton" amount="10" />
+			<monster name="Lich" amount="2" />
+		</wave>
+		<warning at="20:00" text="Banshees wish to feast on the souls of the living! Fight them in the Ghostlands or abandon all hope!" />
+		<wave at="20:00">
+			<area at="32200,31824,7" radius="20" />
+			<monster name="Banshee" amount="8" />
+			<monster name="Lich" amount="3" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Orcs near Carlin" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Some orcs are assembling in the woods between Carlin and Northport." />
+		<wave at="0:00">
+			<area from="32404,31604,7" to="32436,31642,7" />
+			<monster name="Orc" amount="25" />
+		</wave>
+		<wave at="6:00">
+			<area from="32404,31604,7" to="32436,31642,7" />
+			<monster name="Orc" amount="25" />
+		</wave>
+		<warning at="7:30" text="Orcs are attacking Carlin from the north-east!" />
+		<wave at="7:30">
+			<area from="32404,31604,7" to="32436,31642,7" />
+			<monster name="Orc Shaman" amount="15" />
+			<monster name="Orc Berserker" amount="20" />
+			<monster name="Orc Leader" amount="15" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): how often is the usual for raids, and how many come. -->
+	<raid name="Amazons" every="15-30 days" lasts="4:00:00">
+		<warning at="0:00" text="Amazons are converging north of Carlin." />
+		<wave at="0:00">
+			<area at="32422,31589,7" radius="18" />
+			<monster name="Amazon" amount="8" />
+		</wave>
+		<wave at="4:00">
+			<area at="32422,31589,7" radius="18" />
+			<monster name="Amazon" amount="8" />
+		</wave>
+		<wave at="8:00">
+			<area at="32422,31589,7" radius="18" />
+			<monster name="Amazon" amount="8" />
+		</wave>
+		<warning at="12:00" text="Amazon attack north of Carlin!" />
+		<wave at="12:00">
+			<area at="32422,31589,7" radius="18" />
+			<monster name="Amazon" amount="16" />
+		</wave>
+	</raid>
+	<!-- ASSUMED(15.40): when the warnings come. -->
+	<raid name="Yetis" every="18-24 days" lasts="4:00:00">
+		<warning at="0:00" text="Something is moving to the icy grounds of Folda." />
+		<warning at="0:30" text="Many Yetis are emerging from the icy mountains of Folda." />
+		<warning at="1:00" text="Numerous Yetis are dominating Folda, beware!" />
+		<wave at="1:00">
+			<area at="32006,31596,7" radius="3" />
+			<monster name="Yeti" amount="1-3" />
+		</wave>
+		<wave at="1:00">
+			<area at="32016,31590,7" radius="4" />
+			<monster name="Yeti" amount="1-3" />
+		</wave>
+		<wave at="1:00">
+			<area at="32028,31598,7" radius="5" />
+			<monster name="Yeti" amount="1-3" />
+		</wave>
+	</raid>
+</raids>

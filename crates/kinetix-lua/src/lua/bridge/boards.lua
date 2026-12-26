@@ -352,6 +352,7 @@ function boards.after_library()
 end
 
 function boards.after_modules()
+	native.set_server_save(last_save_time() % (24 * 60 * 60))
 	if rawget(_G, "DailyReward") then
 		daily_reward()
 		local save = tostring(configManager.getString(configKeys.GLOBAL_SERVER_SAVE_TIME))
