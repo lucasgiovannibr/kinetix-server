@@ -31,8 +31,9 @@ function PrettyString(tbl, indent)
 end
 
 function getTibiaTimerDayOrNight()
-	local light = getWorldLight()
-	if light == 40 then
+	-- The sun rises at 6:00 and sets at 18:00.
+	local time = getWorldTime()
+	if time < 6 * 60 or time >= 18 * 60 then
 		return "night"
 	else
 		return "day"

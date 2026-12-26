@@ -50,6 +50,7 @@ impl TileTraits {
     const CLIMBABLE: u8 = 1 << 4;
     const WALLED: u8 = 1 << 5;
     /// Raised items needed to reach the floor above.
+    /// ASSUMED(15.40): the wiki of the official game asks for three parcels.
     const CLIMB_HEIGHT: usize = 3;
 
     /// Sums up a stack given from the bottom up.

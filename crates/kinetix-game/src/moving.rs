@@ -77,7 +77,8 @@ pub(crate) enum Destination {
     Exchange(u8, u64),
 }
 
-/// Most items on a tile.
+/// Most items on a tile. A pile that stacks counts as one.
+/// ASSUMED(15.40): players write of the same number, CipSoft of none.
 const CROWDED_TILE: usize = 1000;
 /// Most items, and most containers, inside an item at any depth.
 pub(crate) const MOST_ITEMS: usize = 5000;

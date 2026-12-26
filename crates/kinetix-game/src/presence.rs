@@ -5,7 +5,8 @@
 
 use crate::{Creature, CreatureId, MessageKind, World, combat::zone};
 
-/// Minutes without doing anything until a warning; one more, and it leaves.
+/// Minutes without doing anything until a warning; one more, and it leaves. The
+/// official manual says so.
 const PATIENCE: u64 = 15;
 const MINUTE: u64 = 60_000;
 /// Those who take care of the world may stay.

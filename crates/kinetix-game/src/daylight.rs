@@ -11,11 +11,13 @@ const EVERY_MS: u64 = 10_000;
 /// Minutes of the world in one of its days, which takes an hour.
 const DAY: u64 = 24 * 60;
 const SECONDS_A_DAY: u64 = 3600;
+/// ASSUMED(15.40): the hours are those of the wiki of the official game, where
+/// the night goes from a quarter to the hour to a quarter past it.
 const SUNRISE: u64 = 6 * 60;
-const SUNSET: u64 = 17 * 60 + 30;
+const SUNSET: u64 = 18 * 60;
 /// How long the light takes to change, in minutes of the world.
-// ASSUMED(15.40): the hours and the levels are those of Canary; the client
-// only draws what it is told.
+/// ASSUMED(15.40): this and the levels are those of Canary; the client only
+/// draws what it is told.
 const DAWN: u64 = 120;
 const DARK: u64 = 40;
 const BRIGHT: u64 = 250;
@@ -108,10 +110,11 @@ mod tests {
         assert_eq!(seen(6, 0), 40);
         assert_eq!(seen(7, 0), 145);
         assert_eq!(seen(8, 0), 250);
-        assert_eq!(seen(17, 30), 250);
-        assert_eq!(seen(18, 30), 145);
-        assert_eq!(seen(19, 30), 40);
+        assert_eq!(seen(18, 0), 250);
+        assert_eq!(seen(19, 0), 145);
+        assert_eq!(seen(20, 0), 40);
         assert_eq!(seen(23, 59), 40);
+        assert_eq!(period_at(18 * 60 - 1), Period::Day);
         assert_eq!(period_at(18 * 60), Period::Sunset);
         assert_eq!(period_at(5 * 60), Period::Night);
     }

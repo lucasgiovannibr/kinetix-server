@@ -20,6 +20,8 @@ pub const MAX_PATH: usize = 255;
 const BEAT: u64 = 50;
 /// Ground speed used where the ground does not tell.
 const DEFAULT_GROUND: u16 = 150;
+/// ASSUMED(15.40): the manual only says that a diagonal takes longer; players
+/// counted three steps, and less when the floor changes.
 const DIAGONAL_COST: u64 = 3;
 const FLOOR_CHANGE_COST: u64 = 2;
 
