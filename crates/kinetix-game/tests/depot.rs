@@ -601,14 +601,112 @@ fn what_is_sold_leaves_the_depot_and_what_is_paid_arrives() {
     let sold = [(DealEnd::Accepted, 120), (DealEnd::Cancelled, 80)];
     assert_eq!(ends(&world, 1), sold);
     assert_eq!(ends(&world, 2), [(DealEnd::Taken, 120)]);
-    let [_, sells] = world.market_days(COIN, 0)[0].sides;
-    assert_eq!((sells.deals, sells.highest), (1, 5));
-    assert_eq!(world.market_prices().next(), Some(((COIN, 0), 5)));
-
     let changes = world.take_market_changes();
     assert_eq!(changes.offers, [(key, None)]);
     assert_eq!(changes.deals.len(), 3);
     assert!(!world.has_market_changes());
+
+    // The statistics are made once a day.
+    assert!(world.market_days(COIN, 0).is_empty());
+    pass(&mut world, 24 * 60 * 60 * 1000);
+    let [_, sells] = world.market_days(COIN, 0)[0].sides;
+    assert_eq!((sells.deals, sells.highest), (1, 5));
+    assert_eq!(world.market_prices().next(), Some(((COIN, 0), 5)));
+}
+
+#[test]
+fn a_new_offer_meets_those_that_are_there() {
+    let mut world = world();
+    world.set_epoch(2_000_000_000);
+    world.open_the_market(Vec::new(), Vec::new());
+    let ana = dealer(&mut world, "Ana", 4);
+    let bia = dealer(&mut world, "Bia", 6);
+    let wants = |amount, price| MarketOrder {
+        sells: false,
+        ..sale(COIN, amount, price)
+    };
+    // Coins that are carried pay for nothing here.
+    world.give(ana, COIN, 100).unwrap();
+    let result = world.make_offer(ana, wants(1, 990));
+    assert_eq!(result, Err(Refusal::NotEnoughMoney));
+    for price in [1, 3, 2] {
+        pass(&mut world, 1000);
+        world.make_offer(ana, wants(10, price)).unwrap();
+    }
+    assert_eq!(world.bank(ana), 1000 - 60 - 60);
+
+    // The best goes first, for what it pays; the one below stays.
+    assert!(world.add_stashed(bia, COIN, 50));
+    world.take_events();
+    let made = world.make_offer(bia, sale(COIN, 15, 2)).unwrap();
+    assert!(matches!(made, Step::Done(offer) if offer.amount == 0));
+    assert_eq!(world.bank(bia), 1000 - 20 + 30 + 10);
+    assert_eq!(mailed(&world, ana, COIN), 15);
+    assert_eq!(world.offers_of(2).count(), 0);
+    let told = |event: &GameEvent| matches!(event, GameEvent::Told { text, .. } if text.contains("automatically matched"));
+    assert!(world.take_events().iter().any(told));
+    let left = |world: &World, who| {
+        let offers = world.offers_of(who);
+        let mut offers: Vec<_> = offers.map(|it| (it.price, it.amount)).collect();
+        offers.sort_unstable();
+        offers
+    };
+    assert_eq!(left(&world, 1), [(1, 10), (2, 5)]);
+
+    // What is left of a new one stands for its own price.
+    pass(&mut world, 1000);
+    world.make_offer(bia, sale(COIN, 20, 2)).unwrap();
+    assert_eq!(left(&world, 1), [(1, 10)]);
+    assert_eq!(left(&world, 2), [(2, 15)]);
+    assert_eq!(world.bank(bia), 1020 - 20 + 10);
+
+    // Who buys gets back what it did not cost. Own offers are left alone.
+    pass(&mut world, 1000);
+    world.make_offer(ana, wants(5, 4)).unwrap();
+    assert_eq!(world.bank(ana), 880 - 20 - 10);
+    assert_eq!(world.bank(bia), 1010 + 10);
+    assert_eq!(mailed(&world, ana, COIN), 25);
+    pass(&mut world, 1000);
+    world.make_offer(ana, sale(COIN, 5, 1)).unwrap();
+    assert_eq!(left(&world, 1), [(1, 5), (1, 10)]);
+
+    // All of it is in the history, up to a limit.
+    assert_eq!(world.deals_of(2).len(), 4);
+    let deal = world.deals_of(2)[0].clone();
+    world.open_the_market(Vec::new(), vec![deal; 700]);
+    assert_eq!(world.deals_of(2).len(), 600);
+}
+
+#[test]
+fn coins_meet_who_wants_them() {
+    let mut world = world();
+    world.set_epoch(2_000_000_000);
+    world.open_the_market(Vec::new(), Vec::new());
+    let ana = coin_dealer(&mut world, "Ana", 4, 0);
+    let bia = coin_dealer(&mut world, "Bia", 6, 100);
+    let wanted = MarketOrder {
+        sells: false,
+        ..sale(TIBIA_COIN, 25, 10)
+    };
+    world.make_offer(ana, wanted).unwrap();
+    world.answer_payment(bia, Some(7));
+    let offer = CoinSale::Offer(sale(TIBIA_COIN, 50, 9));
+    let left = world.sell_coins(bia, offer).unwrap();
+    assert_eq!((left.amount, world.bank(bia)), (25, 1000 - 20 + 250));
+    let coins = world.take_market_changes().coins;
+    let credits: Vec<_> = coins.iter().map(|it| (it.account, it.credit)).collect();
+    assert_eq!(credits, [(2, 0), (1, 25)]);
+
+    // The other way around, the coins wait for the account to be saved.
+    pass(&mut world, 1000);
+    world.take_asked_saves();
+    world.make_offer(ana, wanted).unwrap();
+    assert_eq!(world.bank(ana), 1000 - 270 - 20 - 225);
+    assert_eq!(world.take_asked_saves(), [ana]);
+    let coins = world.take_market_changes().coins;
+    let credits: Vec<_> = coins.iter().map(|it| (it.account, it.credit)).collect();
+    assert_eq!(credits, [(2, 0), (1, 25)]);
+    assert_eq!(world.offers_of(1).count() + world.offers_of(2).count(), 0);
 }
 
 #[test]

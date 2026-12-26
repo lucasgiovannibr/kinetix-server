@@ -12,12 +12,13 @@ use crate::{
     money::GOLD,
 };
 
-/// The bag things are put in, and what it costs.
+/// The bag things are put in, and what it costs (tibia.com, manual, trading).
 const BAG: u16 = 21411;
 const BAG_PRICE: u64 = 20;
 const BAG_PLACES: u32 = 20;
 /// Most units in one deal, of what comes in piles and of what does not.
-/// ASSUMED(15.40): both from Canary.
+/// CipSoft told, before the summer update of 2022, that of stackable items
+/// the limit went from 100 to 10,000.
 const MOST_IN_PILES: u16 = 10_000;
 const MOST_APART: u16 = 100;
 /// Milliseconds between two deals.

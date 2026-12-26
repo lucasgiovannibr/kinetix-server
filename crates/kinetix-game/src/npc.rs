@@ -15,7 +15,8 @@ use crate::{
 };
 
 /// Farthest someone can talk to an NPC.
-/// ASSUMED(15.40): the distance from Canary.
+/// ASSUMED(15.40): the distance from Canary. The manual only tells of an NPC
+/// that stands near.
 pub const TALK_RANGE: u16 = 4;
 
 /// How far monsters that listen hear, which is what fits on a screen.

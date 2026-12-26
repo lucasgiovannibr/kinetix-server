@@ -53,8 +53,8 @@ impl World {
         let offer = match sale {
             CoinSale::Offer(order) => {
                 let key = self.next_offer(by.character)?;
-                self.pay(id, super::market_fee(order.price, order.amount), true)?;
-                self.place_offer(id, order.standing(key, by))
+                self.withdraw_from_bank(id, super::market_fee(order.price, order.amount))?;
+                self.offer_what_is_left(id, order, key, by)
             }
             CoinSale::Accept { key, amount } => {
                 let offer = self.acceptable(&by, key, amount)?;

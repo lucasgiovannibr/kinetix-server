@@ -40,7 +40,8 @@ impl World {
         self.purse(id).saturating_add(self.bank(id))
     }
 
-    /// Takes gold: first the coins and, if allowed, the rest from the bank.
+    /// Takes gold: first the coins and, if allowed, the rest from the bank
+    /// (tibia.com, manual, trading).
     /// All of it or nothing. The change always comes back.
     ///
     /// # Errors

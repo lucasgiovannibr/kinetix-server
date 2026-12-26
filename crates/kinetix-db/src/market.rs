@@ -8,12 +8,14 @@ use sqlx::{MySqlConnection, QueryBuilder, Row};
 
 use crate::{character::number, coin_market};
 
-/// How long what was dealt is kept, in seconds.
+/// How long what was dealt counts for the statistics, in seconds.
 const KEPT: u32 = 30 * 24 * 60 * 60;
+/// Past offers of a character that are kept whatever their age.
+const MOST_DEALS: u32 = 600;
 /// Rows written by each query.
 const ROWS: usize = 500;
 
-/// Everything on offer and what was dealt in the last month, in order.
+/// Everything on offer and what was dealt, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MarketState {
     pub offers: Vec<MarketOffer>,
@@ -22,10 +24,15 @@ pub struct MarketState {
 
 /// Reads the market. What is too old is deleted.
 pub async fn read(connection: &mut MySqlConnection) -> Result<MarketState, sqlx::Error> {
-    sqlx::query("DELETE FROM market_deals WHERE at < UNIX_TIMESTAMP() - ?")
-        .bind(KEPT)
-        .execute(&mut *connection)
-        .await?;
+    sqlx::query(
+        "DELETE d FROM market_deals d JOIN (SELECT id, ROW_NUMBER() OVER \
+         (PARTITION BY character_id ORDER BY id DESC) AS place FROM market_deals) k \
+         ON k.id = d.id WHERE k.place > ? AND d.at < UNIX_TIMESTAMP() - ?",
+    )
+    .bind(MOST_DEALS)
+    .bind(KEPT)
+    .execute(&mut *connection)
+    .await?;
     // Those of characters that were deleted stay out.
     let rows = sqlx::query(
         "SELECT o.*, c.account_id, c.name FROM market_offers o \

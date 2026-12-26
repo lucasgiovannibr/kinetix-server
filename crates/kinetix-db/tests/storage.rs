@@ -1047,6 +1047,28 @@ async fn the_market_goes_along_with_who_deals(fixture: &Fixture) {
     assert_eq!(market.deals.len(), 3);
     assert_eq!(market.deals[2], deal);
     task.await.unwrap().unwrap();
+
+    // Of old ones, only those a character is still shown are kept.
+    sqlx::raw_sql(
+        "INSERT INTO market_deals (character_id, at, sells, type_id, tier, amount, price, ended) \
+         WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 610) \
+         SELECT 77, i, 1, 3031, 0, 1, i, 0 FROM n; \
+         INSERT INTO market_deals (character_id, at, sells, type_id, tier, amount, price, ended) \
+         VALUES (78, 1, 1, 3031, 0, 1, 5, 0)",
+    )
+    .execute(&fixture.game)
+    .await
+    .unwrap();
+    let Opened { task, market, .. } = Storage::start(fixture.database().await).await.unwrap();
+    let of = |id| market.deals.iter().filter(move |deal| deal.character == id);
+    assert_eq!((of(77).count(), of(78).count()), (600, 1));
+    assert_eq!(of(77).next().unwrap().at, 11, "the oldest are gone");
+    assert_eq!(market.deals.len(), 604);
+    task.await.unwrap().unwrap();
+    sqlx::raw_sql("DELETE FROM market_deals WHERE character_id IN (77, 78)")
+        .execute(&fixture.game)
+        .await
+        .unwrap();
 }
 
 async fn what_is_not_understood_stays_in_the_old_database(fixture: &Fixture) {
