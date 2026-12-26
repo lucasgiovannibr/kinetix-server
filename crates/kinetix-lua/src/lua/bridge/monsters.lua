@@ -529,7 +529,7 @@ function Game.getRaids()
 		end
 		list[index] = {
 			name = name, running = facts[2] == "true",
-			startsIn = seconds, spawns = spawns,
+			startsIn = seconds, spawns = spawns, announced = facts[4] == "true",
 		}
 	end
 	return list

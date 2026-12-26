@@ -1,5 +1,5 @@
 local zone = Zone("venore.the-old-widow")
-zone:addArea(Position(32292, 32292, 12), Position(32796, 32306, 12))
+zone:addArea(Position(32760, 32292, 7), Position(32796, 32306, 7))
 
 local raid = Raid("venore.the-old-widow", {
 	zone = zone,

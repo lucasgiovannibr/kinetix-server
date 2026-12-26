@@ -7,7 +7,7 @@
 use kinetix_core::Position;
 use kinetix_data::raids::{Band, Happening, Raid};
 
-use crate::{GameEvent, MessageKind, World, agenda::Due, combat::zone};
+use crate::{GameEvent, MessageKind, World, agenda::Due};
 
 const MINUTE: u64 = 60 * 1000;
 /// From when a raid is chosen until it starts, so that players can be told.
@@ -169,22 +169,27 @@ impl World {
         let amount = self.chance.between(band.least, band.most);
         for _ in 0..amount {
             if from == to {
-                self.create_monster(&band.name, from, None, false);
+                if !self.is_safe_zone(from) {
+                    self.create_monster(&band.name, from, None, false);
+                }
                 continue;
             }
             for _ in 0..TRIES {
                 let Some(place) = self.any_place(from, to) else {
                     continue;
                 };
-                let is_free = self.is_resting_place(place)
-                    && self.tile_flags(place) & zone::PROTECTION == 0
-                    && self.creatures_at(place).next().is_none();
-                if is_free {
+                if self.takes_monsters(place) && self.creatures_at(place).next().is_none() {
                     self.create_monster(&band.name, place, None, false);
                     break;
                 }
             }
         }
+    }
+
+    /// Whether a monster may appear there. Protection zones, which houses are
+    /// too, are closed to monsters.
+    pub(crate) fn takes_monsters(&self, place: Position) -> bool {
+        self.is_stand(place) && !self.is_safe_zone(place)
     }
 
     fn any_place(&mut self, from: Position, to: Position) -> Option<Position> {

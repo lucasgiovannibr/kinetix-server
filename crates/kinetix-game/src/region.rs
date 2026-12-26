@@ -111,6 +111,15 @@ impl World {
         tiles
     }
 
+    /// Places of a region for monsters to appear, chosen by chance. One comes
+    /// up again only when there are not enough.
+    pub fn places_for_monsters(&mut self, region: usize, amount: usize) -> Vec<Position> {
+        let mut places = self.tiles_of(region);
+        places.retain(|&place| self.takes_monsters(place));
+        self.chance.shuffle(&mut places);
+        places.into_iter().cycle().take(amount).collect()
+    }
+
     /// Creatures in a region.
     #[must_use]
     pub fn those_in(&self, region: usize) -> Vec<CreatureId> {

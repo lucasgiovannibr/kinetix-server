@@ -75,12 +75,21 @@ function Zone:refresh()
 	return true
 end
 
-function Zone:getPositions()
-	local numbers, list = native.region_tiles(self.number), {}
+local function positions(numbers)
+	local list = {}
 	for index = 1, #numbers, 3 do
 		list[#list + 1] = Position(numbers[index], numbers[index + 1], numbers[index + 2])
 	end
 	return list
+end
+
+function Zone:getPositions()
+	return positions(native.region_tiles(self.number))
+end
+
+-- Random places for that many monsters: never in a protection zone or house.
+function Zone:monsterPlaces(amount)
+	return positions(native.region_monster_places(self.number, amount))
 end
 
 function Zone:getCreatures()

@@ -1042,7 +1042,7 @@ end
 function CyclopediaMap.getRaids()
 	local raids, now = {}, os.time()
 	for _, raid in ipairs(Game.getRaids()) do
-		local info = { monsters = {}, running = raid.running }
+		local info = { monsters = {}, running = raid.running, announced = raid.announced }
 		for _, spawn in ipairs(raid.spawns) do
 			info.monsters[#info.monsters + 1] = spawn.name
 			info.position = info.position or spawn.position
@@ -1059,9 +1059,12 @@ function CyclopediaMap.getRaids()
 			position = raidPlaces[name] or nil,
 			running = raid.currentStage ~= Encounter.unstarted,
 			startsAt = raid:getPlannedStart(),
+			announced = raid.announced,
 		}
 	end
 	for name, raid in pairs(CyclopediaMap.eventRaids) do
+		-- those of the festivals always give a warning
+		raid.announced = true
 		raids[name] = raid
 	end
 	for name, raid in pairs(raids) do
@@ -1136,6 +1139,13 @@ end
 -- called every few seconds: raids that started or ended and notices that changed
 function CyclopediaMap.updateRaids()
 	local raids, now = CyclopediaMap.getRaids(), os.time()
+	-- a raid without a warning is a surprise: the map tells nothing about it (TibiaQA)
+	-- ASSUMED(15.40): not even while it is running
+	for name, raid in pairs(raids) do
+		if not raid.announced then
+			raids[name] = nil
+		end
+	end
 	updateActiveRaids(raids, now)
 
 	local counts = countNotices(raids, now)

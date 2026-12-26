@@ -966,6 +966,53 @@ fn players_wear_and_ride_only_what_they_have() {
 }
 
 #[test]
+fn raids_stay_out_of_protection_zones() {
+    // The first column is a protection zone.
+    let mut world = world(&[]);
+    world.define_monster(rat());
+    let arrival = |area, amount| Step {
+        after: 0,
+        what: Happening::Arrival {
+            area,
+            monsters: vec![Band {
+                name: "Rat".into(),
+                least: amount,
+                most: amount,
+            }],
+        },
+    };
+    world.load_raids(vec![Raid {
+        name: "Rats".into(),
+        every: u32::MAX,
+        rest: 0,
+        repeats: false,
+        // Twice where monsters may not be, and once beside it.
+        steps: vec![
+            arrival((at(0, 3), at(0, 3)), 1),
+            arrival((at(0, 3), at(0, 4)), 5),
+            arrival((at(1, 4), at(1, 4)), 6),
+        ],
+    }]);
+    world.start_raid("Rats").unwrap();
+    while let Some(when) = world.next_due_at().filter(|&when| when < 1000) {
+        world.take_due(when);
+    }
+    let rats: Vec<_> = world.creatures_around(at(1, 4), 5, 7..=7).collect();
+    assert_eq!(rats.len(), 6);
+    for rat in rats {
+        assert!(!world.is_safe_zone(world.creature(rat).unwrap().position()));
+    }
+
+    let region = world.add_region();
+    let marked = world.region_mut(region).unwrap();
+    marked.mark(at(0, 4), at(1, 4), true);
+    assert_eq!(world.places_for_monsters(region, 3), [at(1, 4); 3]);
+    let marked = world.region_mut(region).unwrap();
+    marked.mark(at(1, 4), at(1, 4), false);
+    assert!(world.places_for_monsters(region, 3).is_empty());
+}
+
+#[test]
 fn raids_come_with_a_warning_one_at_a_time() {
     const MINUTE: u64 = 60_000;
     let mut world = world(&[]);

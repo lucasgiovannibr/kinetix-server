@@ -188,12 +188,15 @@ function Encounter:spawnMonsters(config)
 		error("You can't use both 'amount' and 'positions' in the same config.")
 	end
 	if amount and amount > 0 then
-		positions = {}
-		for _ = 1, amount do
-			if config.position then
+		if config.position then
+			positions = {}
+			for _ = 1, amount do
 				table.insert(positions, config.position)
-			else
-				table.insert(positions, self:getSpawnZone():randomPosition())
+			end
+		else
+			positions = self:getSpawnZone():monsterPlaces(amount)
+			if #positions == 0 then
+				logger.warn("Encounter {} has no place for its monsters", self.name)
 			end
 		end
 	end

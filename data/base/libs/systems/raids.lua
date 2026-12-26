@@ -24,6 +24,8 @@ setmetatable(Raid, {
 	__call = function(self, name, config)
 		config.global = true
 		local raid = setmetatable(Encounter(name, config), { __index = Raid })
+		raid.announced = false
+		raid.monsterNames = nil
 		raid.allowedDays = config.allowedDays
 		raid.minActivePlayers = config.minActivePlayers
 		raid.targetChancePerDay = config.targetChancePerDay
@@ -211,6 +213,7 @@ end
 --@return boolean True if the message stage is added successfully, false otherwise
 function Raid:addBroadcast(message, type)
 	type = type or MESSAGE_EVENT_ADVANCE
+	self.announced = true
 	return self:addStage({
 		start = function()
 			self:broadcast(type, message)

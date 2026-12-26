@@ -1,21 +1,6 @@
+-- Raids of raids.xml with a day and an hour of their own. The others come by chance.
 local raidSchedule = {
-	["Tuesday"] = {
-		["16:00"] = { raidName = "Midnight Panther" },
-	},
-	["Wednesday"] = {
-		["12:00"] = { raidName = "Draptor" },
-	},
-	["Thursday"] = {
-		["19:00"] = { raidName = "Undead Cavebear" },
-	},
-	["Friday"] = {
-		["06:00"] = { raidName = "Titanica" },
-	},
-	["Saturday"] = {
-		["20:00"] = { raidName = "Draptor" },
-	},
 	["Sunday"] = {
-		["15:00"] = { raidName = "Midnight Panther" },
 		["13:00"] = { raidName = "Orc Backpack" },
 	},
 }

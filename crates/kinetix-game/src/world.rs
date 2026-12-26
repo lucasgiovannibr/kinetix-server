@@ -263,8 +263,8 @@ impl World {
     }
 
     /// Adds a creature at the first of `places` with room on it or right
-    /// beside it, on the same side of the walls of a house. Who slept in a bed
-    /// is still there. `None` if all of them are taken.
+    /// beside it, on the same side of the walls of a house. Monsters are not
+    /// pushed into a protection zone. Who slept in a bed is still there. `None` if all of them are taken.
     pub fn enter(
         &mut self,
         mut creature: Creature,
@@ -272,6 +272,7 @@ impl World {
     ) -> Option<CreatureId> {
         let bed = creature.player().and_then(|it| self.bed_of(it.character));
         let house = |position| self.house_at(position).map(|house| house.plan.id);
+        let is_monster = creature.monster().is_some();
         let places: Vec<_> = places.into_iter().collect();
         let near = places.iter().copied().find_map(|place| {
             if bed == Some(place) && self.creatures_at(place).next().is_none() {
@@ -286,6 +287,9 @@ impl World {
                     .offset(dx, dy, 0)
                     .filter(|&position| house(position) == house(place))
                     .filter(|&position| self.is_resting_place(position))
+                    .filter(|&position| {
+                        !is_monster || self.is_safe_zone(place) || !self.is_safe_zone(position)
+                    })
             })
         });
         creature.position = near.or_else(|| {

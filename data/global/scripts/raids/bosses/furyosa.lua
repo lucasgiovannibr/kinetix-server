@@ -1,5 +1,5 @@
 local zone = Zone("fury-gates.furiosa")
-zone:addArea(Position(33257, 32659, 14), Position(33342, 31867, 15))
+zone:addArea(Position(33257, 31784, 14), Position(33342, 31867, 15))
 
 local raid = Raid("fury-gates.furiosa", {
 	zone = zone,

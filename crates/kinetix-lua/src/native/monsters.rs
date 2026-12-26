@@ -65,7 +65,8 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             RaidRefusal::AnotherIsRunning => 71,
         })
     })?;
-    // Name, whether it is there now and in how many seconds it comes.
+    // Name, whether it is there now, in how many seconds it comes and whether
+    // players are told.
     natives.ask("raids", |world, (): ()| {
         let raids = world.raids().map(|news| {
             let seconds = news.starts_in.map(|time| (time / 1000).to_string());
@@ -73,6 +74,7 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
                 news.raid.name.to_string(),
                 news.is_running.to_string(),
                 seconds.unwrap_or_default(),
+                news.raid.is_announced().to_string(),
             ]
         });
         raids.collect::<Vec<_>>()

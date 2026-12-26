@@ -3,7 +3,7 @@
 
 //! Regions of the map, for scripts. They are known by number.
 
-use kinetix_game::World;
+use kinetix_core::Position;
 
 use super::{Natives, position};
 use crate::object::Who;
@@ -47,13 +47,24 @@ pub fn add(natives: &Natives<'_>) -> mlua::Result<()> {
             .collect::<Vec<_>>()
     })?;
     // Coordinates of each tile, one after the other.
-    natives.ask("region_tiles", tiles)
+    natives.ask("region_tiles", |world, region: usize| {
+        listed(&world.tiles_of(region))
+    })?;
+    // The same, for some places where monsters may appear.
+    natives.change(
+        "region_monster_places",
+        |world, (region, amount): (usize, usize)| {
+            listed(&world.places_for_monsters(region, amount.min(MOST_PLACES)))
+        },
+    )
 }
 
 type Marked = (usize, u16, u16, u8, u16, u16, u8, bool);
 
-fn tiles(world: &World, region: usize) -> Vec<u16> {
-    let tiles = world.tiles_of(region);
+/// Most places given at once, against a slip in a script.
+const MOST_PLACES: usize = 1000;
+
+fn listed(tiles: &[Position]) -> Vec<u16> {
     let mut list = Vec::with_capacity(tiles.len() * 3);
     for tile in tiles {
         list.extend([tile.x, tile.y, u16::from(tile.z)]);

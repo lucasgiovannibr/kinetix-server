@@ -10,32 +10,24 @@ local raid = Raid("thais.rats", {
 	minGapBetween = "36h",
 })
 
-raid:addBroadcast("Rat Plague in Thais!"):autoAdvance("5s")
+local function wave(each, untilNext)
+	raid
+		:addSpawnMonsters({
+			{ name = "Rat", amount = each },
+			{ name = "Cave Rat", amount = each },
+		})
+		:autoAdvance(untilNext)
+end
 
-raid
-	:addSpawnMonsters({
-		{
-			name = "Rat",
-			amount = 10,
-		},
-		{
-			name = "Cave Rat",
-			amount = 10,
-		},
-	})
-	:autoAdvance("10m")
-
-raid
-	:addSpawnMonsters({
-		{
-			name = "Rat",
-			amount = 20,
-		},
-		{
-			name = "Cave Rat",
-			amount = 20,
-		},
-	})
-	:autoAdvance("10m")
+-- Warnings at 0:00 and 30:00. Rats at 0:15, 0:25, 1:30 and 30:00, and the most at 32:00 without a warning (TibiaWiki).
+-- They appear three seconds after their stage begins.
+-- ASSUMED(15.40): how many in each wave. TibiaWiki speaks of around 400; fewer on purpose, for the city.
+raid:addBroadcast("Rat Plague in Thais!"):autoAdvance("12s")
+wave(10, "10s")
+wave(10, "65s")
+wave(10, "1713s")
+raid:addBroadcast("Rat Plague in Thais!"):autoAdvance()
+wave(10, "2m")
+wave(20, "10m")
 
 raid:register()

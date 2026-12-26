@@ -44,6 +44,15 @@ pub struct Raid {
     pub steps: Vec<Step>,
 }
 
+impl Raid {
+    /// Whether players are told about it. The others come in secret.
+    #[must_use]
+    pub fn is_announced(&self) -> bool {
+        let mut steps = self.steps.iter();
+        steps.any(|step| matches!(step.what, Happening::Warning { .. }))
+    }
+}
+
 /// Something that happens in a raid.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
