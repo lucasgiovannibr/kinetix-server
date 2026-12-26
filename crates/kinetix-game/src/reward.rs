@@ -11,15 +11,14 @@ use kinetix_data::items::Extra;
 
 use crate::{
     Creature, CreatureId, ItemHandle, MessageKind, MonsterKind, World,
-    bosstiary::BOOSTED_BOSS_BONUS, item::ContainerId, item::Place, monster::Drop,
+    bosstiary::BOOSTED_BOSS_BONUS, fray::Effort, item::ContainerId, item::Place, monster::Drop,
+    spoils::BAG,
 };
 
 /// How much more likely some types of item are.
 pub type Odds = Vec<(u16, f64)>;
 
-/// The type of what holds the things of one boss.
-const BAG: u16 = 19202;
-/// ASSUMED(15.40): how long they wait, as in Canary.
+/// How long they wait, by CipSoft (tibia.com, news 2486).
 const KEPT_SECONDS: u64 = 7 * 24 * 60 * 60;
 
 /// Which of the things a boss may leave are drawn, and how likely.
@@ -81,6 +80,10 @@ impl World {
     /// The players who hurt a creature, by themselves or through others.
     #[must_use]
     pub fn fighters(&self, id: CreatureId) -> Vec<CreatureId> {
+        let efforts = self.efforts(id);
+        if !efforts.is_empty() {
+            return efforts.into_iter().map(|(who, _)| who).collect();
+        }
         let mut found = Vec::new();
         for (by, _, _) in self.wounds(id) {
             let who = self.leader(by);
@@ -116,8 +119,8 @@ impl World {
         self.give_rewards(boss, &kind, times, odds)
     }
 
-    /// ASSUMED(15.40): the shares follow the rules of Canary, except that
-    /// healing others does not count and that who left the game gets nothing.
+    /// ASSUMED(15.40): each way to take part weighs the same and changes the
+    /// odds as in Canary. CipSoft tells what counts, but not how much.
     fn give_rewards(
         &mut self,
         boss: CreatureId,
@@ -125,37 +128,28 @@ impl World {
         times: f64,
         odds: &[(CreatureId, Odds)],
     ) -> Vec<(CreatureId, Vec<u16>)> {
-        let Some(creature) = self.creature(boss) else {
-            return Vec::new();
-        };
-        // What each one did to it and suffered from it.
-        let mut fighters: Vec<(CreatureId, f64, f64)> = Vec::new();
-        for wound in creature.wounds.clone() {
-            let who = self.leader(wound.by);
-            let Some(player) = self.creature(who).filter(|it| it.player().is_some()) else {
-                continue;
-            };
-            let suffered = player.wounds.iter().find(|wound| wound.by == boss);
-            let suffered = suffered.map_or(0, |wound| wound.amount);
-            // Never more than what a fight can reach.
-            #[allow(clippy::cast_precision_loss)]
-            let (dealt, suffered) = (wound.amount as f64, suffered as f64);
-            match fighters.iter_mut().find(|(known, _, _)| *known == who) {
-                Some((_, all, _)) => *all += dealt,
-                None => fighters.push((who, dealt, suffered)),
-            }
-        }
-        let dealt: f64 = fighters.iter().map(|it| it.1).sum();
-        let suffered: f64 = fighters.iter().map(|it| it.2).sum();
-        let part = |amount: f64, all: f64| if all > 0.0 { amount / all } else { 0.0 };
+        let fighters = self.efforts(boss);
+        // Never more than what a fight can reach.
+        #[allow(clippy::cast_precision_loss)]
+        let part = |one: u64, all: u64| one as f64 / all.max(1) as f64;
+        let sum = |of: fn(&Effort) -> u64| -> u64 { fighters.iter().map(|it| of(&it.1)).sum() };
+        let dealt = sum(|it| it.dealt);
+        let suffered = sum(|it| it.suffered);
+        let healed = sum(|it| it.healed);
+        // Where nobody was healed there was no third way to take part.
+        let ways = if healed > 0 { 3.0 } else { 2.0 };
         let mut scores: Vec<(CreatureId, f64)> = fighters
-            .into_iter()
-            .map(|(who, one, other)| (who, (part(one, dealt) + part(other, suffered)) / 2.0))
+            .iter()
+            .map(|(who, it)| {
+                let score =
+                    part(it.dealt, dealt) + part(it.suffered, suffered) + part(it.healed, healed);
+                (*who, score / ways)
+            })
             .collect();
         scores.sort_by(|one, other| other.1.total_cmp(&one.1));
         let count = f64::from(u32::try_from(scores.len()).unwrap_or(u32::MAX));
         let share = count.cbrt().recip();
-        let mut given = Vec::new();
+        let (mut given, mut shares) = (Vec::new(), Vec::new());
         for (order, (who, score)) in scores.into_iter().enumerate() {
             // More for whoever did more than what was to be expected.
             let factor = times * share * (1.0 + share).powf(score * count);
@@ -168,18 +162,28 @@ impl World {
                 odds: own.map_or(&[], |(_, odds)| odds),
                 ..Draw::usual()
             };
-            given.push((who, self.reward_fighter(who, kind, draw)));
+            let (types, bag) = self.reward_fighter(who, kind, draw);
+            if let Some(character) = self.character_of(who) {
+                shares.push((character, bag));
+            }
+            given.push((who, types));
         }
+        self.fill_body(boss, shares);
         given
     }
 
-    /// Gives the types of what a player found.
-    fn reward_fighter(&mut self, id: CreatureId, kind: &MonsterKind, draw: Draw<'_>) -> Vec<u16> {
+    /// Gives the types of what a player found and the bag that holds it.
+    fn reward_fighter(
+        &mut self,
+        id: CreatureId,
+        kind: &MonsterKind,
+        draw: Draw<'_>,
+    ) -> (Vec<u16>, Option<u64>) {
         let Some(bag) = self.reward_bag(id) else {
-            return Vec::new();
+            return (Vec::new(), None);
         };
         let Some(inside) = self.item_of(bag).and_then(crate::Item::contents) else {
-            return Vec::new();
+            return (Vec::new(), None);
         };
         let bonus = self.extra_reward(id, kind);
         let mut draws = bonus / 100;
@@ -208,6 +212,7 @@ impl World {
         if found.is_empty() {
             let _ = self.remove_item(bag, None);
         }
+        let kept = (!found.is_empty()).then_some(bag.number);
         let found = match found.is_empty() {
             true => "nothing".to_owned(),
             false => found.join(", "),
@@ -218,7 +223,7 @@ impl World {
             kind.name
         );
         self.tell(id, MessageKind::Loot, &text);
-        types
+        (types, kept)
     }
 
     /// What more a boss leaves for a player, in a hundred.

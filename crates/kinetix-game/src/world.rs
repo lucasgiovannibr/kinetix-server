@@ -117,6 +117,12 @@ pub struct World {
     /// When each item on the ground that changes with time does so.
     pub(crate) fading: FxHashMap<u64, u64>,
     pub(crate) claims: FxHashMap<u64, Claim>,
+    /// What was done against each boss that rewards all who took part.
+    pub(crate) frays: FxHashMap<CreatureId, Vec<crate::fray::Effort>>,
+    /// The corpse of each of them that fell and has yet to give its rewards.
+    pub(crate) remains: FxHashMap<CreatureId, (u64, crate::item::ContainerId)>,
+    /// Corpses with something for each of those who fought.
+    pub(crate) bodies: FxHashMap<u64, crate::spoils::Body>,
     /// Who answers for each magic field.
     pub(crate) field_makers: FxHashMap<u64, crate::stance::Maker>,
     /// How often a character killed another since the start, where that gives
@@ -362,6 +368,8 @@ impl World {
         self.forget_talks(id, &creature);
         self.traders.remove(&id);
         self.summons.remove(&id);
+        self.frays.remove(&id);
+        self.remains.remove(&id);
         if let Some(spawn) = creature.monster().and_then(|monster| monster.spawn) {
             self.await_birth(spawn);
         }

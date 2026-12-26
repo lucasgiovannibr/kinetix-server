@@ -3,7 +3,7 @@
 
 //! Containers players have open.
 
-use kinetix_core::Spot;
+use kinetix_core::{ItemPlace, Spot};
 use kinetix_data::items::Role;
 
 use crate::{
@@ -54,6 +54,7 @@ impl World {
             .contents
             .filter(|_| marks.action_id == 0 && marks.unique_id == 0)
             .ok_or(Refusal::CannotUse)?;
+        let contents = self.seen_in_bag(id, number).unwrap_or(Ok(contents))?;
         if let Some(open) = self.window_showing(id, contents) {
             self.close(id, open);
         } else {
@@ -64,11 +65,20 @@ impl World {
 
     /// Goes from a container to the one it is inside of.
     pub fn open_parent(&mut self, id: CreatureId, window: u8) {
-        let parent = self
-            .window(id, window)
+        let shown = self.window(id, window);
+        let parent = shown
             .and_then(|shown| self.container(shown))
             .map(|container| container.place);
         if let Some(Place::Inside(parent)) = parent {
+            // Far from the reward chest, its bags are in the corpse of a boss.
+            let is_reward = self.keeps(id, ItemPlace::REWARDS) == Some(parent);
+            let parent = match shown.filter(|_| is_reward && !self.is_at_locker(id)) {
+                Some(shown) => match self.body_showing(id, shown) {
+                    Some(corpse) => corpse,
+                    None => return,
+                },
+                None => parent,
+            };
             // Never in two windows at once.
             if let Some(other) = self.window_showing(id, parent) {
                 self.close(id, other);
@@ -225,7 +235,9 @@ impl World {
             Place::Ground(position) => self
                 .creature(id)
                 .is_some_and(|viewer| is_beside(viewer.position(), position)),
-            Place::Locker(owner) => owner == id && self.is_at_locker(id),
+            Place::Locker(owner) => {
+                owner == id && (self.is_at_locker(id) || self.body_showing(id, container).is_some())
+            }
             Place::Inside(_) | Place::Nowhere => false,
         }
     }

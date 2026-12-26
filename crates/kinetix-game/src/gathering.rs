@@ -484,7 +484,12 @@ impl World {
         let is_corpse = self.types.get(item.type_id)?.role == Role::Corpse;
         let is_free = marks.action_id == 0 && marks.unique_id == 0;
         let allowed = is_corpse && is_free && self.may_open(id, number);
-        item.contents.filter(|_| allowed)
+        // Of a boss, each one takes what is its own.
+        let contents = match self.own_spoils(id, number) {
+            Some(own) => own,
+            None => item.contents,
+        };
+        contents.filter(|_| allowed)
     }
 
     fn corpses_at(&self, id: CreatureId, position: Position) -> Vec<ContainerId> {
@@ -524,6 +529,7 @@ impl World {
 
     /// Takes everything that waits in the reward chest.
     fn collect_rewards(&mut self, id: CreatureId) -> Result<(), Refusal> {
+        self.tidy_rewards(id);
         let chest = self
             .keeps(id, ItemPlace::REWARDS)
             .filter(|_| self.rewards(id) > 0)

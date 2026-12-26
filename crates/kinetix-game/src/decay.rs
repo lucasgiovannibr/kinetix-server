@@ -20,10 +20,9 @@ pub(crate) struct Claim {
     pub until: u64,
 }
 
-/// How long a corpse belongs to who earned it.
-/// ASSUMED(15.40): ten seconds, as players describe it; Canary waits for the
-/// corpse to rot.
-const CLAIM_MS: u64 = 10_000;
+/// How long a corpse belongs to who earned it, and stays where it is, by the
+/// manual of the game (tibia.com, 4.1.9). Canary waits for the corpse to rot.
+pub(crate) const CLAIM_MS: u64 = 10_000;
 
 impl World {
     /// Starts the clock of an item that was just put on a tile or in a
@@ -134,8 +133,19 @@ impl World {
         self.claims.insert(item.number, Claim { character, until });
     }
 
+    /// Whether something is still a corpse that nobody may move, not even who
+    /// may open it.
+    pub(crate) fn is_claimed(&self, item: u64) -> bool {
+        let claim = self.claims.get(&item).map(|claim| claim.until);
+        let body = self.bodies.get(&item).map(|body| body.until);
+        claim.max(body).is_some_and(|until| until > self.now)
+    }
+
     /// Whether a player may look inside something that others may claim.
     pub(crate) fn may_open(&self, id: CreatureId, item: u64) -> bool {
+        if self.is_strange_body(id, item) {
+            return false;
+        }
         let character = self
             .creature(id)
             .and_then(crate::Creature::player)
@@ -159,6 +169,7 @@ impl World {
         self.moved.remove(&item);
         self.fading.remove(&item);
         self.claims.remove(&item);
+        self.forget_body(item);
         self.field_makers.remove(&item);
     }
 

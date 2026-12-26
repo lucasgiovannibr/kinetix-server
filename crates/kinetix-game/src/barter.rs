@@ -176,6 +176,9 @@ impl World {
                 Err(Refusal::CannotTake)
             }
         })?;
+        if self.is_claimed(number) {
+            return Err(Refusal::CannotTake);
+        }
         let item = ItemHandle { number, place };
         let whole = self.item_of(item).ok_or(Refusal::NotPossible)?;
         if self.is_bound(whole) || self.is_store_inbox(place) {

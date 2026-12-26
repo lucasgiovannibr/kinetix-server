@@ -223,6 +223,7 @@ impl World {
             creature.set_max_health(most);
             creature.gain_health(health);
         }
+        self.begin_fray(id);
         self.refresh_speed(id);
         self.emit(GameEvent::Renewed { id });
         self.wake(id);

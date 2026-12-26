@@ -454,6 +454,21 @@ fn a_corpse_belongs_to_who_earned_it_and_rots() {
     assert!(type_ids(&world, at(6, 5)).contains(&CORPSE));
     assert!(!open(&mut world, other));
     assert!(open(&mut world, hero));
+    // For ten seconds nobody moves it, not even its owner.
+    let push = |world: &mut World, id| {
+        let order = kinetix_game::MoveOrder {
+            from: kinetix_core::Spot::Tile(at(6, 5)),
+            stack: 1,
+            type_id: CORPSE,
+            to: kinetix_core::Spot::Tile(at(6, 6)),
+            count: 1,
+        };
+        let now = world.now();
+        world.move_item(id, order, now);
+        type_ids(world, at(6, 6)).contains(&CORPSE)
+    };
+    assert!(!push(&mut world, other));
+    assert!(!push(&mut world, hero));
     live(&mut world, 12);
     assert!(!type_ids(&world, at(6, 5)).contains(&CORPSE));
     assert_eq!(world.window(hero, 0), None);
@@ -1276,6 +1291,221 @@ fn scripts_decide_what_a_boss_leaves() {
     fallen(&mut world, true);
     live(&mut world, 1);
     assert_eq!(world.rewards(one), 1);
+}
+
+#[test]
+fn a_corpse_is_of_the_character_who_did_the_most_damage() {
+    let mut world = world(&[]);
+    world.define_monster(rat());
+    let hero = world.add_creature(knight("Hero", 1, 100, at(5, 5)));
+    let other = world.add_creature(knight("Other", 2, 100, at(7, 5)));
+    let helper = world.create_monster("rat", at(5, 6), None, true).unwrap();
+    world.set_master(helper, Some(hero));
+    let rat = world.create_monster("rat", at(6, 5), None, true).unwrap();
+    // More than what each of the two others did, but not than both.
+    world.strike(Some(hero), Aim::Creature(rat), &hurt(6));
+    world.strike(Some(other), Aim::Creature(rat), &hurt(8));
+    world.strike(Some(helper), Aim::Creature(rat), &hurt(6));
+    world.strike(None, Aim::Creature(rat), &hurt(500));
+    live(&mut world, 1);
+    let inside = world
+        .stack(at(6, 5))
+        .into_iter()
+        .flatten()
+        .find_map(|item| match item {
+            kinetix_game::ItemRef::Own(item) => item.contents(),
+            kinetix_game::ItemRef::Map(_) => None,
+        });
+    let corpse = world.holder_of(inside.unwrap()).unwrap();
+    assert_eq!(world.corpse_owner(corpse), Some(1));
+}
+
+/// A boss that rewards all who fight it, with much health.
+fn big_boss(world: &mut World) -> CreatureId {
+    let mut loot = rat().loot;
+    for drop in &mut loot {
+        drop.count = (50, 50);
+    }
+    world.define_monster(MonsterKind {
+        reward_boss: true,
+        max_health: 1_000,
+        loot,
+        ..rat()
+    });
+    world.create_monster("rat", at(6, 5), None, true).unwrap()
+}
+
+#[test]
+fn healing_counts_against_a_boss_for_who_also_hurt_it() {
+    let mut world = world(&[]);
+    let boss = big_boss(&mut world);
+    let [front, healer, idle] = [("Front", 1, 5), ("Healer", 2, 7), ("Idle", 3, 9)]
+        .map(|(name, number, x)| world.add_creature(knight(name, number, 500, at(x, 5))));
+    for id in [front, healer, idle] {
+        world.equip(id, Vec::new());
+    }
+    world.strike(Some(front), Aim::Creature(boss), &hurt(400));
+    world.strike(Some(boss), Aim::Creature(front), &hurt(300));
+    for by in [healer, idle] {
+        world.heal(front, 100, Some(by), kinetix_game::Origin::Script);
+    }
+    // One point is enough, even after the healing.
+    world.strike(Some(healer), Aim::Creature(boss), &hurt(1));
+    world.strike(None, Aim::Creature(boss), &hurt(5_000));
+    let given = world.share_spoils(boss, 1.0, &[]);
+    let who: Vec<_> = given.iter().map(|it| it.0).collect();
+    assert_eq!(
+        who,
+        [front, healer],
+        "the best first, and not who only healed"
+    );
+}
+
+#[test]
+fn who_dies_against_a_boss_and_comes_back_keeps_what_it_did() {
+    let mut world = world(&[]);
+    let boss = big_boss(&mut world);
+    let one = world.add_creature(knight("One", 1, 100, at(5, 5)));
+    let gone = world.add_creature(knight("Gone", 2, 100, at(7, 5)));
+    for by in [one, gone] {
+        world.strike(Some(by), Aim::Creature(boss), &hurt(100));
+        world.remove_creature(by);
+    }
+    // One of them is in the game again, as another creature.
+    let back = world.add_creature(knight("One", 1, 100, at(9, 9)));
+    assert_ne!(back, one);
+    world.equip(back, Vec::new());
+    world.strike(None, Aim::Creature(boss), &hurt(5_000));
+    assert_eq!(world.fighters(boss), [back]);
+    assert_eq!(world.share_spoils(boss, 1.0, &[]).len(), 1);
+    live(&mut world, 1);
+    assert_eq!(world.rewards(back), 1);
+}
+
+#[test]
+fn a_boss_that_is_taken_away_rewards_nobody() {
+    let mut world = world(&[]);
+    let boss = big_boss(&mut world);
+    let one = world.add_creature(knight("One", 1, 100, at(5, 5)));
+    world.equip(one, Vec::new());
+    world.strike(Some(one), Aim::Creature(boss), &hurt(100));
+    // As when someone else starts a fight in the room where the last one died.
+    world.remove_creature(boss);
+    assert_eq!(world.rewards(one), 0);
+}
+
+#[test]
+fn the_corpse_of_a_boss_shows_each_one_its_own_share() {
+    use kinetix_core::Spot;
+    let mut world = world(&[]);
+    let boss = big_boss(&mut world);
+    let [one, two, other] = [("One", 1, 5), ("Two", 2, 7), ("Other", 3, 6)].map(|(name, id, x)| {
+        let y = if x == 6 { 4 } else { 5 };
+        world.add_creature(knight(name, id, 100, at(x, y)))
+    });
+    for id in [two, other] {
+        world.equip(id, Vec::new());
+    }
+    world.equip(one, vec![item(BACKPACK, 3, 1)]);
+    for by in [one, two] {
+        world.strike(Some(by), Aim::Creature(boss), &hurt(100));
+    }
+    world.strike(None, Aim::Creature(boss), &hurt(5_000));
+    live(&mut world, 1);
+    let open = |world: &mut World, id, spot, type_id| {
+        let order = kinetix_game::UseOrder {
+            spot,
+            stack: 1,
+            type_id,
+            on: kinetix_game::UseOn::Itself { window: 0 },
+        };
+        world.use_by_default(id, order);
+        world.window(id, 0)
+    };
+    let within = Spot::Window {
+        window: 0,
+        index: 0,
+    };
+    let types = |world: &World, id| -> Vec<u16> {
+        let shown = world.window(id, 0).and_then(|it| world.container(it));
+        let items = shown.into_iter().flat_map(|it| it.items());
+        items.map(|item| item.type_id()).collect()
+    };
+    // Who did not fight sees nothing.
+    assert_eq!(open(&mut world, other, Spot::Tile(at(6, 5)), CORPSE), None);
+    let mut bags = Vec::new();
+    for id in [one, two] {
+        let corpse = open(&mut world, id, Spot::Tile(at(6, 5)), CORPSE);
+        assert_eq!(types(&world, id), [REWARDS]);
+        bags.push(open(&mut world, id, within, REWARDS).unwrap());
+        assert_eq!(types(&world, id), [COIN]);
+        // From the bag one goes back to the corpse, not to the reward chest.
+        world.open_parent(id, 0);
+        assert_eq!(world.window(id, 0), corpse);
+        open(&mut world, id, within, REWARDS);
+    }
+    assert_ne!(bags[0], bags[1]);
+    // What one takes there is no longer in its chest, and the other keeps its.
+    let left = |world: &World, bag| world.container(bag).unwrap().items().count();
+    let order = kinetix_game::MoveOrder {
+        from: within,
+        stack: 0,
+        type_id: COIN,
+        to: Spot::Body(3),
+        count: 50,
+    };
+    let now = world.now();
+    world.move_item(one, order, now);
+    assert_eq!((left(&world, bags[0]), left(&world, bags[1])), (0, 1));
+    // Far from the corpse the window closes.
+    world.teleport(two, at(12, 12)).unwrap();
+    assert_eq!(world.window(two, 0), None);
+    // Once the corpse is gone, so is the window, but the share waits.
+    live(&mut world, 60);
+    assert!(!type_ids(&world, at(6, 5)).contains(&CORPSE));
+    assert_eq!(world.window(one, 0), None);
+    assert_eq!(world.rewards(two), 1);
+}
+
+#[test]
+fn quick_loot_takes_only_the_own_share_of_a_boss() {
+    let mut world = world(&[]);
+    let mut loot = rat().loot;
+    for drop in &mut loot {
+        drop.count = (50, 50);
+    }
+    world.define_monster(MonsterKind {
+        reward_boss: true,
+        corpse: MALE_CORPSE,
+        loot,
+        ..rat()
+    });
+    let boss = world.create_monster("rat", at(6, 5), None, true).unwrap();
+    let [one, two, other] = [("One", 1, 5, 5), ("Two", 2, 7, 5), ("Other", 3, 6, 4)]
+        .map(|(name, number, x, y)| world.add_creature(knight(name, number, 100, at(x, y))));
+    for id in [one, two, other] {
+        let mut own = item(BACKPACK, 3, 1);
+        own.id += u64::from(id == two) + 2 * u64::from(id == other);
+        world.equip(id, vec![own]);
+        world.set_gathering_fallback(id, true);
+    }
+    for by in [one, two] {
+        world.strike(Some(by), Aim::Creature(boss), &hurt(1));
+    }
+    world.strike(None, Aim::Creature(boss), &hurt(5_000));
+    live(&mut world, 1);
+    for _ in 0..2 {
+        // The second time there is nothing left to take.
+        for id in [other, one] {
+            let now = world.now();
+            world.quick_loot(id, false, (Spot::Tile(at(6, 5)), 1, MALE_CORPSE), now);
+        }
+        assert_eq!(world.count_carried(one, COIN, None), 50);
+        assert_eq!(world.count_carried(other, COIN, None), 0);
+        live(&mut world, 2);
+    }
+    assert_eq!(world.count_carried(two, COIN, None), 0);
+    assert_eq!(world.rewards(two), 1);
 }
 
 #[test]

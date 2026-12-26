@@ -274,7 +274,7 @@ impl World {
                 .is_some_and(|it| it.hold == Hold::Fixed),
             _ => false,
         };
-        if is_fixed(place) || self.is_fastened(item) {
+        if is_fixed(place) || self.is_fastened(item) || self.is_claimed(number) {
             return Err(Refusal::CannotMove);
         }
         let kind = self.types.get(item.type_id).ok_or(Refusal::NotPossible)?;

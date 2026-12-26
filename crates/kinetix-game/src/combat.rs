@@ -595,8 +595,8 @@ impl World {
             force.mana += charms.strength(Charm::VoidsCall);
         }
         let percent = by.map_or(100, |by| self.strength_dealt(by));
-        // ASSUMED(15.40): an onslaught adds to what a critical hit does, as
-        // players tell. Canary multiplies them.
+        // By CipSoft, an onslaught adds to what a critical hit does (tibia.com,
+        // news 6427). Canary multiplies them.
         let fatal = if force.onslaught { ONSLAUGHT } else { 0 };
         let percent = share(percent, 100 + force.critical + fatal);
         let percent = by.map_or(percent, |by| share(percent, self.prey_damage(by, target)));
@@ -988,6 +988,11 @@ impl World {
         }
         creature.lose_health(total);
         let fell = creature.health() == 0;
+        if let Some(by) = by
+            && total + drained > 0
+        {
+            self.note_effort(id, by, total + drained);
+        }
         self.note_blow(id, by, &lost);
         if total == 0 {
             return;
@@ -1089,6 +1094,7 @@ impl World {
         if given > 0 {
             if let Some(by) = by.filter(|&by| by != id) {
                 self.note_help(by, id, Help::Healed);
+                self.note_care(id, by, given);
                 self.keep_busy(by);
             }
             self.emit(GameEvent::HealthChanged { id });

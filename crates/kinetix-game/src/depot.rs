@@ -200,6 +200,10 @@ impl World {
             self.close(id, open);
             return Ok(());
         }
+        if rewards {
+            // Bags may have been emptied from the corpse of the boss.
+            self.tidy_rewards(id);
+        }
         if let Some(player) = self.creature_mut(id).and_then(Creature::player_mut)
             && let Some(locker) = &mut player.locker
         {

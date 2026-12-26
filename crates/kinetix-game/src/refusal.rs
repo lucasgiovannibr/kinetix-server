@@ -25,6 +25,9 @@ pub enum Refusal {
          days or already claimed your reward."
     )]
     NoRewards,
+    /// ASSUMED(15.40): the text is from Canary.
+    #[error("You already claimed your reward.")]
+    RewardClaimed,
     #[error("You cannot use this object.")]
     CannotUse,
     #[error("Too far away.")]

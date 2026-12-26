@@ -216,6 +216,15 @@ impl World {
         if let Some(worst) = worst {
             self.share_dust(id, worst);
         }
+        // By the manual of the game (tibia.com, 4.1.9), what is left belongs to
+        // the character that did the most damage.
+        // ASSUMED(15.40): what it called fights for it, and of two who did the
+        // same it is the first who attacked.
+        let owner = shares
+            .iter()
+            .filter_map(|&(who, amount)| Some((who, amount, self.creature(who)?.player()?)))
+            .reduce(|best, other| if other.1 > best.1 { other } else { best })
+            .map(|(who, _, player)| (who, player.character, player.stamina_minutes));
         // What members of a party that shares earn is put together.
         let mut parties: Vec<(PartyId, u64)> = Vec::new();
         for (who, amount) in shares {
@@ -236,16 +245,16 @@ impl World {
             self.split_experience(party, amount, experience, prey);
         }
         let corpse = self.create_item(kind.corpse, 1)?;
-        let owner = worst.and_then(|worst| {
-            let player = self.creature(worst)?.player()?;
-            Some((worst, player.character, player.stamina_minutes))
-        });
         let earned = owner.is_none_or(|(_, _, stamina)| stamina > TIRED);
         // Those who fought it get their share once scripts had their say.
         if kind.reward_boss {
             hunters.retain(|&it| self.creature(it).is_some_and(|it| it.player().is_some()));
             self.emit_slain(id, hunters, Vec::new());
-            return self.lay_body(position, corpse);
+            let corpse = self.lay_body(position, corpse)?;
+            if let Some(inside) = self.item_of(corpse).and_then(crate::Item::contents) {
+                self.remains.insert(id, (corpse.number, inside));
+            }
+            return Some(corpse);
         }
         if earned
             && !is_barren
@@ -253,8 +262,8 @@ impl World {
         {
             // Before the rest, so that there is room for it.
             self.fill_from_warden(id, container);
-            let gut = worst.map_or(0, |worst| {
-                self.charms_between(worst, id).strength(crate::Charm::Gut)
+            let gut = owner.map_or(0, |(owner, _, _)| {
+                self.charms_between(owner, id).strength(crate::Charm::Gut)
             });
             self.fill(
                 container,
